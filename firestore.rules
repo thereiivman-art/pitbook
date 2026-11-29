@@ -9,6 +9,11 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == 'PHBkRpkSSGeDFFb3uSxmeP7XvPc2'
         && request.auth.token.email_verified == true;
     }
+    // Données d'un document, ou {} s'il n'existe pas : un roulage supprimé, un
+    // profil pas encore créé… donnent un refus net au lieu d'une erreur de règle.
+    function dataOf(p) {
+      return exists(p) ? get(p).data : {};
+    }
     function verified() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
@@ -40,10 +45,10 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/names/$(nameKey(n))).data.uid == request.auth.uid;
     }
     function myName() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name;
+      return dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('name', '');
     }
     function myRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+      return dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('role', '');
     }
     // A chrono belongs to the pilote whose name it carries -- neither an
     // accompagnant nor an organisateur account ever owns one, whatever its
@@ -54,16 +59,16 @@ service cloud.firestore {
     // Team membership docs are keyed teamId_name (deterministic id, no
     // query needed to check one) -- see teamMembers below.
     function isTeamLeader(teamId) {
-      return exists(/databases/$(database)/documents/teamMembers/$(teamId + '_' + myName()))
-        && get(/databases/$(database)/documents/teamMembers/$(teamId + '_' + myName())).data.role == 'leader';
+      return teamId is string && teamId != '' && exists(/databases/$(database)/documents/teamMembers/$(teamId + '_' + myName()))
+        && dataOf(/databases/$(database)/documents/teamMembers/$(teamId + '_' + myName())).get('role', '') == 'leader';
     }
     function isTeamMember(teamId) {
-      return exists(/databases/$(database)/documents/teamMembers/$(teamId + '_' + myName()));
+      return teamId is string && teamId != '' && exists(/databases/$(database)/documents/teamMembers/$(teamId + '_' + myName()));
     }
     // 'leaders' (default, via the map's own fallback) or 'members' -- who
     // may post to teamFeed; a leader can always post regardless.
     function teamPostPolicy(teamId) {
-      return get(/databases/$(database)/documents/teams/$(teamId)).data.get('postPolicy', 'leaders');
+      return dataOf(/databases/$(database)/documents/teams/$(teamId)).get('postPolicy', 'leaders');
     }
     // For a map field updated one person's own key at a time (a poll vote,
     // an emoji reaction) -- true only if the sole key that changed between
@@ -110,7 +115,7 @@ service cloud.firestore {
     }
     function hasAcceptedTeamInvite(teamId) {
       return exists(/databases/$(database)/documents/teamInvites/$(teamId + '_' + myName()))
-        && get(/databases/$(database)/documents/teamInvites/$(teamId + '_' + myName())).data.status == 'accepted';
+        && dataOf(/databases/$(database)/documents/teamInvites/$(teamId + '_' + myName())).get('status', '') == 'accepted';
     }
     // A Team leader (an organisateur running a team of pilotes, typically)
     // can also enter a chrono for a teammate -- the session then carries
@@ -128,17 +133,17 @@ service cloud.firestore {
     function isOrganizerOfLinkedEvent(eventId) {
       return eventId != null
         && exists(/databases/$(database)/documents/events/$(eventId))
-        && get(/databases/$(database)/documents/events/$(eventId)).data.get('teamId', null) != null
-        && isTeamLeader(get(/databases/$(database)/documents/events/$(eventId)).data.teamId);
+        && dataOf(/databases/$(database)/documents/events/$(eventId)).get('teamId', null) != null
+        && isTeamLeader(dataOf(/databases/$(database)/documents/events/$(eventId)).get('teamId', ''));
     }
     // Only the two sides of an *accepted* coachRequests doc may message
     // each other in it (see coachMessages below) -- pending or already
     // ended relationships don't get a live thread.
     function isPartyToCoachRequest(requestId) {
       return exists(/databases/$(database)/documents/coachRequests/$(requestId))
-        && get(/databases/$(database)/documents/coachRequests/$(requestId)).data.status == 'accepted'
-        && (get(/databases/$(database)/documents/coachRequests/$(requestId)).data.from == myName()
-            || get(/databases/$(database)/documents/coachRequests/$(requestId)).data.to == myName());
+        && dataOf(/databases/$(database)/documents/coachRequests/$(requestId)).get('status', '') == 'accepted'
+        && (dataOf(/databases/$(database)/documents/coachRequests/$(requestId)).get('from', '') == myName()
+            || dataOf(/databases/$(database)/documents/coachRequests/$(requestId)).get('to', '') == myName());
     }
 
     // A user's own profile has to be writable right after signup, before
@@ -213,11 +218,11 @@ service cloud.firestore {
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coach', 'coachTeamId'])
             && request.resource.data.get('coachTeamId', null) != null
             && isTeamLeader(request.resource.data.coachTeamId)
-            && get(/databases/$(database)/documents/teams/$(request.resource.data.coachTeamId)).data.get('teamPro', false) == true)
+            && dataOf(/databases/$(database)/documents/teams/$(request.resource.data.coachTeamId)).get('teamPro', false) == true)
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photographer', 'photographerTeamId'])
             && request.resource.data.get('photographerTeamId', null) != null
             && isTeamLeader(request.resource.data.photographerTeamId)
-            && get(/databases/$(database)/documents/teams/$(request.resource.data.photographerTeamId)).data.get('teamPro', false) == true)
+            && dataOf(/databases/$(database)/documents/teams/$(request.resource.data.photographerTeamId)).get('teamPro', false) == true)
       );
       allow delete: if request.auth != null && (request.auth.uid == userId || isAdmin());
     }
@@ -312,7 +317,7 @@ service cloud.firestore {
     // Changement de pseudo : mon ancien nom (prevName, figé par la règle
     // users) remplacé par le nouveau, et seulement lui.
     function myPrevName() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('prevName', '');
+      return dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('prevName', '');
     }
     function ridersRename() {
       return myPrevName() != ''
@@ -330,7 +335,7 @@ service cloud.firestore {
     }
     function hasAcceptedEventInvite(eventId) {
       return exists(/databases/$(database)/documents/eventInvites/$(eventId + '_' + myName()))
-        && get(/databases/$(database)/documents/eventInvites/$(eventId + '_' + myName())).data.status == 'accepted';
+        && dataOf(/databases/$(database)/documents/eventInvites/$(eventId + '_' + myName())).get('status', '') == 'accepted';
     }
     // « Je n'y vais plus » : je retire seulement mon nom (et mon groupe,
     // mon numéro, mon rôle), sur n'importe quel roulage, team compris.
@@ -353,9 +358,9 @@ service cloud.firestore {
       // Team Leader de l'organisateur et l'admin, en lecture comme en écriture.
       function eventChatMember() {
         return verified() && (isAdmin()
-          || myName() in get(/databases/$(database)/documents/events/$(id)).data.get('riders', [])
-          || (get(/databases/$(database)/documents/events/$(id)).data.get('teamId', null) != null
-              && isTeamLeader(get(/databases/$(database)/documents/events/$(id)).data.teamId)));
+          || myName() in dataOf(/databases/$(database)/documents/events/$(id)).get('riders', [])
+          || (dataOf(/databases/$(database)/documents/events/$(id)).get('teamId', null) != null
+              && isTeamLeader(dataOf(/databases/$(database)/documents/events/$(id)).get('teamId', ''))));
       }
       match /messages/{mid} {
         allow read: if eventChatMember();
@@ -370,7 +375,7 @@ service cloud.firestore {
       // À la création, la liste ne contient que moi (ou personne) : les
       // autres sont invités ensuite.
       allow create: if verified() && (isAdmin() || (
-        (request.resource.data.get('teamId', null) == null || isTeamLeader(request.resource.data.teamId))
+        (request.resource.data.get('teamId', null) == null || isTeamLeader(request.resource.data.get('teamId', '')))
         && request.resource.data.get('riders', []).toSet().difference([myName()].toSet()).size() == 0));
       allow update: if verified() && (
         isAdmin()
@@ -380,11 +385,11 @@ service cloud.firestore {
             && myName() in resource.data.get('riders', []) && ridersOnlySelf())
         || (resource.data.get('teamId', null) == null && selfAppendOnly())
         || selfRemoveOnly()
-        || (resource.data.get('teamId', null) != null && isTeamLeader(resource.data.teamId) && leaderRidersOk(id))
+        || (resource.data.get('teamId', null) != null && isTeamLeader(resource.data.get('teamId', '')) && leaderRidersOk(id))
         || (resource.data.get('eventVisibility', null) == 'ouvert' && selfAppendOnly())
         // Accompagnant : se met sur un roulage (à venir ou passé) sans être
         // membre ni adhérent du team.
-        || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'pilote') == 'accompagnant' && selfAppendOnly())
+        || (dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('role', 'pilote') == 'accompagnant' && selfAppendOnly())
         || (selfAppendOnly() && hasAcceptedEventInvite(id))
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['riders', 'riderGroups', 'riderBikeNumbers', 'riderRoles', 'personalMediaLinks', 'reactions'])
             && ridersRename()
@@ -412,7 +417,7 @@ service cloud.firestore {
             && request.resource.data.get('riderRoles', {}).diff(resource.data.get('riderRoles', {})).affectedKeys().hasOnly([myName()]))
       );
       // A personal roulage (no team) that only lists me can go with my account.
-      allow delete: if verified() && (isAdmin() || (resource.data.get('teamId', null) != null && isTeamLeader(resource.data.teamId))
+      allow delete: if verified() && (isAdmin() || (resource.data.get('teamId', null) != null && isTeamLeader(resource.data.get('teamId', '')))
         || (resource.data.get('teamId', null) == null && resource.data.get('riders', []).removeAll([myName()]).size() == 0));
     }
     // Invitation à un roulage : id = roulage_pseudo. Envoyée par un pilote
@@ -427,10 +432,10 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['eventId', 'teamId', 'circuit', 'dateStart', 'from', 'fromUid', 'to', 'toUid', 'status', 'createdAt'])
         && exists(/databases/$(database)/documents/events/$(request.resource.data.eventId))
         && (isAdmin()
-            || (get(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.get('teamId', null) == null
-                && myName() in get(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.get('riders', []))
-            || (get(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.get('teamId', null) != null
-                && isTeamLeader(get(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.teamId)));
+            || (dataOf(/databases/$(database)/documents/events/$(request.resource.data.eventId)).get('teamId', null) == null
+                && myName() in dataOf(/databases/$(database)/documents/events/$(request.resource.data.eventId)).get('riders', []))
+            || (dataOf(/databases/$(database)/documents/events/$(request.resource.data.eventId)).get('teamId', null) != null
+                && isTeamLeader(dataOf(/databases/$(database)/documents/events/$(request.resource.data.eventId)).get('teamId', ''))));
       allow update: if verified() && resource.data.to == myName() && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['accepted', 'refused'];
@@ -444,15 +449,15 @@ service cloud.firestore {
     // then deleting this doc, no "accepted" status needed.
     match /eventJoinRequests/{id} {
       // Le demandeur, les Team Leaders du team du roulage et l'admin.
-      allow read: if verified() && (resource.data.from == myName() || resource.data.get('fromUid', '') == request.auth.uid || isAdmin() || isTeamLeader(resource.data.teamId));
+      allow read: if verified() && (resource.data.from == myName() || resource.data.get('fromUid', '') == request.auth.uid || isAdmin() || isTeamLeader(resource.data.get('teamId', '')));
       allow create: if verified() && request.resource.data.from == myName() && request.resource.data.status == 'pending';
       // L'orga met une demande en attente.
-      allow update: if verified() && (isAdmin() || isTeamLeader(get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('teamId', '')))
+      allow update: if verified() && (isAdmin() || isTeamLeader(dataOf(/databases/$(database)/documents/events/$(resource.data.eventId)).get('teamId', '')))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['pending', 'waiting'];
       allow delete: if verified() && (
         resource.data.from == myName()
-        || isTeamLeader(get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('teamId', ''))
+        || isTeamLeader(dataOf(/databases/$(database)/documents/events/$(resource.data.eventId)).get('teamId', ''))
       );
     }
     // Décision de l'orga sur une inscription (acceptée, en attente, refusée,
@@ -465,7 +470,7 @@ service cloud.firestore {
         && request.resource.data.decision in ['accepted', 'waiting', 'refused', 'removed', 'cancelled']
         && request.resource.data.toUid is string && request.resource.data.circuit is string && request.resource.data.circuit.size() <= 120
         && exists(/databases/$(database)/documents/events/$(request.resource.data.eventId))
-        && (isAdmin() || isTeamLeader(get(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.get('teamId', '')));
+        && (isAdmin() || isTeamLeader(dataOf(/databases/$(database)/documents/events/$(request.resource.data.eventId)).get('teamId', '')));
       allow delete: if verified() && (resource.data.toUid == request.auth.uid || isAdmin());
     }
     // Shared reference data (plan/km/virages/organisateur/horaires
@@ -494,7 +499,7 @@ service cloud.firestore {
       allow create: if isAdmin() || (verified() && (
         // Créer un circuit (nom seul) : rôle organisateur seulement ; les autres le proposent à l'admin.
         (request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdByUid'])
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'pilote') == 'organisateur'
+          && dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('role', 'pilote') == 'organisateur'
           && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
           && request.resource.data.get('createdBy', myName()) == myName()
           && request.resource.data.get('createdByUid', request.auth.uid) == request.auth.uid)
@@ -503,7 +508,7 @@ service cloud.firestore {
           && request.resource.data.get('drawingObjects', {}).keys().hasOnly([myName()])
           && request.resource.data.get('drawingsBase', {}).keys().hasOnly([myName()]))
         || (request.resource.data.keys().hasOnly(['outlineDrawings', 'outlineDrawingObjects', 'outlineDrawingsBase', 'name', 'createdBy', 'createdByUid'])
-          && (!('createdBy' in request.resource.data) || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'pilote') == 'organisateur')
+          && (!('createdBy' in request.resource.data) || dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('role', 'pilote') == 'organisateur')
           && request.resource.data.get('createdBy', myName()) == myName()
           && request.resource.data.get('createdByUid', request.auth.uid) == request.auth.uid
           && request.resource.data.get('outlineDrawings', {}).keys().hasOnly([myName()])
@@ -699,7 +704,7 @@ service cloud.firestore {
       allow create: if verified() && request.resource.data.actor == myName() && request.resource.data.type == 'record'
         && request.resource.data.get('sessionId', '') != ''
         && exists(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId))
-        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.rider == myName();
+        && dataOf(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).get('rider', '') == myName();
       // Emoji reaction -- reactions.<myName()> only, own key untouched by
       // anyone else (see onlyOwnKeyChanged).
       allow update: if verified()
@@ -777,7 +782,7 @@ service cloud.firestore {
       allow create: if verified() && request.resource.data.createdBy == myName()
         && request.resource.data.get('memberCount', 1) == 1
         && (request.resource.data.get('teamPro', false) == false
-            || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'pilote') == 'organisateur');
+            || dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('role', 'pilote') == 'organisateur');
       // memberCount is a display-only counter (member tiles/discovery, see
       // renderTeamTile) nudged by whoever's own join/leave changed it --
       // not a security-sensitive field, so any verified account may bump
@@ -804,10 +809,10 @@ service cloud.firestore {
     match /eventMedia/{eventId} {
       function canEditEventMedia() {
         return isAdmin() || (exists(/databases/$(database)/documents/events/$(eventId)) && (
-          (get(/databases/$(database)/documents/events/$(eventId)).data.get('teamId', null) != null
-            && isTeamLeader(get(/databases/$(database)/documents/events/$(eventId)).data.teamId))
-          || (get(/databases/$(database)/documents/events/$(eventId)).data.get('teamId', null) == null
-            && myName() in get(/databases/$(database)/documents/events/$(eventId)).data.get('riders', []))));
+          (dataOf(/databases/$(database)/documents/events/$(eventId)).get('teamId', null) != null
+            && isTeamLeader(dataOf(/databases/$(database)/documents/events/$(eventId)).get('teamId', '')))
+          || (dataOf(/databases/$(database)/documents/events/$(eventId)).get('teamId', null) == null
+            && myName() in dataOf(/databases/$(database)/documents/events/$(eventId)).get('riders', []))));
       }
       allow read: if verified();
       allow create, update: if verified() && canEditEventMedia()
@@ -839,10 +844,10 @@ service cloud.firestore {
       allow create: if verified() && (
         isAdmin()
         || (request.resource.data.name == myName() && request.resource.data.role == 'leader'
-            && get(/databases/$(database)/documents/teams/$(request.resource.data.teamId)).data.createdBy == myName())
+            && dataOf(/databases/$(database)/documents/teams/$(request.resource.data.teamId)).get('createdBy', '') == myName())
         || (request.resource.data.name == myName() && request.resource.data.role == 'member'
             && hasAcceptedTeamInvite(request.resource.data.teamId))
-        || isTeamLeader(request.resource.data.teamId)
+        || isTeamLeader(request.resource.data.get('teamId', ''))
         // Rename self-heal (see saveProfile's migrateTeamMembershipsForRename):
         // this account's own display name change moves its membership to
         // a new id, since ids (and every isTeamLeader()/isTeamMember()
@@ -854,9 +859,9 @@ service cloud.firestore {
         || (request.resource.data.get('uid', null) == request.auth.uid
             && request.resource.data.get('migratedFromId', '') != ''
             && exists(/databases/$(database)/documents/teamMembers/$(request.resource.data.migratedFromId))
-            && get(/databases/$(database)/documents/teamMembers/$(request.resource.data.migratedFromId)).data.uid == request.auth.uid
-            && get(/databases/$(database)/documents/teamMembers/$(request.resource.data.migratedFromId)).data.role == request.resource.data.role
-            && get(/databases/$(database)/documents/teamMembers/$(request.resource.data.migratedFromId)).data.teamId == request.resource.data.teamId)
+            && dataOf(/databases/$(database)/documents/teamMembers/$(request.resource.data.migratedFromId)).get('uid', '') == request.auth.uid
+            && dataOf(/databases/$(database)/documents/teamMembers/$(request.resource.data.migratedFromId)).get('role', '') == request.resource.data.role
+            && dataOf(/databases/$(database)/documents/teamMembers/$(request.resource.data.migratedFromId)).get('teamId', '') == request.resource.data.teamId)
       );
       // A leader can change anything on a member's doc -- role (Team
       // Leader/Membre) and teamRole (a free-form in-team tag: mécano,
@@ -868,13 +873,13 @@ service cloud.firestore {
       // unforgeable owner to migrate from.
       allow update: if verified() && (
         isAdmin()
-        || isTeamLeader(resource.data.teamId)
+        || isTeamLeader(resource.data.get('teamId', ''))
         || (resource.data.name == myName()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
             && !resource.data.keys().hasAny(['uid']))
       );
       allow delete: if verified() && (
-        isAdmin() || isTeamLeader(resource.data.teamId) || resource.data.name == myName()
+        isAdmin() || isTeamLeader(resource.data.get('teamId', '')) || resource.data.name == myName()
         || resource.data.get('uid', null) == request.auth.uid
       );
     }
@@ -889,7 +894,7 @@ service cloud.firestore {
     // deleting the request.
     match /teamJoinRequests/{id} {
       // Le demandeur, les Team Leaders du team et l'admin.
-      allow read: if verified() && (resource.data.from == myName() || resource.data.get('uid', '') == request.auth.uid || isAdmin() || isTeamLeader(resource.data.teamId));
+      allow read: if verified() && (resource.data.from == myName() || resource.data.get('uid', '') == request.auth.uid || isAdmin() || isTeamLeader(resource.data.get('teamId', '')));
       allow create: if verified() && (
         (request.resource.data.from == myName()
           && (request.resource.data.kind == 'member' || request.resource.data.kind == 'adherent')
@@ -899,12 +904,12 @@ service cloud.firestore {
         || (request.resource.data.get('uid', null) == request.auth.uid
             && request.resource.data.get('migratedFromId', '') != ''
             && exists(/databases/$(database)/documents/teamJoinRequests/$(request.resource.data.migratedFromId))
-            && get(/databases/$(database)/documents/teamJoinRequests/$(request.resource.data.migratedFromId)).data.uid == request.auth.uid
-            && get(/databases/$(database)/documents/teamJoinRequests/$(request.resource.data.migratedFromId)).data.teamId == request.resource.data.teamId)
+            && dataOf(/databases/$(database)/documents/teamJoinRequests/$(request.resource.data.migratedFromId)).get('uid', '') == request.auth.uid
+            && dataOf(/databases/$(database)/documents/teamJoinRequests/$(request.resource.data.migratedFromId)).get('teamId', '') == request.resource.data.teamId)
       );
       allow update: if verified() && canBackfillUid(resource, 'from', 'uid');
       allow delete: if verified() && (
-        isAdmin() || resource.data.from == myName() || isTeamLeader(resource.data.teamId)
+        isAdmin() || resource.data.from == myName() || isTeamLeader(resource.data.get('teamId', ''))
         || resource.data.get('uid', null) == request.auth.uid
       );
     }
@@ -920,8 +925,8 @@ service cloud.firestore {
         || (request.resource.data.get('uid', null) == request.auth.uid
             && request.resource.data.get('migratedFromId', '') != ''
             && exists(/databases/$(database)/documents/teamLikes/$(request.resource.data.migratedFromId))
-            && get(/databases/$(database)/documents/teamLikes/$(request.resource.data.migratedFromId)).data.uid == request.auth.uid
-            && get(/databases/$(database)/documents/teamLikes/$(request.resource.data.migratedFromId)).data.teamId == request.resource.data.teamId)
+            && dataOf(/databases/$(database)/documents/teamLikes/$(request.resource.data.migratedFromId)).get('uid', '') == request.auth.uid
+            && dataOf(/databases/$(database)/documents/teamLikes/$(request.resource.data.migratedFromId)).get('teamId', '') == request.resource.data.teamId)
       );
       allow update: if verified() && canBackfillUid(resource, 'name', 'uid');
       allow delete: if verified() && (isAdmin() || resource.data.name == myName() || resource.data.get('uid', null) == request.auth.uid);
@@ -932,10 +937,10 @@ service cloud.firestore {
     // friendRequests.
     match /teamInvites/{id} {
       // L'invité, celui qui invite, les Team Leaders du team et l'admin.
-      allow read: if verified() && (resource.data.from == myName() || resource.data.to == myName() || resource.data.get('toUid', '') == request.auth.uid || resource.data.get('fromUid', '') == request.auth.uid || isAdmin() || isTeamLeader(resource.data.teamId));
+      allow read: if verified() && (resource.data.from == myName() || resource.data.to == myName() || resource.data.get('toUid', '') == request.auth.uid || resource.data.get('fromUid', '') == request.auth.uid || isAdmin() || isTeamLeader(resource.data.get('teamId', '')));
       allow create: if verified() && (
         (request.resource.data.from == myName()
-          && isTeamLeader(request.resource.data.teamId)
+          && isTeamLeader(request.resource.data.get('teamId', ''))
           && request.resource.data.status == 'pending')
         // Rename self-heal for the recipient side -- id = teamId_to, so a
         // renamed "to" needs a new id, same migratedFromId+uid shape as
@@ -944,10 +949,10 @@ service cloud.firestore {
         || (request.resource.data.get('toUid', null) == request.auth.uid
             && request.resource.data.get('migratedFromId', '') != ''
             && exists(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId))
-            && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId)).data.toUid == request.auth.uid
-            && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId)).data.teamId == request.resource.data.teamId
-            && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId)).data.from == request.resource.data.from
-            && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId)).data.status == request.resource.data.status)
+            && dataOf(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId)).get('toUid', '') == request.auth.uid
+            && dataOf(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId)).get('teamId', '') == request.resource.data.teamId
+            && dataOf(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId)).get('from', '') == request.resource.data.from
+            && dataOf(/databases/$(database)/documents/teamInvites/$(request.resource.data.migratedFromId)).get('status', '') == request.resource.data.status)
       );
       allow update: if verified() && (
         (resource.data.to == myName()
@@ -961,7 +966,7 @@ service cloud.firestore {
       );
       allow delete: if verified() && (
         isAdmin() || resource.data.from == myName() || resource.data.to == myName()
-        || resource.data.get('toUid', null) == request.auth.uid || isTeamLeader(resource.data.teamId)
+        || resource.data.get('toUid', null) == request.auth.uid || isTeamLeader(resource.data.get('teamId', ''))
       );
     }
     // Team feed -- announcements, leader-only per the brief ("écrire dans
@@ -969,8 +974,8 @@ service cloud.firestore {
     match /teamFeed/{id} {
       allow read: if verified();
       allow create: if verified() && request.resource.data.author == myName() && (
-        isTeamLeader(request.resource.data.teamId)
-        || (isTeamMember(request.resource.data.teamId) && teamPostPolicy(request.resource.data.teamId) == 'members')
+        isTeamLeader(request.resource.data.get('teamId', ''))
+        || (isTeamMember(request.resource.data.get('teamId', '')) && teamPostPolicy(request.resource.data.teamId) == 'members')
       );
       // A poll vote requires actual membership; an emoji reaction doesn't
       // -- reading the feed is already open to any signed-in account (see
@@ -985,7 +990,7 @@ service cloud.firestore {
       allow update: if verified() && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           && onlyOwnKeyChanged(resource.data.get('reactions', {}), request.resource.data.reactions))
-        || (isTeamMember(resource.data.teamId) && (
+        || (isTeamMember(resource.data.get('teamId', '')) && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
             && onlyOwnKeyChanged(resource.data.get('votes', {}), request.resource.data.votes))
           || (resource.data.author == myName()
@@ -1001,7 +1006,7 @@ service cloud.firestore {
         // posts' byline (proven by authorUid, not by name or membership).
         || canRenameField(resource, 'author', 'authorUid') || canBackfillUid(resource, 'author', 'authorUid')
       );
-      allow delete: if verified() && (isAdmin() || resource.data.author == myName() || isTeamLeader(resource.data.teamId));
+      allow delete: if verified() && (isAdmin() || resource.data.author == myName() || isTeamLeader(resource.data.get('teamId', '')));
     }
     // Wall posts -- readable by any signed-in account like everything
     // else here (friendRequests/follows use auto-generated ids, not
@@ -1018,7 +1023,7 @@ service cloud.firestore {
     // « none ») ; amis / abonnés sont vérifiés dans l'appli (les liens
     // d'amitié ne sont pas consultables ici).
     function dmOpenTo(uid) {
-      return get(/databases/$(database)/documents/users/$(uid)).data.get('dmPolicy', 'friends') != 'none';
+      return dataOf(/databases/$(database)/documents/users/$(uid)).get('dmPolicy', 'friends') != 'none';
     }
     match /directMessages/{id} {
       allow read: if request.auth != null && request.auth.uid in resource.data.members;
@@ -1046,7 +1051,7 @@ service cloud.firestore {
     match /groupChats/{gid} {
       // Groupe d'un roulage (id « ev_<roulage> ») : ses inscrits le voient
       // et peuvent s'y ajouter eux-mêmes (bulle Discussion du roulage).
-      function evRider(eid) { return myName() in get(/databases/$(database)/documents/events/$(eid)).data.get('riders', []); }
+      function evRider(eid) { return myName() in dataOf(/databases/$(database)/documents/events/$(eid)).get('riders', []); }
       allow read: if request.auth != null && (resource == null || request.auth.uid in resource.data.members
         || (resource.data.get('eventId', null) is string && evRider(resource.data.eventId)));
       allow create: if verified() && realAccount()
@@ -1081,9 +1086,9 @@ service cloud.firestore {
           && request.resource.data.memberNames.size() == request.resource.data.members.size()));
       allow delete: if request.auth != null && resource.data.createdBy == request.auth.uid;
       match /messages/{mid} {
-        allow read: if request.auth != null && request.auth.uid in get(/databases/$(database)/documents/groupChats/$(gid)).data.members;
+        allow read: if request.auth != null && request.auth.uid in dataOf(/databases/$(database)/documents/groupChats/$(gid)).get('members', '');
         allow create: if verified() && realAccount()
-          && request.auth.uid in get(/databases/$(database)/documents/groupChats/$(gid)).data.members
+          && request.auth.uid in dataOf(/databases/$(database)/documents/groupChats/$(gid)).get('members', '')
           && request.resource.data.keys().hasOnly(['from', 'fromName', 'text', 'createdAt'])
           && request.resource.data.from == request.auth.uid
           && request.resource.data.fromName == myName()
@@ -1096,7 +1101,7 @@ service cloud.firestore {
     // pilote écrit en son nom ; seuls les Team Leaders lisent et répondent,
     // au nom du team (asTeam).
     match /teamMessages/{id} {
-      allow read: if request.auth != null && (resource.data.userUid == request.auth.uid || isTeamLeader(resource.data.teamId));
+      allow read: if request.auth != null && (resource.data.userUid == request.auth.uid || isTeamLeader(resource.data.get('teamId', '')));
       allow create: if verified() && realAccount()
         && request.resource.data.keys().hasOnly(['convId', 'teamId', 'teamName', 'userUid', 'userName', 'from', 'fromName', 'asTeam', 'text', 'createdAt'])
         && request.resource.data.teamId is string && exists(/databases/$(database)/documents/teams/$(request.resource.data.teamId))
@@ -1108,12 +1113,12 @@ service cloud.firestore {
         && request.resource.data.userName is string && request.resource.data.userName.size() <= 80
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
         && ((request.resource.data.asTeam == false && request.resource.data.userUid == request.auth.uid
-              && request.resource.data.userName == myName() && !isTeamLeader(request.resource.data.teamId))
-            || (request.resource.data.asTeam == true && isTeamLeader(request.resource.data.teamId)));
-      allow update: if verified() && (resource.data.userUid == request.auth.uid || isTeamLeader(resource.data.teamId))
+              && request.resource.data.userName == myName() && !isTeamLeader(request.resource.data.get('teamId', '')))
+            || (request.resource.data.asTeam == true && isTeamLeader(request.resource.data.get('teamId', ''))));
+      allow update: if verified() && (resource.data.userUid == request.auth.uid || isTeamLeader(resource.data.get('teamId', '')))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
         && onlyOwnKeyChanged(resource.data.get('reactions', {}), request.resource.data.reactions);
-      allow delete: if request.auth != null && (resource.data.userUid == request.auth.uid || isTeamLeader(resource.data.teamId));
+      allow delete: if request.auth != null && (resource.data.userUid == request.auth.uid || isTeamLeader(resource.data.get('teamId', '')));
     }
     // Vidéos des stories (Carnet+) : rangées à part, lues à l'ouverture de
     // la story. 10 s compressées : plafond sous la limite d'un document.
@@ -1129,7 +1134,7 @@ service cloud.firestore {
               && request.resource.data.video.matches('^data:video/(mp4|webm)[;,].*') && !('parts' in request.resource.data))
             || (!('video' in request.resource.data) && request.resource.data.parts is int
               && request.resource.data.parts >= 2 && request.resource.data.parts <= 6))
-        && (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('plus', false) == true);
+        && (isAdmin() || dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('plus', false) == true);
       allow delete: if verified() && (resource.data.authorUid == request.auth.uid || isAdmin());
       match /parts/{n} {
         allow read: if verified();
@@ -1139,7 +1144,7 @@ service cloud.firestore {
           && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i <= 5 && n == string(request.resource.data.i)
           && request.resource.data.data is string && request.resource.data.data.size() <= 900000
           && (request.resource.data.i > 0 || request.resource.data.data.matches('^data:video/(mp4|webm)[;,].*'))
-          && (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('plus', false) == true);
+          && (isAdmin() || dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('plus', false) == true);
         allow delete: if verified() && (resource.data.authorUid == request.auth.uid || isAdmin());
       }
     }
@@ -1182,7 +1187,7 @@ service cloud.firestore {
     }
     match /postViews/{id} {
       allow read: if verified() && (resource.data.owner == myName() || resource.data.viewer == myName()
-        || (resource.data.get('teamId', '') != '' && isTeamLeader(resource.data.teamId)));
+        || (resource.data.get('teamId', '') != '' && isTeamLeader(resource.data.get('teamId', ''))));
       // Une vue par visiteur, publication et jour : l'id finit par __<jour>,
       // et on ne peut modifier que ses propres vues.
       allow create: if verified() && request.resource.data.viewer == myName() && request.resource.data.owner != myName()
@@ -1193,7 +1198,7 @@ service cloud.firestore {
     }
     match /profileViews/{id} {
       allow read: if verified() && (resource.data.owner == myName() || resource.data.viewer == myName()
-        || (resource.data.get('teamId', '') != '' && isTeamLeader(resource.data.teamId)));
+        || (resource.data.get('teamId', '') != '' && isTeamLeader(resource.data.get('teamId', ''))));
       // Une vue par visiteur, publication et jour : l'id finit par __<jour>,
       // et on ne peut modifier que ses propres vues.
       allow create: if verified() && request.resource.data.viewer == myName() && request.resource.data.owner != myName()
@@ -1296,7 +1301,7 @@ service cloud.firestore {
         && (!('place' in request.resource.data) || (request.resource.data.place is string && request.resource.data.place.size() <= 80))
         && (!('geo' in request.resource.data) || (request.resource.data.geo is map && request.resource.data.geo.keys().hasOnly(['lat', 'lng'])))
         // Story au nom d'un team : seulement par un de ses leaders.
-        && (!('asTeam' in request.resource.data) || (request.resource.data.teamId is string && isTeamLeader(request.resource.data.teamId)));
+        && (!('asTeam' in request.resource.data) || (request.resource.data.teamId is string && isTeamLeader(request.resource.data.get('teamId', ''))));
       // Emoji reaction, own key only -- same "anyone who can see it can
       // react to it" reasoning as teamFeed (see there for why this isn't
       // gated on friend/follower status: not cheaply checkable here, and
@@ -1328,13 +1333,13 @@ service cloud.firestore {
     match /eventAnnouncements/{id} {
       allow read: if verified();
       allow create: if verified() && request.resource.data.from == myName()
-        && isTeamLeader(request.resource.data.teamId);
+        && isTeamLeader(request.resource.data.get('teamId', ''));
       allow update: if verified() && (
-        (isTeamLeader(resource.data.teamId)
+        (isTeamLeader(resource.data.get('teamId', ''))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt']))
         || canRenameField(resource, 'from', 'fromUid') || canBackfillUid(resource, 'from', 'fromUid')
       );
-      allow delete: if verified() && (isAdmin() || isTeamLeader(resource.data.teamId));
+      allow delete: if verified() && (isAdmin() || isTeamLeader(resource.data.get('teamId', '')));
     }
     // Hôtel/avion/aéroport, personal per (event, account) -- unlike every
     // other event field, the Team orga never fills these in for anyone
@@ -1345,9 +1350,9 @@ service cloud.firestore {
     match /eventTravelInfo/{id} {
       allow read: if verified() && (
         isAdmin() || resource.data.rider == myName()
-        || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('followedRiders', []).hasAny([resource.data.rider])
+        || (dataOf(/databases/$(database)/documents/users/$(request.auth.uid)).get('followedRiders', []).hasAny([resource.data.rider])
             && (resource.data.get('uid', null) == null
-                || get(/databases/$(database)/documents/users/$(resource.data.uid)).data.get('shareTravelInfo', true) != false))
+                || dataOf(/databases/$(database)/documents/users/$(resource.data.uid)).get('shareTravelInfo', true) != false))
       );
       allow create: if verified() && (
         request.resource.data.rider == myName()
@@ -1356,7 +1361,7 @@ service cloud.firestore {
         || (request.resource.data.get('uid', null) == request.auth.uid
             && request.resource.data.get('migratedFromId', '') != ''
             && exists(/databases/$(database)/documents/eventTravelInfo/$(request.resource.data.migratedFromId))
-            && get(/databases/$(database)/documents/eventTravelInfo/$(request.resource.data.migratedFromId)).data.uid == request.auth.uid)
+            && dataOf(/databases/$(database)/documents/eventTravelInfo/$(request.resource.data.migratedFromId)).get('uid', '') == request.auth.uid)
       );
       allow update: if verified() && (isAdmin() || resource.data.rider == myName() || canBackfillUid(resource, 'rider', 'uid'));
       allow delete: if verified() && (isAdmin() || resource.data.rider == myName() || resource.data.get('uid', null) == request.auth.uid);
@@ -1408,9 +1413,9 @@ service cloud.firestore {
         && request.resource.data.sharedBy == myName()
         && exists(/databases/$(database)/documents/events/$(id))
         && (isAdmin()
-            || myName() in get(/databases/$(database)/documents/events/$(id)).data.get('riders', [])
-            || (get(/databases/$(database)/documents/events/$(id)).data.get('teamId', null) != null
-                && isTeamLeader(get(/databases/$(database)/documents/events/$(id)).data.teamId)));
+            || myName() in dataOf(/databases/$(database)/documents/events/$(id)).get('riders', [])
+            || (dataOf(/databases/$(database)/documents/events/$(id)).get('teamId', null) != null
+                && isTeamLeader(dataOf(/databases/$(database)/documents/events/$(id)).get('teamId', ''))));
       allow delete: if isAdmin();
     }
     // Anonymous usage counters (usageStats/{metric}): any signed-in account
