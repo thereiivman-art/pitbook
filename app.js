@@ -17667,6 +17667,27 @@
     });
     return out;
   }
+  // Roulages du team pour la saison (pas les courses), proposés comme manches.
+  function champRoulagePicker(teamId, year, picked) {
+    var evs = eventsList().filter(function (e) { return e.teamId === teamId && !isRace(e) && String(e.dateStart || '').slice(0, 4) === String(year); })
+      .sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : 1; });
+    if (!evs.length) return '<div class="help-text ch-rou-empty">' + L('Aucun roulage de ce team cette saison.', 'No trackday from this team this season.') + '</div>';
+    return '<div class="ch-rou-title">' + L('Roulages du team : les manches', 'Team trackdays: the rounds') + '</div>' + evs.map(function (e) {
+      return '<label class="checklist-item ch-rou-item"><input type="checkbox" data-ch-ev="' + escapeHtml(e.id) + '"' + (picked.indexOf(e.id) !== -1 ? ' checked' : '') + '> ' + escapeHtml(e.circuit + ' · ' + formatEventRange(e, true)) + '</label>';
+    }).join('');
+  }
+  function openChampManches(key) {
+    var dc = declaredChamps()[key]; if (!dc) return;
+    var ov = openMiniSheet('<h2 class="section-title">' + L('Manches', 'Rounds') + '</h2><div class="ch-rou">' + champRoulagePicker(dc.team.id, dc.c.year, dc.c.eventIds || []) + '</div>' +
+      '<div class="mini-sheet-choices"><button type="button" class="primary" data-chm-save>' + tr('save') + '</button><button type="button" class="link-btn" data-mini-close>' + tr('cancel') + '</button></div>');
+    ov.querySelector('[data-chm-save]').addEventListener('click', function () {
+      var ids = [].slice.call(ov.querySelectorAll('[data-ch-ev]:checked')).map(function (x) { return x.getAttribute('data-ch-ev'); }).slice(0, 40);
+      var t = dc.team, list = (t.championships || []).map(function (c) { return c.id === dc.c.id ? Object.assign({}, c, { eventIds: ids }) : c; });
+      ov.remove(); t.championships = list; renderRoot();
+      db.collection('teams').doc(t.id).update({ championships: list }).then(function () { showToast(L('Manches enregistrées.', 'Rounds saved.'), 'success'); })
+        .catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err)); });
+    });
+  }
   function champKindLabel(kind) { return kind === 'amis' ? L('Entre amis', 'Among friends') : L('Championnat pro', 'Pro championship'); }
   function openChampForm() {
     var teams = raceLedTeams(); if (!teams.length) return;
@@ -17678,15 +17699,19 @@
       '<label for="ch-name">' + L('Nom', 'Name') + '</label><input id="ch-name" maxlength="60" placeholder="' + escapeHtml(L('Ex. Coupe des potes', 'E.g. Friends cup')) + '">' +
       '<label for="ch-cat">' + L('Catégorie (facultatif)', 'Class (optional)') + '</label><input id="ch-cat" maxlength="40" placeholder="' + escapeHtml(L('Ex. 600 Supersport', 'E.g. 600 Supersport')) + '">' +
       '<label for="ch-year">' + L('Saison', 'Season') + '</label><input id="ch-year" type="number" inputmode="numeric" min="2020" max="2100" value="' + y + '">' +
+      '<div class="ch-rou"></div>' +
       '<div class="mini-sheet-choices"><button type="button" class="primary" data-ch-save>' + L('Créer', 'Create') + '</button><button type="button" class="link-btn" data-mini-close>' + L('Annuler', 'Cancel') + '</button></div>');
     var sel = ov.querySelector('#ch-team'), kindEl = ov.querySelector('.ch-kind');
     var showKind = function () { kindEl.textContent = kindOf(sel.value) === 'pro' ? L('Team pro : championnat pro, visible de tous.', 'Pro team: pro championship, visible to everyone.') : L('Team amateur : championnat entre amis, visible des membres du team.', 'Amateur team: championship among friends, visible to team members.'); };
-    sel.addEventListener('change', showKind); showKind();
+    var rouBox = ov.querySelector('.ch-rou'), yearEl = ov.querySelector('#ch-year');
+    var showRou = function () { rouBox.innerHTML = champRoulagePicker(sel.value, Number(yearEl.value), []); };
+    sel.addEventListener('change', function () { showKind(); showRou(); }); yearEl.addEventListener('change', showRou); showKind(); showRou();
     ov.querySelector('[data-ch-save]').addEventListener('click', function () {
       var t = teamById(sel.value), name = ov.querySelector('#ch-name').value.trim().slice(0, 60), year = Math.round(Number(ov.querySelector('#ch-year').value));
       if (!t || !name) { showToast(L('Indique le nom du championnat.', 'Enter the championship name.')); return; }
       if (!(year >= 2020 && year <= 2100)) { showToast(L('Saison invalide.', 'Invalid season.')); return; }
-      var c = { id: genId(), name: name, category: ov.querySelector('#ch-cat').value.trim().slice(0, 40), year: year, kind: kindOf(t.id), createdBy: currentUserProfile.name, at: Date.now() };
+      var c = { id: genId(), name: name, category: ov.querySelector('#ch-cat').value.trim().slice(0, 40), year: year, kind: kindOf(t.id), createdBy: currentUserProfile.name, at: Date.now(),
+        eventIds: [].slice.call(ov.querySelectorAll('[data-ch-ev]:checked')).map(function (x) { return x.getAttribute('data-ch-ev'); }).slice(0, 40) };
       var list = (t.championships || []).concat([c]).slice(-30);
       ov.remove();
       t.championships = list; champOpenKey = [c.name, c.category, String(c.year)].join('|'); pillState.courses = 'championnats'; raceOpenId = null; renderRoot();
@@ -17696,8 +17721,28 @@
   }
   function raceRiderNumber(ev, n) { return ((ev.riderBikeNumbers || {})[n]) || (((STATE.usersByName || {})[n] || {}).bikeNumber) || ''; }
   // Points d'une course : 1er 25, 2e 20… (les qualifs ne rapportent rien).
+  // Manche « roulage » d'un championnat : classement au meilleur tour des inscrits sur ces dates.
+  function rouManchesOf(key) {
+    var dc = declaredChamps()[key]; if (!dc) return [];
+    return (dc.c.eventIds || []).map(function (id) { return eventsList().filter(function (e) { return e.id === id; })[0]; }).filter(Boolean)
+      .sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : 1; });
+  }
+  function rouMancheRanking(ev) {
+    var days = datesInRange(ev.dateStart, ev.dateEnd || ev.dateStart), best = {};
+    (STATE.sessions || []).forEach(function (x) {
+      if (!x.laps || !x.laps.length || days.indexOf(x.date) === -1 || !sameCircuit(x.circuit, ev.circuit) || (ev.riders || []).indexOf(x.rider) === -1) return;
+      var b = sessionBest(x); if (b && (!best[x.rider] || b < best[x.rider])) best[x.rider] = b;
+    });
+    return Object.keys(best).map(function (n) { return { rider: n, best: best[n] }; }).sort(function (a, b) { return a.best - b.best; });
+  }
   function champStandings(key) {
     var rows = {};
+    rouManchesOf(key).forEach(function (ev) {
+      rouMancheRanking(ev).forEach(function (x, i) {
+        var r = rows[x.rider] || (rows[x.rider] = { name: x.rider, pts: 0, wins: 0, podiums: 0, races: 0 });
+        r.pts += RACE_POINTS[i] || 0; r.races++; if (i === 0) r.wins++; if (i < 3) r.podiums++;
+      });
+    });
     racesVisible().filter(function (ev) { return champKeyOf(ev) === key; }).forEach(function (ev) {
       raceSessions(ev).forEach(function (sk) {
         if (sk === 'Q') return;
@@ -17773,13 +17818,20 @@
         var canAdd = dc ? (isAdmin() || canManageTeam(dc.team.id)) : canOrg;
         return html + '<button type="button" class="link-btn back-link" data-champ-close>‹ ' + L('Championnats', 'Championships') + '</button>' +
           '<div class="card champ-head"><div class="courses-band" aria-hidden="true"></div><span class="season-eyebrow">' + (dc ? escapeHtml(champKindLabel(dc.kind) + ' · ' + dc.team.name) : L('Championnat', 'Championship')) + '</span><strong class="champ-title">' + escapeHtml(champLabel(champOpenKey)) + '</strong>' +
-          '<span class="help-text">' + plural(rs.length, L('course', 'race'), L('courses', 'races')) + ' · ' + L('barème 25, 20, 16, 13, 11…', 'scale 25, 20, 16, 13, 11…') + '</span></div>' +
+          '<span class="help-text">' + [rs.length || !dc ? plural(rs.length, L('course', 'race'), L('courses', 'races')) : '', dc && rouManchesOf(champOpenKey).length ? plural(rouManchesOf(champOpenKey).length, L('manche', 'round'), L('manches', 'rounds')) : ''].filter(Boolean).concat([L('barème 25, 20, 16, 13, 11…', 'scale 25, 20, 16, 13, 11…')]).join(' · ') + '</span></div>' +
           '<div class="card"><h2 class="section-title">' + L('Classement', 'Standings') + '</h2>' + (st.length ? st.map(function (r, i) {
             return '<button type="button" class="champ-row' + (i < 3 ? ' top' : '') + '" data-action="open-person" data-name="' + escapeHtml(r.name) + '"><span class="champ-pos">' + (i + 1) + '</span>' + avatarHtml((STATE.usersByName || {})[r.name], r.name).replace(/ data-person="[^"]*"/, '') +
               '<span class="champ-name"><strong>' + escapeHtml(r.name) + '</strong><span class="help-text">' + plural(r.wins, L('victoire', 'win'), L('victoires', 'wins')) + ' · ' + plural(r.podiums, L('podium', 'podium'), L('podiums', 'podiums')) + '</span></span><span class="champ-pts">' + r.pts + '<small>pts</small></span></button>';
           }).join('') : '<div class="help-text">' + L('Pas encore de résultat.', 'No result yet.') + '</div>') + '</div>' +
           '<div class="card"><h2 class="section-title">' + L('Courses', 'Races') + '</h2>' + (rs.length ? rs.map(raceCardHtml).join('') : '<div class="help-text">' + L('Pas encore de course.', 'No race yet.') + '</div>') +
-          (canAdd ? '<button type="button" class="ghost" data-race-new data-race-champ="' + escapeHtml(champOpenKey) + '">+ ' + L('Course dans ce championnat', 'Race in this championship') + '</button>' : '') + '</div>';
+          (canAdd ? '<button type="button" class="ghost" data-race-new data-race-champ="' + escapeHtml(champOpenKey) + '">+ ' + L('Course dans ce championnat', 'Race in this championship') + '</button>' : '') + '</div>' +
+          (dc ? '<div class="card"><h2 class="section-title">' + L('Manches (roulages)', 'Rounds (trackdays)') + '</h2>' + (rouManchesOf(champOpenKey).map(function (e) {
+            var d = parseLocalDate(e.dateStart), w = rouMancheRanking(e)[0];
+            return '<button type="button" class="race-card" data-open-outing="' + escapeHtml(e.circuit) + '" data-outing-date="' + escapeHtml(e.dateStart) + '" data-outing-event="' + escapeHtml(e.id) + '"><span class="ph-date-box"><b>' + d.getDate() + '</b><small>' + escapeHtml(MONTH_NAMES_FR()[d.getMonth()].slice(0, 4)) + '</small></span>' +
+              '<span class="race-card-main"><strong>' + escapeHtml(e.circuit) + '</strong><span class="help-text">' + escapeHtml(formatEventRange(e, true)) + '</span></span>' +
+              '<span class="race-card-side">' + (w ? '<span class="race-win">1er ' + escapeHtml(w.rider) + '</span>' : '<span class="help-text">' + L('à venir', 'upcoming') + '</span>') + '</span></button>';
+          }).join('') || '<div class="help-text">' + L('Aucune manche.', 'No round.') + '</div>') +
+          (canAdd ? '<button type="button" class="ghost" data-champ-manches="' + escapeHtml(champOpenKey) + '">' + L('Choisir les manches', 'Pick the rounds') + '</button>' : '') + '</div>' : '');
       }
       var keys = {}; all.forEach(function (ev) { keys[champKeyOf(ev)] = 1; }); Object.keys(decl).forEach(function (k) { keys[k] = 1; });
       return html + (canOrg ? '<button type="button" class="ghost add-champ-btn" data-champ-new>+ ' + L('Championnat', 'Championship') + '</button>' : '') + Object.keys(keys).sort(function (a, b) { return b.split('|')[2].localeCompare(a.split('|')[2]) || a.localeCompare(b); }).map(function (k) {
@@ -17834,7 +17886,7 @@
       '<label for="rc-team">' + L('Organisée par', 'Run by') + '</label><select id="rc-team">' + teams.map(function (t) { return '<option value="' + escapeHtml(t.id) + '"' + ((ev ? ev.teamId : pre.teamId) === t.id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>'; }).join('') + '</select>' +
       '<label for="rc-champ">' + L('Championnat', 'Championship') + '</label><input id="rc-champ" list="rc-champs" maxlength="60" placeholder="' + escapeHtml(L('Ex. Coupe Ducati', 'E.g. Ducati Cup')) + '" value="' + escapeHtml(ev ? ev.championship || '' : (pre.championship || '')) + '"><datalist id="rc-champs">' + Object.keys(champs).map(function (c) { return '<option value="' + escapeHtml(c) + '">'; }).join('') + '</datalist>' +
       '<label for="rc-cat">' + L('Catégorie', 'Class') + '</label><input id="rc-cat" list="rc-cats" maxlength="40" placeholder="' + escapeHtml(L('Ex. 600 Supersport', 'E.g. 600 Supersport')) + '" value="' + escapeHtml(ev ? ev.category || '' : (pre.category || '')) + '"><datalist id="rc-cats">' + Object.keys(cats).map(function (c) { return '<option value="' + escapeHtml(c) + '">'; }).join('') + '</datalist>' +
-      '<label for="rc-circuit">Circuit</label><select id="rc-circuit">' + circuits.map(function (c) { return '<option value="' + escapeHtml(c) + '"' + (ev && ev.circuit === c ? ' selected' : '') + '>' + escapeHtml(c) + '</option>'; }).join('') + '</select>' +
+      '<label for="rc-circuit">Circuit</label><input id="rc-circuit" type="search" list="rc-circuits" autocomplete="off" maxlength="100" placeholder="' + escapeHtml(L('Rechercher un circuit', 'Search a circuit')) + '" value="' + escapeHtml(ev ? ev.circuit : '') + '"><datalist id="rc-circuits">' + circuits.map(function (c) { return '<option value="' + escapeHtml(c) + '">'; }).join('') + '</datalist>' +
       '<div class="look-id-row"><div><label for="rc-d1">' + L('Du', 'From') + '</label><input type="date" id="rc-d1" value="' + escapeHtml(ev ? ev.dateStart : '') + '"></div><div><label for="rc-d2">' + L('Au', 'To') + '</label><input type="date" id="rc-d2" value="' + escapeHtml(ev ? (ev.dateEnd || '') : '') + '"></div></div>' +
       '<label class="checklist-item"><input type="checkbox" id="rc-c2"' + (sess.indexOf('C2') !== -1 ? ' checked' : '') + '> ' + L('Deux courses (Course 1 et Course 2)', 'Two races (Race 1 and Race 2)') + '</label>' +
       '<label class="checklist-item"><input type="checkbox" id="rc-open"' + (!ev || ev.eventVisibility === 'ouvert' ? ' checked' : '') + '> ' + L('Les pilotes s\'engagent eux-mêmes', 'Riders enter themselves') + '</label>' +
@@ -17845,6 +17897,9 @@
       var d1 = box.querySelector('#rc-d1').value, d2 = box.querySelector('#rc-d2').value || d1;
       if (!d1) { showToast(L('Indique la date de la course.', 'Enter the race date.')); return; }
       if (d2 < d1) d2 = d1;
+      var cIn = box.querySelector('#rc-circuit').value.trim(), cMatch = circuits.filter(function (c) { return sameCircuit(c, cIn); })[0];
+      if (!cIn) { showToast(L('Choisis le circuit.', 'Pick the circuit.')); return; }
+      box.querySelector('#rc-circuit').value = cMatch || cIn;
       var patch = { kind: 'course', teamId: box.querySelector('#rc-team').value, circuit: box.querySelector('#rc-circuit').value, dateStart: d1, dateEnd: d2,
         championship: box.querySelector('#rc-champ').value.trim().slice(0, 60), category: box.querySelector('#rc-cat').value.trim().slice(0, 40),
         raceSessions: box.querySelector('#rc-c2').checked ? ['Q', 'C1', 'C2'] : ['Q', 'C1'], eventVisibility: box.querySelector('#rc-open').checked ? 'ouvert' : 'public' };
@@ -17896,12 +17951,13 @@
     draw();
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-race-open], [data-race-close], [data-race-new], [data-race-edit], [data-race-results], [data-race-join], [data-race-leave], [data-champ-open], [data-champ-close], [data-champ-new]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('[data-race-open], [data-race-close], [data-race-new], [data-race-edit], [data-race-results], [data-race-join], [data-race-leave], [data-champ-open], [data-champ-close], [data-champ-new], [data-champ-manches]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     var me = currentUserProfile && currentUserProfile.name;
     if (b.hasAttribute('data-race-open')) { raceOpenId = b.getAttribute('data-race-open'); activeView = 'courses'; personView = null; renderRoot(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-race-close')) { raceOpenId = null; renderRoot(); return; }
     if (b.hasAttribute('data-champ-new')) return openChampForm();
+    if (b.hasAttribute('data-champ-manches')) return openChampManches(b.getAttribute('data-champ-manches'));
     if (b.hasAttribute('data-race-new')) {
       var pk = b.getAttribute('data-race-champ'), dc = pk ? declaredChamps()[pk] : null, pp = pk ? pk.split('|') : null;
       return openRaceForm(null, pp ? { championship: pp[0], category: pp[1], year: pp[2], teamId: dc ? dc.team.id : '' } : null);
