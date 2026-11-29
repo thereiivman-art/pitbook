@@ -6313,3 +6313,14 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .pad-card .tg-head .link-btn { font-size: 0.8rem; color: var(--text-muted); }
 .outing-row .list-date-box { flex: 0 0 44px; align-self: center; }
 .add-champ-btn { width: 100%; margin: 0 0 0.8rem; }
+/* Gérer › Groupes : les groupes du roulage. */
+.gsx-card summary { cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; list-style: none; }
+.gsx-card summary::-webkit-details-marker { display: none; }
+.gsx-card[open] summary { margin-bottom: 0.6rem; }
+.gsx-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.8rem; }
+.gsx-actions .primary { width: auto; }
+/* Groupes en chiffres : mêmes couleurs que A, B, C, D. */
+.grp-1 { background: var(--grp-A); color: #fff; } .grp-2 { background: var(--grp-B); color: #fff; } .grp-3 { background: var(--grp-C); color: #fff; } .grp-4 { background: var(--grp-D); color: #14161a; }
+.sched-grp-hint { color: var(--text-muted); font-size: 0.85rem; font-weight: 600; }
+.sched-guest-name { font-family: var(--font-display); font-style: italic; text-transform: uppercase; letter-spacing: 0.02em; }
+.sched-guest .sched-bar { background: var(--text-muted) !important; }

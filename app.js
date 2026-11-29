@@ -4198,6 +4198,12 @@
   // used for the Team Leader's roster assignment (renderGroupsSection),
   // never offered when tagging a chrono's group since ORGA never rides.
   var ROSTER_GROUP_LETTERS = GROUP_LETTERS.concat(['ORGA']);
+  // Groupe d'un chrono : A–D, R, 1–4, et le groupe déjà connu (nom libre d'un roulage).
+  function chronoGroupChoices(cur) {
+    var out = GROUP_LETTERS.concat(['R', '1', '2', '3', '4']);
+    if (cur && out.indexOf(cur) === -1 && String(cur).length <= 10) out.push(cur);
+    return out;
+  }
   // Groupe R (Rookies) only exists for Mugello -- same circuit-only
   // gating as renderHorairesGridWithGenerator's groupR field (the horaires
   // editor only surfaces it there, so it's the only circuit that can ever
@@ -4208,6 +4214,65 @@
   function rosterGroupLettersFor(circuit) {
     return (circuit === 'Mugello' ? ['R'] : []).concat(ROSTER_GROUP_LETTERS);
   }
+  // ---- Groupes au nom libre, propres à un roulage (Gérer › Groupes) ----
+  // ev.groupSets = { main: ['A','B','C','D'], second: ['1','2','3','4'], switchAt: '11h40',
+  //   fastFirst: true, guests: ['Pros FSBK'], labels: { R: 'Rookie' } }
+  // main : les groupes du début de journée ; second (facultatif) : ceux qui prennent
+  // le relais à partir de switchAt (ex. Barcelone : A–D puis 1–4 dès 11h40) ;
+  // fastFirst : le 1er de chaque liste est le plus rapide (France) ou le plus lent (Espagne) ;
+  // guests : groupes qui s'intercalent dans les horaires sans pilotes du team (pros…).
+  // Les horaires gardent la clé 'group' + code (groupA, group1, groupR…) : rien ne change
+  // pour les roulages qui n'ont pas de groupes à eux.
+  function eventGroupSets(ev) { return ev && ev.groupSets && (ev.groupSets.main || []).length ? ev.groupSets : null; }
+  function groupKeyOf(code) {
+    code = String(code || '').trim();
+    return /^[A-Za-z0-9]{1,6}$/.test(code) ? 'group' + code : 'guest_' + code.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '').slice(0, 24);
+  }
+  function groupLevelHint(ev, code) {
+    var gs = eventGroupSets(ev); if (!gs) return '';
+    var set = (gs.main || []).indexOf(code) !== -1 ? gs.main : (gs.second || []).indexOf(code) !== -1 ? gs.second : null;
+    if (!set || set.length < 2) return '';
+    var i = set.indexOf(code), fast = gs.fastFirst !== false;
+    if (i === 0) return fast ? L('rapide', 'fast') : L('lent', 'slow');
+    if (i === set.length - 1) return fast ? L('lent', 'slow') : L('rapide', 'fast');
+    return '';
+  }
+  // Groupes des horaires d'un roulage : les siens, sinon ceux par défaut (A–D, R).
+  function hGroups(ev) {
+    var gs = eventGroupSets(ev); if (!gs) return HORAIRES_GROUPS;
+    var lab = gs.labels || {}, out = [], seen = {};
+    (gs.main || []).concat(gs.second || []).forEach(function (c) {
+      var k = groupKeyOf(c); if (seen[k]) return; seen[k] = 1;
+      var hint = groupLevelHint(ev, c);
+      out.push({ key: k, code: c, label: L('Groupe ', 'Group ') + c + (lab[c] ? ' (' + lab[c] + ')' : '') + (hint ? ' · ' + hint : '') });
+    });
+    (gs.guests || []).forEach(function (c) { var k = groupKeyOf(c); if (seen[k]) return; seen[k] = 1; out.push({ key: k, code: c, label: c, guest: true }); });
+    return out;
+  }
+  // Pour l'affichage : les groupes du roulage, plus ceux d'anciens horaires encore saisis.
+  function hGroupsAll(ev) {
+    var own = hGroups(ev); if (own === HORAIRES_GROUPS) return own;
+    return own.concat(HORAIRES_GROUPS.filter(function (g) { return !own.some(function (o) { return o.key === g.key; }); }));
+  }
+  function rosterGroupsFor(ev) {
+    var gs = eventGroupSets(ev); if (!gs) return rosterGroupLettersFor(ev.circuit);
+    return (gs.main || []).concat((gs.second || []).filter(function (c) { return (gs.main || []).indexOf(c) === -1; })).concat(['ORGA']);
+  }
+  // Heure (en minutes) où l'on passe au 2e jeu de groupes ; 13h par défaut (matin / après-midi).
+  function groupSwitchMin(ev) {
+    var gs = eventGroupSets(ev), m = gs && gs.switchAt ? String(gs.switchAt).match(/(\d{1,2})\s*[h:]\s*(\d{2})?/) : null;
+    return m ? Number(m[1]) * 60 + Number(m[2] || 0) : 13 * 60;
+  }
+  function parseGroupTokens(txt, max) {
+    var codes = [], labels = {};
+    String(txt || '').split(/[,;\n]+/).forEach(function (tok) {
+      var m = tok.trim().match(/^([^()]+?)\s*(?:\(([^)]*)\))?$/); if (!m) return;
+      var code = m[1].trim().slice(0, max || 6); if (!code || codes.indexOf(code) !== -1) return;
+      codes.push(code); if (m[2] && m[2].trim()) labels[code] = m[2].trim().slice(0, 30);
+    });
+    return { codes: codes.slice(0, 12), labels: labels };
+  }
+  function groupTokensText(codes, labels) { return (codes || []).map(function (c) { return c + (labels && labels[c] ? ' (' + labels[c] + ')' : ''); }).join(', '); }
 
   // Every calendar date from start to end (inclusive), 'YYYY-MM-DD' strings
   // -- used to build the per-day group-assignment grid for a multi-day
@@ -4846,7 +4911,7 @@
     html += '</div>';
     html += '<div class="field-row">';
     html += '<div><label for="se-group">' + tr('group_label') + '</label><select id="se-group"><option value=""' + (!s.group ? ' selected' : '') + '>—</option>' +
-      GROUP_LETTERS.map(function (g) { return '<option value="' + g + '"' + (s.group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') +
+      chronoGroupChoices(s.group).map(function (g) { return '<option value="' + escapeHtml(g) + '"' + (s.group === g ? ' selected' : '') + '>' + escapeHtml(g) + '</option>'; }).join('') +
       '</select></div>';
     var seSlots = todaysGroupSlots(s.circuit, s.group, s.date);
     var seSlotIdx = s.slotStart != null ? seSlots.map(function (sl) { return sl.start; }).indexOf(s.slotStart) : -1;
@@ -8130,7 +8195,7 @@
     // accepts one time or a whole list.
     html += '<div class="field-row">';
     html += '<div><label for="f-group">' + tr('group_label') + '</label><select id="f-group"><option value="">—</option>' +
-      GROUP_LETTERS.map(function (g) { return '<option value="' + g + '"' + (g === groupHint ? ' selected' : '') + '>' + g + '</option>'; }).join('') +
+      chronoGroupChoices(groupHint).map(function (g) { return '<option value="' + escapeHtml(g) + '"' + (g === groupHint ? ' selected' : '') + '>' + escapeHtml(g) + '</option>'; }).join('') +
       '</select></div>';
     html += '<div><label for="f-slot">' + tr('session_label') + '</label><select id="f-slot">' + renderSlotOptions(slots, suggestedSlotIdx) + '</select></div>';
     html += '</div>';
@@ -9811,12 +9876,12 @@
   // lives here once instead of twice. prefix ('ci' or 'ev') keeps every
   // element id from colliding when, in principle, both forms could ever
   // render on the same page.
-  function renderHorairesGridWithGenerator(prefix, horairesVal, circuitName, labelKey) {
-    var activeGroups = HORAIRES_GROUPS.filter(function (g) {
+  function renderHorairesGridWithGenerator(prefix, horairesVal, circuitName, labelKey, ev) {
+    var activeGroups = eventGroupSets(ev) ? hGroups(ev) : HORAIRES_GROUPS.filter(function (g) {
       return !(g.key === 'groupR' && circuitName !== 'Mugello' && !horairesVal.groupR);
     });
     var html = '<div style="margin-top:0.6rem;"><label>' + tr(labelKey) + '</label>';
-    html += renderHorairesGenerator(prefix, activeGroups);
+    html += renderHorairesGenerator(prefix, activeGroups.filter(function (g) { return !g.guest; }));
     html += '<div class="horaires-grid">';
     activeGroups.forEach(function (g) {
       html += '<div><label for="' + prefix + '-horaires-' + g.key + '" class="horaires-sublabel">' + escapeHtml(g.label) + '</label>' +
@@ -10651,7 +10716,7 @@
     var l = String(letter || '').trim().toUpperCase();
     if (!l) return '';
     return l.split(/[\/,\s]+/).filter(Boolean).map(function (g) {
-      var key = /^(A|B|C|D|R|ORGA)$/.test(g) ? g : 'X';
+      var key = /^(A|B|C|D|R|ORGA|1|2|3|4)$/.test(g) ? g : 'X';
       return '<span class="grp-chip grp-' + key + (big ? ' grp-chip-big' : '') + '">' + escapeHtml(g === 'ORGA' ? 'Orga' : g) + '</span>';
     }).join('');
   }
@@ -11280,7 +11345,8 @@
       datesInRange(ev.dateStart, ev.dateEnd).forEach(function (d) {
         if (!inRange(d)) return;
         var dd = day(d, ev.circuit), h = eventHoraires(ev, d);
-        [['matin', function (st) { return st < 780; }], ['apres-midi', function (st) { return st >= 780; }]].forEach(function (per) {
+        var swM = groupSwitchMin(ev);
+        [['matin', function (st) { return st < swM; }], ['apres-midi', function (st) { return st >= swM; }]].forEach(function (per) {
           var g = riderGroupFor(ev, me, d, per[0]);
           if (!g) return;
           if (dd.groups.indexOf(g) === -1) dd.groups.push(g);
@@ -12871,7 +12937,7 @@
         }).join('') + '</div>';
         var horaires = ev ? eventHoraires(ev, hDay || date) : null;
         horCard += pitlaneHtml(ev, hDay || date);
-        var groupsAvail = horaires ? HORAIRES_GROUPS.filter(function (g) { return horaires[g.key]; }) : [];
+        var groupsAvail = horaires ? hGroupsAll(ev).filter(function (g) { return horaires[g.key]; }) : [];
         if (groupsAvail.length) horCard += renderHoraireGroups(horaires, groupsAvail.map(function (g) { return g.key; }), ev, eventBriefing(ev, hDay || date));
         else {
           if (eventBriefing(ev, hDay || date)) horCard += '<div class="help-text" style="margin-bottom:0.6rem; color:var(--accent); font-weight:600;">Briefing ' + escapeHtml(eventBriefing(ev, hDay || date)) + '</div>';
@@ -12993,7 +13059,8 @@
     }
     var horaires = eventHoraires(ev, day) || {};
     var out = [];
-    [[gAm, function (sl) { return sl.start < 13 * 60; }], [gPm, function (sl) { return sl.start >= 13 * 60; }]].forEach(function (pair) {
+    var swM = groupSwitchMin(ev);
+    [[gAm, function (sl) { return sl.start < swM; }], [gPm, function (sl) { return sl.start >= swM; }]].forEach(function (pair) {
       var g = pair[0];
       if (!g || !horaires['group' + g]) return;
       parseHoraireLine(horaires['group' + g]).forEach(function (sl) {
@@ -13775,7 +13842,8 @@
     var h = eventHoraires(ev, day);
     return (ev.riders || []).filter(function (r) { return friends.indexOf(r) !== -1 && !companionOnEvent(ev, r); }).map(function (r) {
       var slots = [], groups = [];
-      [['matin', function (st) { return st < 780; }], ['apres-midi', function (st) { return st >= 780; }]].forEach(function (per) {
+      var swM = groupSwitchMin(ev);
+      [['matin', function (st) { return st < swM; }], ['apres-midi', function (st) { return st >= swM; }]].forEach(function (per) {
         var g = riderGroupFor(ev, r, day, per[0]);
         if (!g) return;
         if (groups.indexOf(g) === -1) groups.push(g);
@@ -18603,6 +18671,38 @@
   // one of them back gives the rider's one group. Scans every date rather
   // than assuming dates[0] purely to self-heal old events that still
   // carry differing legacy values.
+  // Gérer › Groupes : les groupes de ce roulage (noms libres, sens, 2e jeu à partir d'une heure, invités).
+  function groupSetsEditorHtml(ev) {
+    var gs = eventGroupSets(ev) || {}, lab = gs.labels || {}, open = !!gs.main;
+    var id = function (k) { return 'gsx-' + k + '-' + ev.id; };
+    return '<details class="card gsx-card"' + (open ? '' : '') + '><summary class="gsx-sum"><strong>' + L('Groupes du roulage', 'Trackday groups') + '</strong><span class="help-text">' +
+      escapeHtml(open ? groupTokensText(gs.main, lab) + ((gs.second || []).length ? ' · ' + L('puis ', 'then ') + groupTokensText(gs.second, lab) + ' ' + L('dès ', 'from ') + (gs.switchAt || '') : '') : L('A, B, C, D (par défaut)', 'A, B, C, D (default)')) + '</span></summary>' +
+      '<label for="' + id('main') + '">' + L('Groupes', 'Groups') + '</label><input id="' + id('main') + '" maxlength="120" value="' + escapeHtml(groupTokensText(gs.main || ['A', 'B', 'C', 'D'], lab)) + '" placeholder="' + escapeHtml(L('Ex. A, B, C, D, R (Rookie)', 'E.g. A, B, C, D, R (Rookie)')) + '">' +
+      '<label for="' + id('fast') + '">' + L('Sens', 'Order') + '</label><select id="' + id('fast') + '"><option value="1"' + (gs.fastFirst !== false ? ' selected' : '') + '>' + L('Le 1er est le plus rapide (France)', 'First is the fastest (France)') + '</option><option value="0"' + (gs.fastFirst === false ? ' selected' : '') + '>' + L('Le 1er est le plus lent (Espagne)', 'First is the slowest (Spain)') + '</option></select>' +
+      '<div class="look-id-row"><div><label for="' + id('sw') + '">' + L('Puis, à partir de', 'Then, from') + '</label><input id="' + id('sw') + '" maxlength="8" value="' + escapeHtml(gs.switchAt || '') + '" placeholder="' + escapeHtml(L('Ex. 11h40', 'E.g. 11h40')) + '"></div>' +
+      '<div><label for="' + id('second') + '">' + L('les groupes', 'the groups') + '</label><input id="' + id('second') + '" maxlength="120" value="' + escapeHtml(groupTokensText(gs.second || [], lab)) + '" placeholder="' + escapeHtml(L('Ex. 1, 2, 3, 4', 'E.g. 1, 2, 3, 4')) + '"></div></div>' +
+      '<label for="' + id('guests') + '">' + L('Groupes invités (horaires seulement)', 'Guest groups (schedule only)') + '</label><input id="' + id('guests') + '" maxlength="120" value="' + escapeHtml((gs.guests || []).join(', ')) + '" placeholder="' + escapeHtml(L('Ex. Pros FSBK', 'E.g. FSBK pros')) + '">' +
+      '<div class="gsx-actions"><button type="button" class="primary" data-gsx-save="' + escapeHtml(ev.id) + '">' + tr('save') + '</button>' + (open ? '<button type="button" class="link-btn" data-gsx-reset="' + escapeHtml(ev.id) + '">' + L('Revenir à A, B, C, D', 'Back to A, B, C, D') + '</button>' : '') + '</div></details>';
+  }
+  document.addEventListener('click', function (e) {
+    var sv = e.target.closest && e.target.closest('[data-gsx-save], [data-gsx-reset]'); if (!sv) return;
+    e.preventDefault();
+    var evId = sv.getAttribute('data-gsx-save') || sv.getAttribute('data-gsx-reset'), ev = (STATE.events || []).filter(function (x) { return x.id === evId; })[0]; if (!ev) return;
+    var val = function (k) { var el = document.getElementById('gsx-' + k + '-' + evId); return el ? el.value : ''; };
+    var gs = null;
+    if (sv.hasAttribute('data-gsx-save')) {
+      var main = parseGroupTokens(val('main')), second = parseGroupTokens(val('second')), guests = parseGroupTokens(val('guests'), 30);
+      if (!main.codes.length) { showToast(L('Indique au moins un groupe.', 'Enter at least one group.')); return; }
+      var sw = val('sw').trim();
+      if (second.codes.length && !/^\d{1,2}\s*[h:]\s*\d{0,2}$/.test(sw)) { showToast(L('Indique l\'heure du changement de groupes (ex. 11h40).', 'Enter when the groups change (e.g. 11h40).')); return; }
+      gs = { main: main.codes, fastFirst: val('fast') !== '0', labels: Object.assign({}, main.labels, second.labels) };
+      if (second.codes.length) { gs.second = second.codes; gs.switchAt = sw.replace(/\s+/g, '').replace(':', 'h'); }
+      if (guests.codes.length) gs.guests = guests.codes;
+    }
+    ev.groupSets = gs; renderRoot();
+    db.collection('events').doc(evId).update({ groupSets: gs }).then(function () { showToast(gs ? L('Groupes enregistrés.', 'Groups saved.') : L('Groupes A, B, C, D.', 'Groups A, B, C, D.'), 'success'); })
+      .catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err)); });
+  });
   function riderEventGroup(ev, rider) {
     var dates = datesInRange(ev.dateStart, ev.dateEnd);
     for (var i = 0; i < dates.length; i++) {
@@ -18624,18 +18724,29 @@
     if ((ev.riders || []).indexOf(rider) === -1) return;
     var dates = datesInRange(ev.dateStart, ev.dateEnd);
     var riderGroups = Object.assign({}, ev.riderGroups || {});
-    var entry = {};
-    dates.forEach(function (date) { entry[date] = { am: group, pm: group }; });
+    var entry = {}, gs = eventGroupSets(ev), prev = riderGroups[rider] || {};
+    var phase = gs && (gs.second || []).length ? ((gs.second || []).indexOf(group) !== -1 && (gs.main || []).indexOf(group) === -1 ? 'pm' : group === 'ORGA' ? 'both' : 'am') : 'both';
+    dates.forEach(function (date) {
+      var p0 = prev[date] || {};
+      entry[date] = phase === 'am' ? { am: group, pm: p0.pm || '' } : phase === 'pm' ? { am: p0.am || '', pm: group } : { am: group, pm: group };
+    });
     riderGroups[rider] = entry;
+    ev.riderGroups = riderGroups; renderRoot();
     db.collection('events').doc(eventId).update({ riderGroups: riderGroups }).catch(function (err) {
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
   }
-  function removeRiderFromGroup(eventId, rider) {
+  function removeRiderFromGroup(eventId, rider, group) {
     var ev = (STATE.events || []).filter(function (e) { return e.id === eventId; })[0];
     if (!ev) return;
-    var riderGroups = Object.assign({}, ev.riderGroups || {});
-    delete riderGroups[rider];
+    var riderGroups = Object.assign({}, ev.riderGroups || {}), gs = eventGroupSets(ev);
+    // Deux jeux de groupes : on ne retire le pilote que de celui-ci (matin ou 2e partie).
+    if (group && gs && (gs.second || []).length && riderGroups[rider] && group !== 'ORGA') {
+      var slot = (gs.second || []).indexOf(group) !== -1 && (gs.main || []).indexOf(group) === -1 ? 'pm' : 'am', entry = {};
+      Object.keys(riderGroups[rider]).forEach(function (d) { entry[d] = Object.assign({}, riderGroups[rider][d]); entry[d][slot] = ''; });
+      if (Object.keys(entry).some(function (d) { return entry[d].am || entry[d].pm; })) riderGroups[rider] = entry; else delete riderGroups[rider];
+    } else delete riderGroups[rider];
+    ev.riderGroups = riderGroups; renderRoot();
     db.collection('events').doc(eventId).update({ riderGroups: riderGroups }).catch(function (err) {
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
@@ -18662,23 +18773,35 @@
     // of being stuck invisible in ev.riderGroups forever.
     var orphanNames = Object.keys(ev.riderGroups || {}).filter(function (r) { return riders.indexOf(r) === -1; });
     var allNames = riders.concat(orphanNames);
-    if (!allNames.length) return '<div class="card"><div class="help-text">' + tr('add_riders_to_group_hint') + '</div></div>';
-    var rosterLetters = rosterGroupLettersFor(ev.circuit);
+    var defHtml = canEdit ? groupSetsEditorHtml(ev) : '';
+    if (!allNames.length) return defHtml + '<div class="card"><div class="help-text">' + tr('add_riders_to_group_hint') + '</div></div>';
+    var rosterLetters = rosterGroupsFor(ev);
     var byGroup = {};
     rosterLetters.forEach(function (g) { byGroup[g] = []; });
     var unassigned = [];
+    var gsB = eventGroupSets(ev), twoSets = !!(gsB && (gsB.second || []).length);
     allNames.forEach(function (r) {
+      if (twoSets) {
+        var dts = datesInRange(ev.dateStart, ev.dateEnd), am = '', pm = '';
+        dts.forEach(function (d) { am = am || riderGroupFor(ev, r, d, 'matin'); pm = pm || riderGroupFor(ev, r, d, 'apres-midi'); });
+        if (am === 'ORGA') { byGroup.ORGA.push(r); return; }
+        var okAm = am && byGroup[am] && gsB.main.indexOf(am) !== -1, okPm = pm && byGroup[pm] && gsB.second.indexOf(pm) !== -1;
+        if (okAm) byGroup[am].push(r);
+        if (okPm && pm !== am) byGroup[pm].push(r);
+        if (!okAm || !okPm) unassigned.push(r);
+        return;
+      }
       var g = riderEventGroup(ev, r);
       if (g && byGroup[g]) byGroup[g].push(r);
       else unassigned.push(r);
     });
-    function riderRow(name, removable) {
+    function riderRow(name, removable, grp) {
       var isOrphan = orphanNames.indexOf(name) !== -1;
       var u = (STATE.usersByName || {})[name] || {};
       var t = riderVerifiedBest(ev, name);
       var timeHtml = t != null ? ' <span class="verified-pill">' + formatTime(t) + '</span>' : '';
       var orphanHtml = isOrphan ? ' <span class="help-text">(' + tr('orphan_group_entry') + ')</span>' : '';
-      var removeBtn = ((removable || isOrphan) && canEdit) ? '<button type="button" class="ghost icon-btn" data-action="event-group-remove" data-id="' + escapeHtml(ev.id) + '" data-rider="' + escapeHtml(name) + '" aria-label="' + tr('remove_from_group_aria') + '" title="' + tr('remove_from_group_aria') + '">×</button>' : '';
+      var removeBtn = ((removable || isOrphan) && canEdit) ? '<button type="button" class="ghost icon-btn" data-action="event-group-remove" data-id="' + escapeHtml(ev.id) + '" data-group="' + escapeHtml(grp || '') + '" data-rider="' + escapeHtml(name) + '" aria-label="' + tr('remove_from_group_aria') + '" title="' + tr('remove_from_group_aria') + '">×</button>' : '';
       // Drag-and-drop between groups, desktop mainly (touch browsers mostly
       // don't fire native HTML5 drag events) -- the search-to-add form and
       // the × button above still cover mobile either way. Not for orphans:
@@ -18687,7 +18810,7 @@
       return '<div class="friend-row"' + dragAttrs + '><div class="friend-row-main">' + nameLinkHtml(name) + badgesHtml(u) + timeHtml + orphanHtml + '</div><div class="friend-row-actions">' + removeBtn + '</div></div>' + maybeFicheHtml(name);
     }
     var assignedCount = allNames.length - unassigned.length;
-    var html = '<div class="help-text notif-sub">' + assignedCount + ' pilote(s) réparti(s) dans un groupe.' +
+    var html = defHtml + '<div class="help-text notif-sub">' + assignedCount + ' pilote(s) réparti(s) dans un groupe.' +
       (canEdit ? ' Reporte ici les groupes de l\'organisateur (ou ceux de ton team) pour que chacun retrouve ses horaires.' : '') + '</div>';
     // .groups-board: on desktop (see style.css) this becomes a row of
     // columns -- Non attribués + every group side by side, like a board,
@@ -18713,7 +18836,7 @@
       var members = byGroup[g];
       var times = members.map(function (r) { return riderVerifiedBest(ev, r); }).filter(function (t) { return t != null; });
       var avg = times.length ? times.reduce(function (a, b) { return a + b; }, 0) / times.length : null;
-      var membersHtml = members.length ? members.map(function (r) { return riderRow(r, true); }).join('') : '<div class="help-text">' + tr('nobody_yet') + '</div>';
+      var membersHtml = members.length ? members.map(function (r) { return riderRow(r, true, g); }).join('') : '<div class="help-text">' + tr('nobody_yet') + '</div>';
       var body = canEdit ? '<div class="group-drop-zone" data-drop-group="' + g + '" data-event-id="' + escapeHtml(ev.id) + '">' + membersHtml + '</div>' : membersHtml;
       var candidates = riders.filter(function (r) { return members.indexOf(r) === -1; }).sort(function (a, b) {
         var ta = riderVerifiedBest(ev, a), tb = riderVerifiedBest(ev, b);
@@ -18735,7 +18858,8 @@
           }).join('') + '</datalist>' +
           '<button type="submit" class="ghost">' + tr('add_aria') + '</button></form>';
       }
-      var groupLabel = g === 'ORGA' ? tr('group_orga_staff') : g === 'R' ? tr('group_r_rookies_label') : tr('group_prefix') + g;
+      var gLab = gsB && gsB.labels && gsB.labels[g], gHint = groupLevelHint(ev, g);
+      var groupLabel = g === 'ORGA' ? tr('group_orga_staff') : (g === 'R' && !gsB) ? tr('group_r_rookies_label') : tr('group_prefix') + g + (gLab ? ' (' + gLab + ')' : '') + (gHint ? ' · ' + gHint : '') + (twoSets && gsB.second.indexOf(g) !== -1 && gsB.main.indexOf(g) === -1 ? ' · ' + L('dès ', 'from ') + (gsB.switchAt || '13h') : '');
       groupItems.push([g, (g === 'ORGA' ? 'Orga' : g) + ' (' + members.length + ')', groupCol(groupLabel + ' (' + members.length + ')', body), 'grp-sub grp-sub-' + g]);
     });
     html += '<div class="groups-board as-pills">' + renderSubPills('evgroups', groupItems) + '</div>';
@@ -19466,7 +19590,7 @@
   function schedClock(min) { return Math.floor(min / 60) + 'h' + pad2(min % 60); }
   function renderHoraireGroups(horaires, allowedKeys, ev, briefing, live, slotClassFn) {
     if (live == null) live = true;
-    var groups = HORAIRES_GROUPS.filter(function (g) {
+    var groups = hGroupsAll(ev).filter(function (g) {
       return horaires[g.key] && (!allowedKeys || allowedKeys.indexOf(g.key) !== -1);
     });
     var briefingSlot = briefing ? parseHoraireToken(briefing.trim()) : null;
@@ -19479,7 +19603,9 @@
         '<span class="sched-time">' + schedClock(briefingSlot.start) + '</span></span></div></div>';
     }
     groups.forEach(function (g) {
-      html += '<div class="today-schedule-group"><div class="today-schedule-group-label" data-label="' + escapeHtml(g.label) + '">' + groupChip(g.key.replace(/^group/, '')) + ' ' + escapeHtml(g.label.replace(/^Groupe [A-Z]\s*/, '')) + '</div>';
+      var gCode = g.code || g.key.replace(/^group/, ''), gRest = g.label.replace(/^(Groupe|Group)\s+\S+\s*/, '').replace(/^·\s*/, '');
+      html += '<div class="today-schedule-group' + (g.guest ? ' sched-guest' : '') + '"><div class="today-schedule-group-label" data-label="' + escapeHtml(g.label) + '">' +
+        (g.guest ? '<strong class="sched-guest-name">' + escapeHtml(g.label) + '</strong>' : groupChip(gCode) + (gRest ? ' <span class="sched-grp-hint">' + escapeHtml(gRest) + '</span>' : '')) + '</div>';
       if (ev) {
         var letter = g.key.replace('group', '');
         var names = ridersInGroup(ev, letter);
@@ -19847,7 +19973,7 @@
     // collapsible inside it. Only the Horaires content itself (and the
     // countdown/recap that depend on slot times) differs with or without
     // horaires recorded.
-    var availableGroups = horaires ? HORAIRES_GROUPS.filter(function (g) { return horaires[g.key]; }) : [];
+    var availableGroups = horaires ? hGroupsAll(ev).filter(function (g) { return horaires[g.key]; }) : [];
     var horairesInner = briefingLine;
     if (!availableGroups.length) {
       horairesInner += '<div class="help-text">Pas encore d\'horaires pour ce roulage.</div>';
@@ -27929,10 +28055,10 @@
     var brfHtml = '<div class="evm-brf"><label for="evm-briefing">' + L('Briefing', 'Briefing') + '</label><input type="text" id="evm-briefing" maxlength="40" placeholder="' + escapeHtml(evmDay ? (ev.briefing || circuitInfo(ev.circuit).briefing || L('Ex. 8h15', 'E.g. 8:15')) : (circuitInfo(ev.circuit).briefing || L('Ex. 8h15', 'E.g. 8:15'))) + '" value="' + escapeHtml(evmBrf) + '"></div>';
     var pitGroups = (evmPit && evmPit.groups) || [];
     var pitHtml = '<div class="evm-pit"><label for="evm-pit-time">' + L('Pit lane ouverte (facultatif)', 'Open pit lane (optional)') + '</label><input type="text" id="evm-pit-time" placeholder="' + escapeHtml(L('Ex. 17h10-17h30', 'E.g. 17h10-17h30')) + '" value="' + escapeHtml((evmPit && evmPit.time) || '') + '">' +
-      '<div class="help-text">' + L('Groupes autorisés (aucun coché = tous les groupes) :', 'Allowed groups (none ticked = all groups):') + '</div><div class="evm-pit-groups">' + GROUP_LETTERS.map(function (g) {
+      '<div class="help-text">' + L('Groupes autorisés (aucun coché = tous les groupes) :', 'Allowed groups (none ticked = all groups):') + '</div><div class="evm-pit-groups">' + rosterGroupsFor(ev).filter(function (g) { return g !== 'ORGA'; }).map(function (g) {
         return '<label class="checklist-item"><input type="checkbox" data-evm-pit-group="' + g + '"' + (pitGroups.indexOf(g) !== -1 ? ' checked' : '') + '> ' + g + '</label>';
       }).join('') + '</div></div>';
-    if (cur === 'horaires') html += '<div class="card">' + dayChips + brfHtml + renderHorairesGridWithGenerator('evm', evmVal, ev.circuit, 'horaires_this_event_label') + pitHtml +
+    if (cur === 'horaires') html += '<div class="card">' + dayChips + brfHtml + renderHorairesGridWithGenerator('evm', evmVal, ev.circuit, 'horaires_this_event_label', ev) + pitHtml +
       '<div class="help-text" style="margin-top:0.4rem;">' + L('Vide : les horaires habituels du circuit.', 'Empty: the circuit\'s usual schedule.') + '</div>' +
       '<div style="margin-top:0.7rem; display:flex; gap:0.5rem; flex-wrap:wrap;"><button type="button" class="primary" data-action="evm-horaires-save" data-id="' + escapeHtml(ev.id) + '" data-day="' + escapeHtml(evmDay) + '">' + tr('save') + '</button>' + renderHorairesImportButton(ev, !!ev.horairesOverride) + '</div></div>';
     else if (cur === 'infos' && canEdit) { editingEventId = ev.id; html += renderEventForm() + '<div class="card"><button type="button" class="ghost" data-action="event-duplicate" data-id="' + escapeHtml(ev.id) + '">' + L('Dupliquer pour l\'an prochain', 'Duplicate for next year') + '</button></div>'; }
@@ -29525,7 +29651,7 @@
     var days = datesInRange(ev.dateStart, ev.dateEnd || ev.dateStart).map(function (d) {
       var h = eventHoraires(ev, d) || {};
       var groups = {};
-      HORAIRES_GROUPS.forEach(function (g) { if (h[g.key]) groups[g.key.replace(/^group/, '')] = String(h[g.key]); });
+      hGroupsAll(ev).forEach(function (g) { if (h[g.key]) groups[g.code || g.key.replace(/^group/, '')] = String(h[g.key]); });
       return { date: d, groups: groups };
     });
     return {
@@ -31546,7 +31672,7 @@
           e.preventDefault(); e.stopPropagation();
           var hev = eventsList().filter(function (x) { return x.id === ehs.getAttribute('data-id'); })[0]; if (!hev) return;
           var hz = {}, anyH = false;
-          HORAIRES_GROUPS.forEach(function (g) { var el = document.getElementById('evm-horaires-' + g.key), v = el ? el.value.trim() : ''; if (v) { hz[g.key] = v; anyH = true; } });
+          hGroups(hev).forEach(function (g) { var el = document.getElementById('evm-horaires-' + g.key), v = el ? el.value.trim() : ''; if (v) { hz[g.key] = v; anyH = true; } });
           var prevH = JSON.parse(JSON.stringify(STATE));
           var hDay = ehs.getAttribute('data-day') || '';
           var pitT = (document.getElementById('evm-pit-time') || {}).value; pitT = (pitT || '').trim().slice(0, 40);
@@ -33287,7 +33413,7 @@
       });
     });
     document.querySelectorAll('[data-action="event-group-remove"]').forEach(function (btn) {
-      btn.addEventListener('click', function () { removeRiderFromGroup(btn.getAttribute('data-id'), btn.getAttribute('data-rider')); });
+      btn.addEventListener('click', function () { removeRiderFromGroup(btn.getAttribute('data-id'), btn.getAttribute('data-rider'), btn.getAttribute('data-group') || ''); });
     });
     // Drag a rider's row (see riderRow's draggable attribute) onto another
     // group's drop zone to move them there in one gesture -- mainly a
