@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 29 novembre 2026 · derniers roulages dans Social
+
+- Social : la bande « Derniers roulages » sous les stories, une tuile par roulage (le tien ou celui d'un ami, même seul), du plus récent au plus ancien : tracé, date et les 3 premiers. Un toucher ouvre le récap complet ; Partager sur chaque tuile et dans le récap.
+- Fil : un récap est rangé à la date du roulage, plus à celle du dernier chrono saisi.
+
 ## 29 novembre 2026 · format course, paris, saisons
 
 - Gérer › Course : une session « format course » (nom, jour, heure, nombre de tours, groupe). Sur la fiche : l'ordre de départ au meilleur chrono, puis le classement au temps cumulé sur les N tours (le tour de lancement n'est pas compté), peu importe l'ordre sur la ligne. Le team leader peut aussi taper un temps total.
