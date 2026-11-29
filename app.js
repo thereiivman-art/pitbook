@@ -23112,8 +23112,34 @@
     seasonRidesFor(name).forEach(function (r) { ys[r.date.slice(0, 4)] = 1; });
     return Object.keys(ys).sort().reverse();
   }
+  // Un roulage = un événement (ou des jours qui se suivent sur le même circuit) :
+  // Barcelone, 2 jours de piste = 1 roulage ; Portimão puis Jerez = 2 roulages.
+  function groupRidesIntoRoulages(name, days) {
+    var today = dateKey(new Date()), groups = {}, order = [];
+    var shift = function (d, n) { var x = parseLocalDate(d); x.setDate(x.getDate() + n); return dateKey(x); };
+    days.forEach(function (r) {
+      var ev = r.eventId ? eventsList().filter(function (e) { return e.id === r.eventId; })[0] : null;
+      if (!ev) ev = eventsList().filter(function (e) { return (e.riders || []).indexOf(name) !== -1 && sameCircuit(e.circuit, r.circuit) && e.dateStart <= r.date && (e.dateEnd || e.dateStart) >= r.date; })[0] || null;
+      var k = ev ? 'e:' + ev.id : null;
+      if (!k) { // jours consécutifs sur le même circuit, sans événement
+        var prev = order.filter(function (g) { return g.k.indexOf('c:') === 0 && sameCircuit(g.circuit, r.circuit) && (g.dayList.indexOf(shift(r.date, -1)) !== -1 || g.dayList.indexOf(r.date) !== -1); })[0];
+        k = prev ? prev.k : 'c:' + circuitKey(r.circuit) + '|' + r.date;
+      }
+      var g = groups[k];
+      if (!g) {
+        g = groups[k] = { k: k, key: 'roulage:' + k, rider: name, circuit: r.circuit, date: r.date, best: null, laps: 0, group: '', eventId: ev ? ev.id : (r.eventId || null), noLaps: true, dayList: [] };
+        if (ev) datesInRange(ev.dateStart, (ev.dateEnd || ev.dateStart) > today ? today : (ev.dateEnd || ev.dateStart)).forEach(function (d) { if (g.dayList.indexOf(d) === -1) g.dayList.push(d); });
+        order.push(g);
+      }
+      (r.dayList || [r.date]).forEach(function (d) { if (g.dayList.indexOf(d) === -1) g.dayList.push(d); });
+      g.dayList.sort(); g.date = g.dayList[0] < r.date ? g.dayList[0] : (r.date < g.date ? r.date : g.date);
+      if (r.best !== null && (g.best === null || r.best < g.best)) g.best = r.best;
+      g.laps += r.laps || 0; if (!r.noLaps) g.noLaps = false; if (r.group && !g.group) g.group = r.group;
+    });
+    return order.map(function (g) { g.date = g.dayList[0] || g.date; g.dateEnd = g.dayList[g.dayList.length - 1] || g.date; return g; });
+  }
   function riderSeason(name, year) {
-    var rides = seasonRidesFor(name).filter(function (r) { return r.date.slice(0, 4) === year; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var rides = groupRidesIntoRoulages(name, seasonRidesFor(name).sort(function (a, b) { return a.date < b.date ? -1 : 1; })).filter(function (r) { return r.date.slice(0, 4) === year; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var days = {}, circuits = {}, records = 0, laps = 0;
     rides.forEach(function (r) {
       (r.dayList || [r.date]).forEach(function (d) { days[d] = 1; }); laps += r.laps;
@@ -23171,7 +23197,7 @@
       return '<button type="button" class="season-tile" data-open-outing="' + escapeHtml(r.circuit) + '" data-outing-date="' + escapeHtml(r.date) + '" data-outing-event="' + escapeHtml(r.eventId || '') + '" style="' + st + '">' +
         '<span class="season-tile-map">' + circuitThumbHtml(r.circuit) + seasonDateBox(r.date) + (r.isRecord ? '<span class="record-chip season-tile-chip">' + L('Record', 'Record') + '</span>' : r.isFirst ? '<span class="season-tile-chip first">' + L('1re fois', 'First') + '</span>' : '') + '</span>' +
         '<strong>' + escapeHtml(r.circuit) + '</strong><span class="season-tile-time">' + (r.best !== null ? formatTime(r.best) : '') + '</span>' +
-        '<span class="help-text">' + (r.noLaps ? L('Sans chrono noté', 'No lap time logged') : r.laps + L(r.laps > 1 ? ' tours' : ' tour', r.laps > 1 ? ' laps' : ' lap')) + (r.group ? ' · ' + groupChip(r.group) : '') + '</span></button>';
+        '<span class="help-text">' + ((r.dayList || []).length > 1 ? plural(r.dayList.length, L('jour', 'day'), L('jours', 'days')) + ' · ' : '') + (r.noLaps ? L('Sans chrono noté', 'No lap time logged') : r.laps + L(r.laps > 1 ? ' tours' : ' tour', r.laps > 1 ? ' laps' : ' lap')) + (r.group ? ' · ' + groupChip(r.group) : '') + '</span></button>';
     }).join('') + '</div></div>';
     return html + plannedHtml;
   }
