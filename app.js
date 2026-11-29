@@ -11037,6 +11037,7 @@
     });
   }
   var mySetups = null; // null = pas encore chargé
+  var myPadSets = null; // plaquettes de frein (avant / arrière), même document privé
   var myTyreSets = null; // trains de pneus, même document privé (voir plus bas)
   var myBudget = null; // budget des roulages, même document privé (voir renderBudgetTab)
   var myBudgetExtras = null; // { '2027': [{id, label, amount}] } : dépenses hors roulage
@@ -11064,6 +11065,7 @@
     if (mySetups !== null || !auth.currentUser) return;
     mySetups = {};
     myTyreSets = [];
+    myPadSets = [];
     myBudget = {};
     myBudgetExtras = {};
     myPressures = [];
@@ -11073,6 +11075,7 @@
       mergeSessionNotes(STATE.sessions);
       mySetups = (doc.exists && doc.data().setups) || {};
       myTyreSets = (doc.exists && doc.data().tyreSets) || [];
+      myPadSets = (doc.exists && doc.data().padSets) || [];
       myBudget = (doc.exists && doc.data().budget) || {};
       myBudgetExtras = (doc.exists && doc.data().budgetExtras) || {};
       myPressures = (doc.exists && doc.data().pressures) || [];
@@ -11665,6 +11668,60 @@
       showToast(L('Véhicule ajouté.', 'Vehicle added.'), 'success');
     });
   }
+  // Plaquettes de frein, avant et arrière : depuis quand, et ce qu'elles ont fait
+  // (sessions, tours, km estimés avec mes chronos, comme pour les pneus). Données privées.
+  function padSetsFor(pos) { return (myPadSets || []).filter(function (x) { return x.pos === pos; }).sort(function (a, b) { return a.since.localeCompare(b.since) || a.at - b.at; }); }
+  function renderGarageBrakes() {
+    ensureSetupsLoaded();
+    if (myPadSets === null) return '<div class="card help-text">' + tr('loading') + '</div>';
+    var card = function (pos, title) {
+      var sets = padSetsFor(pos), cur = sets[sets.length - 1] || null;
+      var rows = sets.map(function (set, i) { return { set: set, u: tyreSetUsage(set, sets[i + 1] || null), cur: i === sets.length - 1 }; }).reverse();
+      var max = Math.max(10, Math.max.apply(null, rows.map(function (r) { return r.u.sessions || 0; }).concat([0])));
+      return '<div class="card tyre-gauges pad-card"><div class="pad-head"><h2 class="section-title">' + title + '</h2>' +
+        '<button type="button" class="' + (cur ? 'ghost' : 'primary') + '" data-pad-new="' + pos + '">' + (cur ? L('Changer', 'Replace') : L('Ajouter', 'Add')) + '</button></div>' +
+        (rows.length ? rows.slice(0, 4).map(function (r) {
+          var pct = Math.max(4, Math.round((r.u.sessions || 0) * 100 / max));
+          return '<div class="tyre-gauge' + (r.cur ? ' cur' : '') + '"><div class="tg-head"><strong>' + escapeHtml(r.set.label || L('Plaquettes', 'Pads')) + (r.cur ? ' <span class="tg-badge">' + L('montées', 'fitted') + '</span>' : '') + '</strong>' +
+            '<button type="button" class="link-btn" data-pad-del="' + escapeHtml(r.set.id) + '">' + L('Retirer', 'Remove') + '</button></div>' +
+            '<div class="tg-bar"><i style="width:' + pct + '%"></i></div><div class="help-text">' + escapeHtml(L('depuis le ', 'since ') + formatDate(r.set.since) + ' · ' + tyreUsageText(r.u)) + '</div></div>';
+        }).join('') : '<div class="help-text">' + L('Aucune plaquette notée.', 'No pads logged.') + '</div>') + '</div>';
+    };
+    return card('av', L('Plaquettes avant', 'Front pads')) + card('ar', L('Plaquettes arrière', 'Rear pads'));
+  }
+  function savePadSets(msg) {
+    renderRoot();
+    db.collection('userPrivate').doc(auth.currentUser.uid).set({ padSets: myPadSets }, { mergeFields: ['padSets'] }).then(function () { if (msg) showToast(msg, 'success'); })
+      .catch(function (err) { showToast(L('Non enregistré : ', 'Not saved: ') + ((err && err.message) || err)); });
+  }
+  function openPadSheet(pos) {
+    if (!auth.currentUser) return;
+    var sets = padSetsFor(pos), cur = sets[sets.length - 1] || null;
+    var ov = openMiniSheet('<h2 class="section-title">' + (pos === 'av' ? L('Plaquettes avant', 'Front pads') : L('Plaquettes arrière', 'Rear pads')) + '</h2>' +
+      '<div class="tyre-state" role="radiogroup"><label><input type="radio" name="pad-state" value="new" checked> ' + L('Neuves', 'New') + '</label><label><input type="radio" name="pad-state" value="used"> ' + L('Déjà roulées', 'Already used') + '</label></div>' +
+      '<label class="setup-field"><span>' + L('Marque, référence', 'Brand, model') + '</span><input type="text" id="pad-label" maxlength="80" value="' + escapeHtml(cur && cur.label || '') + '" placeholder="' + escapeHtml(L('Ex. Brembo Z04', 'E.g. Brembo Z04')) + '"></label>' +
+      '<label class="setup-field pad-prior" hidden><span>' + L('Km déjà faits (ton estimation)', 'Km already done (your estimate)') + '</span><input type="number" id="pad-prior" inputmode="numeric" min="1" max="99999" step="1"></label>' +
+      '<label class="setup-field"><span>' + L('Montées le', 'Fitted on') + '</span><input type="date" id="pad-since" value="' + dateKey(new Date()) + '"></label>' +
+      '<div class="mini-sheet-choices"><button type="button" class="primary" data-pad-save>' + tr('save') + '</button><button type="button" class="link-btn" data-mini-close>' + tr('cancel') + '</button></div>');
+    var prior = ov.querySelector('.pad-prior');
+    ov.querySelectorAll('[name="pad-state"]').forEach(function (r) { r.addEventListener('change', function () { prior.hidden = !(r.checked && r.value === 'used'); }); });
+    ov.querySelector('[data-pad-save]').addEventListener('click', function () {
+      var set = { id: genId(), pos: pos, label: ov.querySelector('#pad-label').value.trim().slice(0, 80), since: ov.querySelector('#pad-since').value || dateKey(new Date()), at: Date.now(), bike: (currentUserProfile && currentUserProfile.bike) || '' };
+      if (ov.querySelector('[name="pad-state"]:checked').value === 'used') { var km = Math.round(Number(ov.querySelector('#pad-prior').value)); if (km >= 1 && km <= 99999) set.priorKm = km; }
+      ov.remove();
+      myPadSets = (myPadSets || []).concat([set]).slice(-30);
+      savePadSets(L('Plaquettes enregistrées.', 'Pads saved.'));
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var n = e.target.closest && e.target.closest('[data-pad-new]'); if (n) { e.preventDefault(); openPadSheet(n.getAttribute('data-pad-new')); return; }
+    var d = e.target.closest && e.target.closest('[data-pad-del]'); if (!d) return;
+    e.preventDefault();
+    if (!window.confirm(L('Retirer ces plaquettes de l\'historique ?', 'Remove these pads from the history?'))) return;
+    var id = d.getAttribute('data-pad-del');
+    myPadSets = (myPadSets || []).filter(function (x) { return x.id !== id; });
+    savePadSets(L('Retirées.', 'Removed.'));
+  });
   function renderGarageTyres() {
     ensureSetupsLoaded();
     return tyreGaugesHtml() + (renderTyresPanel(selectedCircuit || '') || '<div class="card help-text">' + tr('loading') + '</div>');
@@ -11829,6 +11886,7 @@
   function budgetCosts() { return [
     ['rc', L('RC (assurance)', 'Insurance'), ''],
     ['tyres', L('Pneus', 'Tyres'), L('Ex. 450', 'E.g. 450')],
+    ['brakes', L('Plaquettes de frein', 'Brake pads'), L('Ex. 120', 'E.g. 120')],
     ['fuel', L('Essence', 'Fuel'), ''],
     ['coaching', L('Coaching', 'Coaching'), ''],
     ['rental', L('Location', 'Rental'), ''],
@@ -12157,7 +12215,7 @@
   // à la couleur du pilote, trois chiffres, la répartition des dépenses,
   // puis les dépenses hors roulage et la liste des roulages de la saison.
   var budgetSeason = null;
-  var BUDGET_PARTS = ['orga', 'rc', 'tyres', 'fuel', 'coaching', 'rental', 'photos', 'travel', 'hotel', 'meals', 'other', 'lines', 'extras'];
+  var BUDGET_PARTS = ['orga', 'rc', 'tyres', 'brakes', 'fuel', 'coaching', 'rental', 'photos', 'travel', 'hotel', 'meals', 'other', 'lines', 'extras'];
   function budgetPartLabel(k) { return k === 'orga' ? L('Roulage', 'Trackday') : budgetCostLabel(k); }
   function budgetSeasonsList(cb) {
     var ys = {};
@@ -13454,7 +13512,7 @@
       delta = d < 0 ? '<span class="daily-recap-better">−' + formatGap(d) + '</span>' : '<span class="daily-recap-worse">+' + formatGap(d) + '</span>';
     } else delta = '<span class="help-text">1re fois</span>';
     return '<button type="button" class="outing-row" data-open-outing="' + escapeHtml(o.circuit) + '" data-outing-date="' + escapeHtml(o.date) + '" data-outing-event="' + escapeHtml(o.eventId || '') + '">' +
-      '<span class="outing-thumb">' + circuitThumbHtml(o.circuit) + '</span>' +
+      listDateBoxHtml(o.date) +
       '<span class="outing-row-main"><strong>' + escapeHtml(o.circuit) + (o.eventId ? vipBadgeHtml(o.eventId) : '') + (o.isRecord && o.prevBest !== null ? ' <span class="record-chip">' + L('Record', 'Record') + '</span>' : '') + '</strong><span class="help-text">' + escapeHtml(formatDate(o.date)) + (grp ? ' · ' + groupChip(grp) : '') + ' · ' + o.laps + ' t.</span>' +
       (o.track ? trackTagHtml(o) : '') + (unlinked ? '<span class="unlinked-tag">' + L('Sans roulage', 'No trackday') + '</span>' : '') + (o.enteredAt ? '<span class="help-text outing-entered">' + escapeHtml(enteredAtText(o.enteredAt)) + '</span>' : '') + '</span>' +
       '<span class="outing-row-right"><span class="carnet-time">' + formatTime(o.best) + '</span>' + delta + '</span></button>';
@@ -13502,6 +13560,11 @@
     var hay = (o.circuit + ' ' + formatDate(o.date) + ' ' + o.date + ' ' + new Date(o.date).toLocaleDateString(currentLang() === 'en' ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' }) + (outingAlbum(o) ? ' album photo photos' : '')).toLowerCase()
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     return q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean).every(function (t) { return hay.indexOf(t) !== -1; });
+  }
+  // Listes de roulages : la date à gauche (jour en grand, mois dessous), comme les courses.
+  function listDateBoxHtml(k) {
+    var d = parseLocalDate(k);
+    return '<span class="ph-date-box list-date-box"><b>' + d.getDate() + '</b><small>' + escapeHtml(MONTH_NAMES_FR()[d.getMonth()].slice(0, 4)) + '</small></span>';
   }
   // Tête d'un groupe de roulages par circuit : bouton « Voir les N dates » bien visible.
   function outingGroupHtml(key, open, circuit, sub, rightTime, n, bodyHtml) {
@@ -13627,7 +13690,7 @@
       upcoming.forEach(function (ev) {
         var grp = riderGroupFor(ev, currentUserProfile.name, ev.dateStart, 'matin') || riderGroupFor(ev, currentUserProfile.name, ev.dateStart, 'apres-midi') || '';
         html += '<button type="button" class="outing-row" data-open-outing="' + escapeHtml(ev.circuit) + '" data-outing-date="' + escapeHtml(ev.dateStart) + '" data-outing-event="' + escapeHtml(ev.id) + '">' +
-          '<span class="outing-thumb">' + circuitThumbHtml(ev.circuit) + '</span>' +
+          listDateBoxHtml(ev.dateStart) +
           '<span class="outing-row-main"><strong>' + escapeHtml(ev.circuit) + vipBadgeHtml(ev) + '</strong><span class="help-text">' + escapeHtml(formatEventRange(ev, true) + (upcomingMetaExtra(ev) ? ' · ' + upcomingMetaExtra(ev) : '')) + (grp ? ' · ' + groupChip(grp) : '') + '</span></span>' +
           // À venir : juste le décompte (J-x), comme partout ailleurs.
           '<span class="outing-row-right"><span class="carnet-time">' + countdownLabel(Math.max(0, Math.round((parseLocalDate(ev.dateStart) - parseLocalDate(dateKey(new Date()))) / 86400000))) + '</span>' + bookChipHtml(ev) + '</span></button>';
@@ -13884,7 +13947,7 @@
   function renderMoiTab() {
     var rider = !meIsNonRider();
     // Mon garage : Véhicules, Pneus, Budget (Perfs est dans Ma page).
-    var pills = rider ? [['garage', L('Véhicules', 'Vehicles')], ['pneus', L('Pneus', 'Tyres')], ['budget', 'Budget']] : [['budget', 'Budget']];
+    var pills = rider ? [['garage', L('Véhicules', 'Vehicles')], ['pneus', L('Pneus', 'Tyres')], ['freins', L('Freins', 'Brakes')], ['budget', 'Budget']] : [['budget', 'Budget']];
     // Liens d'avant (notifications : podium, trophées ; ancienne pastille Budget).
     if (pillState.stats === 'budget') { pillState.moi = 'budget'; pillState.stats = 'records'; }
     if (pillState.stats === 'podium' || pillState.stats === 'trophees') { pillState.moi = 'stats'; moiScrollTo = pillState.stats; pillState.stats = 'records'; }
@@ -13892,6 +13955,7 @@
     if (pillState.moi === 'garage') return html + renderGarage();
     if (pillState.moi === 'budget') return html + renderBudgetTab();
     if (pillState.moi === 'pneus') return html + renderGarageTyres();
+    if (pillState.moi === 'freins') return html + renderGarageBrakes();
     return html;
   }
   // Perfs (records détaillés, podium) : dans Ma page › Perfs.
@@ -17589,6 +17653,47 @@
   function raceLedTeams() { return (STATE.teams || []).filter(function (t) { return isAdmin() || canManageTeam(t.id); }); }
   function champKeyOf(ev) { return [(ev.championship || L('Hors championnat', 'Non-championship')).trim(), (ev.category || '').trim(), (ev.dateStart || '').slice(0, 4)].join('|'); }
   function champLabel(key) { var p = key.split('|'); return p[0] + (p[1] ? ' · ' + p[1] : '') + ' ' + p[2]; }
+  // Championnats déclarés par un team (teams/{id}.championships), même sans course encore :
+  // team pro → championnat pro (visible de tous), team amateur → championnat entre amis (ses membres).
+  function declaredChamps() {
+    var out = {};
+    (STATE.teams || []).forEach(function (t) {
+      (t.championships || []).forEach(function (c) {
+        if (!c || !c.name || !c.year) return;
+        var amis = c.kind === 'amis';
+        if (amis && !(isAdmin() || canManageTeam(t.id) || myRoleInTeam(t.id))) return;
+        out[[c.name.trim(), (c.category || '').trim(), String(c.year)].join('|')] = { team: t, kind: amis ? 'amis' : 'pro', c: c };
+      });
+    });
+    return out;
+  }
+  function champKindLabel(kind) { return kind === 'amis' ? L('Entre amis', 'Among friends') : L('Championnat pro', 'Pro championship'); }
+  function openChampForm() {
+    var teams = raceLedTeams(); if (!teams.length) return;
+    var y = new Date().getFullYear() + (new Date().getMonth() >= 9 ? 1 : 0);
+    var kindOf = function (id) { var t = teamById(id); return t && t.teamPro ? 'pro' : 'amis'; };
+    var ov = openMiniSheet('<h2 class="section-title">' + L('Nouveau championnat', 'New championship') + '</h2>' +
+      '<label for="ch-team">' + L('Organisé par', 'Run by') + '</label><select id="ch-team">' + teams.map(function (t) { return '<option value="' + escapeHtml(t.id) + '">' + escapeHtml(t.name) + '</option>'; }).join('') + '</select>' +
+      '<div class="help-text ch-kind"></div>' +
+      '<label for="ch-name">' + L('Nom', 'Name') + '</label><input id="ch-name" maxlength="60" placeholder="' + escapeHtml(L('Ex. Coupe des potes', 'E.g. Friends cup')) + '">' +
+      '<label for="ch-cat">' + L('Catégorie (facultatif)', 'Class (optional)') + '</label><input id="ch-cat" maxlength="40" placeholder="' + escapeHtml(L('Ex. 600 Supersport', 'E.g. 600 Supersport')) + '">' +
+      '<label for="ch-year">' + L('Saison', 'Season') + '</label><input id="ch-year" type="number" inputmode="numeric" min="2020" max="2100" value="' + y + '">' +
+      '<div class="mini-sheet-choices"><button type="button" class="primary" data-ch-save>' + L('Créer', 'Create') + '</button><button type="button" class="link-btn" data-mini-close>' + L('Annuler', 'Cancel') + '</button></div>');
+    var sel = ov.querySelector('#ch-team'), kindEl = ov.querySelector('.ch-kind');
+    var showKind = function () { kindEl.textContent = kindOf(sel.value) === 'pro' ? L('Team pro : championnat pro, visible de tous.', 'Pro team: pro championship, visible to everyone.') : L('Team amateur : championnat entre amis, visible des membres du team.', 'Amateur team: championship among friends, visible to team members.'); };
+    sel.addEventListener('change', showKind); showKind();
+    ov.querySelector('[data-ch-save]').addEventListener('click', function () {
+      var t = teamById(sel.value), name = ov.querySelector('#ch-name').value.trim().slice(0, 60), year = Math.round(Number(ov.querySelector('#ch-year').value));
+      if (!t || !name) { showToast(L('Indique le nom du championnat.', 'Enter the championship name.')); return; }
+      if (!(year >= 2020 && year <= 2100)) { showToast(L('Saison invalide.', 'Invalid season.')); return; }
+      var c = { id: genId(), name: name, category: ov.querySelector('#ch-cat').value.trim().slice(0, 40), year: year, kind: kindOf(t.id), createdBy: currentUserProfile.name, at: Date.now() };
+      var list = (t.championships || []).concat([c]).slice(-30);
+      ov.remove();
+      t.championships = list; champOpenKey = [c.name, c.category, String(c.year)].join('|'); pillState.courses = 'championnats'; raceOpenId = null; renderRoot();
+      db.collection('teams').doc(t.id).update({ championships: list }).then(function () { showToast(L('Championnat créé.', 'Championship created.'), 'success'); })
+        .catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err)); });
+    });
+  }
   function raceRiderNumber(ev, n) { return ((ev.riderBikeNumbers || {})[n]) || (((STATE.usersByName || {})[n] || {}).bikeNumber) || ''; }
   // Points d'une course : 1er 25, 2e 20… (les qualifs ne rapportent rien).
   function champStandings(key) {
@@ -17658,26 +17763,28 @@
     if (raceOpenId && raceById(raceOpenId)) return renderRacePage(raceById(raceOpenId));
     raceOpenId = null;
     var today = dateKey(new Date()), all = racesVisible().sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : 1; });
-    var canOrg = raceLedTeams().length > 0;
+    var canOrg = raceLedTeams().length > 0, decl = declaredChamps();
     var html = canOrg ? '<button type="button" class="primary add-chrono-btn" data-race-new>+ ' + L('Course', 'Race') + '</button>' : '';
-    if (!all.length) return html + coursesIntroHtml();
+    if (!all.length && !Object.keys(decl).length) return html + (canOrg ? '<button type="button" class="ghost add-champ-btn" data-champ-new>+ ' + L('Championnat', 'Championship') + '</button>' : '') + coursesIntroHtml();
     html += renderPills('courses', [['calendrier', L('Calendrier', 'Calendar')], ['championnats', L('Championnats', 'Championships')]]);
     if (pillState.courses === 'championnats') {
       if (champOpenKey) {
-        var st = champStandings(champOpenKey), rs = all.filter(function (ev) { return champKeyOf(ev) === champOpenKey; });
+        var st = champStandings(champOpenKey), rs = all.filter(function (ev) { return champKeyOf(ev) === champOpenKey; }), dc = decl[champOpenKey];
+        var canAdd = dc ? (isAdmin() || canManageTeam(dc.team.id)) : canOrg;
         return html + '<button type="button" class="link-btn back-link" data-champ-close>‹ ' + L('Championnats', 'Championships') + '</button>' +
-          '<div class="card champ-head"><div class="courses-band" aria-hidden="true"></div><span class="season-eyebrow">' + L('Championnat', 'Championship') + '</span><strong class="champ-title">' + escapeHtml(champLabel(champOpenKey)) + '</strong>' +
+          '<div class="card champ-head"><div class="courses-band" aria-hidden="true"></div><span class="season-eyebrow">' + (dc ? escapeHtml(champKindLabel(dc.kind) + ' · ' + dc.team.name) : L('Championnat', 'Championship')) + '</span><strong class="champ-title">' + escapeHtml(champLabel(champOpenKey)) + '</strong>' +
           '<span class="help-text">' + plural(rs.length, L('course', 'race'), L('courses', 'races')) + ' · ' + L('barème 25, 20, 16, 13, 11…', 'scale 25, 20, 16, 13, 11…') + '</span></div>' +
           '<div class="card"><h2 class="section-title">' + L('Classement', 'Standings') + '</h2>' + (st.length ? st.map(function (r, i) {
             return '<button type="button" class="champ-row' + (i < 3 ? ' top' : '') + '" data-action="open-person" data-name="' + escapeHtml(r.name) + '"><span class="champ-pos">' + (i + 1) + '</span>' + avatarHtml((STATE.usersByName || {})[r.name], r.name).replace(/ data-person="[^"]*"/, '') +
               '<span class="champ-name"><strong>' + escapeHtml(r.name) + '</strong><span class="help-text">' + plural(r.wins, L('victoire', 'win'), L('victoires', 'wins')) + ' · ' + plural(r.podiums, L('podium', 'podium'), L('podiums', 'podiums')) + '</span></span><span class="champ-pts">' + r.pts + '<small>pts</small></span></button>';
           }).join('') : '<div class="help-text">' + L('Pas encore de résultat.', 'No result yet.') + '</div>') + '</div>' +
-          '<div class="card"><h2 class="section-title">' + L('Courses', 'Races') + '</h2>' + rs.map(raceCardHtml).join('') + '</div>';
+          '<div class="card"><h2 class="section-title">' + L('Courses', 'Races') + '</h2>' + (rs.length ? rs.map(raceCardHtml).join('') : '<div class="help-text">' + L('Pas encore de course.', 'No race yet.') + '</div>') +
+          (canAdd ? '<button type="button" class="ghost" data-race-new data-race-champ="' + escapeHtml(champOpenKey) + '">+ ' + L('Course dans ce championnat', 'Race in this championship') + '</button>' : '') + '</div>';
       }
-      var keys = {}; all.forEach(function (ev) { keys[champKeyOf(ev)] = 1; });
-      return html + Object.keys(keys).sort().reverse().map(function (k) {
+      var keys = {}; all.forEach(function (ev) { keys[champKeyOf(ev)] = 1; }); Object.keys(decl).forEach(function (k) { keys[k] = 1; });
+      return html + (canOrg ? '<button type="button" class="ghost add-champ-btn" data-champ-new>+ ' + L('Championnat', 'Championship') + '</button>' : '') + Object.keys(keys).sort(function (a, b) { return b.split('|')[2].localeCompare(a.split('|')[2]) || a.localeCompare(b); }).map(function (k) {
         var st = champStandings(k), n = all.filter(function (ev) { return champKeyOf(ev) === k; }).length;
-        return '<button type="button" class="card champ-card" data-champ-open="' + escapeHtml(k) + '"><span class="season-eyebrow">' + plural(n, L('course', 'race'), L('courses', 'races')) + '</span><strong class="champ-title">' + escapeHtml(champLabel(k)) + '</strong>' +
+        return '<button type="button" class="card champ-card" data-champ-open="' + escapeHtml(k) + '"><span class="season-eyebrow">' + plural(n, L('course', 'race'), L('courses', 'races')) + (decl[k] ? ' · ' + escapeHtml(champKindLabel(decl[k].kind)) : '') + '</span><strong class="champ-title">' + escapeHtml(champLabel(k)) + '</strong>' +
           (st.length ? '<span class="champ-leader">' + L('En tête : ', 'Leader: ') + '<b>' + escapeHtml(st[0].name) + '</b> · ' + st[0].pts + ' pts</span>' : '<span class="help-text">' + L('Pas encore de résultat', 'No result yet') + '</span>') + '<i class="mp-go" aria-hidden="true">›</i></button>';
       }).join('');
     }
@@ -17716,16 +17823,17 @@
     if (champKeyOf(ev)) html += '<button type="button" class="ghost race-champ-link" data-champ-open="' + escapeHtml(champKeyOf(ev)) + '">' + L('Classement du championnat', 'Championship standings') + ' ›</button>';
     return html;
   }
-  function openRaceForm(ev) {
+  function openRaceForm(ev, preset) {
     var teams = raceLedTeams(); if (!teams.length) return;
     ev = ev || null;
+    var pre = preset || {};
     var champs = {}, cats = {}; (STATE.events || []).filter(isRace).forEach(function (r) { if (r.championship) champs[r.championship] = 1; if (r.category) cats[r.category] = 1; });
     var sess = ev ? raceSessions(ev) : ['Q', 'C1', 'C2'];
     var circuits = allCircuits().slice().sort(function (a, b) { return a.localeCompare(b); });
     var html = '<h2 class="section-title">' + (ev ? L('Modifier la course', 'Edit the race') : L('Nouvelle course', 'New race')) + '</h2>' +
-      '<label for="rc-team">' + L('Organisée par', 'Run by') + '</label><select id="rc-team">' + teams.map(function (t) { return '<option value="' + escapeHtml(t.id) + '"' + (ev && ev.teamId === t.id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>'; }).join('') + '</select>' +
-      '<label for="rc-champ">' + L('Championnat', 'Championship') + '</label><input id="rc-champ" list="rc-champs" maxlength="60" placeholder="' + escapeHtml(L('Ex. Coupe Ducati', 'E.g. Ducati Cup')) + '" value="' + escapeHtml(ev ? ev.championship || '' : '') + '"><datalist id="rc-champs">' + Object.keys(champs).map(function (c) { return '<option value="' + escapeHtml(c) + '">'; }).join('') + '</datalist>' +
-      '<label for="rc-cat">' + L('Catégorie', 'Class') + '</label><input id="rc-cat" list="rc-cats" maxlength="40" placeholder="' + escapeHtml(L('Ex. 600 Supersport', 'E.g. 600 Supersport')) + '" value="' + escapeHtml(ev ? ev.category || '' : '') + '"><datalist id="rc-cats">' + Object.keys(cats).map(function (c) { return '<option value="' + escapeHtml(c) + '">'; }).join('') + '</datalist>' +
+      '<label for="rc-team">' + L('Organisée par', 'Run by') + '</label><select id="rc-team">' + teams.map(function (t) { return '<option value="' + escapeHtml(t.id) + '"' + ((ev ? ev.teamId : pre.teamId) === t.id ? ' selected' : '') + '>' + escapeHtml(t.name) + '</option>'; }).join('') + '</select>' +
+      '<label for="rc-champ">' + L('Championnat', 'Championship') + '</label><input id="rc-champ" list="rc-champs" maxlength="60" placeholder="' + escapeHtml(L('Ex. Coupe Ducati', 'E.g. Ducati Cup')) + '" value="' + escapeHtml(ev ? ev.championship || '' : (pre.championship || '')) + '"><datalist id="rc-champs">' + Object.keys(champs).map(function (c) { return '<option value="' + escapeHtml(c) + '">'; }).join('') + '</datalist>' +
+      '<label for="rc-cat">' + L('Catégorie', 'Class') + '</label><input id="rc-cat" list="rc-cats" maxlength="40" placeholder="' + escapeHtml(L('Ex. 600 Supersport', 'E.g. 600 Supersport')) + '" value="' + escapeHtml(ev ? ev.category || '' : (pre.category || '')) + '"><datalist id="rc-cats">' + Object.keys(cats).map(function (c) { return '<option value="' + escapeHtml(c) + '">'; }).join('') + '</datalist>' +
       '<label for="rc-circuit">Circuit</label><select id="rc-circuit">' + circuits.map(function (c) { return '<option value="' + escapeHtml(c) + '"' + (ev && ev.circuit === c ? ' selected' : '') + '>' + escapeHtml(c) + '</option>'; }).join('') + '</select>' +
       '<div class="look-id-row"><div><label for="rc-d1">' + L('Du', 'From') + '</label><input type="date" id="rc-d1" value="' + escapeHtml(ev ? ev.dateStart : '') + '"></div><div><label for="rc-d2">' + L('Au', 'To') + '</label><input type="date" id="rc-d2" value="' + escapeHtml(ev ? (ev.dateEnd || '') : '') + '"></div></div>' +
       '<label class="checklist-item"><input type="checkbox" id="rc-c2"' + (sess.indexOf('C2') !== -1 ? ' checked' : '') + '> ' + L('Deux courses (Course 1 et Course 2)', 'Two races (Race 1 and Race 2)') + '</label>' +
@@ -17788,12 +17896,16 @@
     draw();
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-race-open], [data-race-close], [data-race-new], [data-race-edit], [data-race-results], [data-race-join], [data-race-leave], [data-champ-open], [data-champ-close]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('[data-race-open], [data-race-close], [data-race-new], [data-race-edit], [data-race-results], [data-race-join], [data-race-leave], [data-champ-open], [data-champ-close], [data-champ-new]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     var me = currentUserProfile && currentUserProfile.name;
     if (b.hasAttribute('data-race-open')) { raceOpenId = b.getAttribute('data-race-open'); activeView = 'courses'; personView = null; renderRoot(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-race-close')) { raceOpenId = null; renderRoot(); return; }
-    if (b.hasAttribute('data-race-new')) return openRaceForm(null);
+    if (b.hasAttribute('data-champ-new')) return openChampForm();
+    if (b.hasAttribute('data-race-new')) {
+      var pk = b.getAttribute('data-race-champ'), dc = pk ? declaredChamps()[pk] : null, pp = pk ? pk.split('|') : null;
+      return openRaceForm(null, pp ? { championship: pp[0], category: pp[1], year: pp[2], teamId: dc ? dc.team.id : '' } : null);
+    }
     if (b.hasAttribute('data-champ-open')) { champOpenKey = b.getAttribute('data-champ-open'); raceOpenId = null; pillState.courses = 'championnats'; activeView = 'courses'; renderRoot(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-champ-close')) { champOpenKey = null; renderRoot(); return; }
     var ev = raceById(b.getAttribute('data-race-edit') || b.getAttribute('data-race-results') || b.getAttribute('data-race-join') || b.getAttribute('data-race-leave')); if (!ev) return;
@@ -19465,9 +19577,14 @@
     // Un roulage perso d'un pote est visible (canSeeEvent) mais n'est pas
     // « mon » prochain roulage ; un accompagnant suit, lui, ceux de ses potes.
     var me = currentUserProfile && currentUserProfile.name, friends = meIsNonRider() ? friendRiderNames() : [];
+    // Pilote : seulement les roulages où il est inscrit (un admin ou un team
+    // leader voit tous ceux de ses teams, mais n'y roule pas forcément).
     var all = eventsList().filter(function (ev) {
-      if (ev.teamId) return isMyEventForList(ev);
-      return (ev.riders || []).some(function (r) { return r === me || friends.indexOf(r) !== -1; });
+      var riders = ev.riders || [];
+      if (riders.indexOf(me) !== -1) return true;
+      if (!meIsNonRider()) return false;
+      if (ev.teamId && isMyEventForList(ev)) return true;
+      return riders.some(function (r) { return friends.indexOf(r) !== -1; });
     });
     var todayKey = dateKey(new Date());
     var ongoing = all.filter(function (ev) { return eventTemporalStatus(ev, todayKey) === 'ongoing'; })
@@ -34450,17 +34567,20 @@
     var t = e.target;
     if (t && t.matches && t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select, [contenteditable]') && !(window.matchMedia && window.matchMedia('(min-width: 960px)').matches)) document.documentElement.classList.add('kb-open');
   });
-  // Barre du bas : elle disparaît quand on fait défiler vers le bas,
-  // et revient dès qu'on remonte (ou en haut de page).
+  // Barre du bas : elle disparaît quand on fait défiler vers le bas, et ne
+  // revient qu'après une vraie remontée (70 px d'affilée) ou en haut de page :
+  // un petit ajustement en lisant ne la fait plus réapparaître.
   (function () {
-    var lastY = window.scrollY || 0, ticking = false;
+    var lastY = window.scrollY || 0, upFrom = null, ticking = false, UP = 70;
     window.addEventListener('scroll', function () {
       if (ticking) return; ticking = true;
       requestAnimationFrame(function () {
         ticking = false;
-        var y = window.scrollY || 0, dy = y - lastY;
-        if (Math.abs(dy) < 6) return;
-        document.documentElement.classList.toggle('nav-mini', dy > 0 && y > 80);
+        var y = window.scrollY || 0, dy = y - lastY, root = document.documentElement;
+        if (Math.abs(dy) < 4) return;
+        if (y <= 80) { root.classList.remove('nav-mini'); upFrom = null; }
+        else if (dy > 0) { root.classList.add('nav-mini'); upFrom = null; }
+        else { if (upFrom === null) upFrom = lastY; if (upFrom - y >= UP) root.classList.remove('nav-mini'); }
         lastY = y;
       });
     }, { passive: true });

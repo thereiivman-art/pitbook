@@ -6305,3 +6305,11 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .event-row-stack .ph-date-status { margin: 0; padding: 0; }
 .event-row-main .event-row-text { flex: 1 1 auto; }
 .todo-chips { margin: 0.55rem 0 0.9rem; }
+/* Mon garage › Freins : plaquettes avant / arrière. */
+.pad-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.pad-head .section-title { margin: 0; }
+.pad-head button { width: auto; flex: 0 0 auto; }
+.pad-card .tg-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+.pad-card .tg-head .link-btn { font-size: 0.8rem; color: var(--text-muted); }
+.outing-row .list-date-box { flex: 0 0 44px; align-self: center; }
+.add-champ-btn { width: 100%; margin: 0 0 0.8rem; }

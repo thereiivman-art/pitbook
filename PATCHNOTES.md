@@ -2,6 +2,14 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 29 novembre 2026 · freins, championnats, listes
+
+- Mon garage › Freins : plaquettes avant et arrière, avec les sessions, tours et km faits depuis le montage. Budget : ligne « Plaquettes de frein ».
+- Chrono : « Prochain roulage » ne montre que les roulages où tu es inscrit (un admin ou un team leader ne voit plus ceux de ses teams où il ne roule pas).
+- Roulages : la date à gauche (jour en grand, mois dessous), comme les courses.
+- Barre du bas : elle ne revient qu'après une vraie remontée, plus au moindre geste.
+- Courses › Championnats : « + Championnat » pour l'admin et les team leaders. Team pro : championnat pro, visible de tous ; team amateur : championnat entre amis, visible de ses membres. « + Course dans ce championnat » pré-remplit la course.
+
 ## 25 novembre 2026 · heure du briefing
 
 - Team leader : Gérer › Horaires a un champ Briefing, pour tout le roulage ou pour un jour précis. Il remplace l'heure habituelle du circuit sur la fiche, le planning et le calendrier.
