@@ -9053,6 +9053,135 @@
   // schedule for their own sortie without needing write access to the
   // circuit's own reference data.
   // Heure du briefing : celle du jour (team leader), sinon celle du roulage, sinon celle du circuit.
+  // ---- Session « format course » ----
+  // Départs échelonnés selon les chronos précédents, tour de lancement derrière le
+  // commissaire, puis N tours : classement au temps cumulé sur ces N tours, peu
+  // importe l'ordre sur la ligne. ev.raceFormats = [{ id, date, time: '16h10', label,
+  // laps: 5, launchLap: true, group: '' (code de groupe, vide = tous), manual: { rider: s } }]
+  function hhmmToMin(t) { var m = String(t || '').match(/(\d{1,2})\s*[h:]\s*(\d{2})?/); return m ? Number(m[1]) * 60 + Number(m[2] || 0) : null; }
+  function raceFormatParticipants(ev, rf) {
+    var t = hhmmToMin(rf.time), per = t != null && t >= groupSwitchMin(ev) ? 'apres-midi' : 'matin';
+    return (ev.riders || []).filter(function (r) { return !companionOnEvent(ev, r) && !isNonRiderName(r); }).filter(function (r) {
+      if (!rf.group) return true;
+      return (riderGroupFor(ev, r, rf.date, per) || riderGroupFor(ev, r, rf.date, per === 'matin' ? 'apres-midi' : 'matin')) === rf.group;
+    });
+  }
+  function raceFormatStartOrder(ev, rf) {
+    return raceFormatParticipants(ev, rf).map(function (r) {
+      var best = null;
+      (STATE.sessions || []).forEach(function (x) {
+        if (x.rider !== r || !x.laps || !x.laps.length || !sameCircuit(x.circuit, ev.circuit) || x.date > rf.date) return;
+        if (x.date === rf.date && x.slotStart != null && hhmmToMin(rf.time) != null && x.slotStart >= hhmmToMin(rf.time) - 10) return;
+        var b = sessionBest(x); if (b && (best === null || b < best)) best = b;
+      });
+      return { rider: r, best: best };
+    }).sort(function (a, b) { return (a.best === null) - (b.best === null) || (a.best || 0) - (b.best || 0) || a.rider.localeCompare(b.rider); });
+  }
+  // Tours de la course d'un pilote : le chrono de ce créneau (ou le plus proche de l'heure),
+  // sans le tour de lancement quand il est chronométré.
+  function raceFormatRiderLaps(ev, rf, r) {
+    var t = hhmmToMin(rf.time);
+    var cands = (STATE.sessions || []).filter(function (x) { return x.rider === r && x.date === rf.date && x.laps && x.laps.length && sameCircuit(x.circuit, ev.circuit); });
+    var pick = cands.filter(function (x) { return x.raceFormatId === rf.id; })[0] ||
+      (t != null ? cands.filter(function (x) { return x.slotStart != null && Math.abs(x.slotStart - t) <= 20; })[0] : null) ||
+      (t != null ? cands.filter(function (x) { return hhmmToMin(x.slotLabel) != null && Math.abs(hhmmToMin(x.slotLabel) - t) <= 20; })[0] : null);
+    if (!pick) return null;
+    var laps = pick.laps.map(Number).filter(function (v) { return v > 0; }), n = Number(rf.laps) || 5;
+    if (rf.launchLap !== false && laps.length >= n + 1) laps = laps.slice(1);
+    return laps.slice(0, n);
+  }
+  function raceFormatResults(ev, rf) {
+    var n = Number(rf.laps) || 5, manual = rf.manual || {};
+    var rows = raceFormatParticipants(ev, rf).map(function (r) {
+      if (manual[r]) return { rider: r, total: Number(manual[r]), laps: n, manual: true };
+      var laps = raceFormatRiderLaps(ev, rf, r);
+      if (!laps || !laps.length) return null;
+      return { rider: r, total: laps.reduce(function (a, b) { return a + b; }, 0), laps: laps.length };
+    }).filter(Boolean);
+    return rows.sort(function (a, b) { return (b.laps >= n) - (a.laps >= n) || a.total - b.total; });
+  }
+  function raceFormatHead(ev, rf) {
+    return escapeHtml((rf.label || L('Course', 'Race')) + ' · ' + plural(Number(rf.laps) || 5, L('tour', 'lap'), L('tours', 'laps')) + (rf.time ? ' · ' + rf.time : '') + (rf.group ? ' · ' + L('groupe ', 'group ') + rf.group : ''));
+  }
+  function raceFormatsFicheHtml(ev, day) {
+    var list = ((ev && ev.raceFormats) || []).filter(function (rf) { return rf.date === day; });
+    if (!list.length) return '';
+    var me = currentUserProfile && currentUserProfile.name;
+    return list.map(function (rf) {
+      var res = raceFormatResults(ev, rf), n = Number(rf.laps) || 5, html = '<div class="rf-card"><div class="rf-head"><span class="rf-eyebrow">' + L('Format course', 'Race format') + '</span><strong>' + raceFormatHead(ev, rf) + '</strong></div>';
+      if (res.length) {
+        var lead = res[0].total;
+        html += '<div class="rf-sub">' + L('Classement au temps cumulé sur ', 'Ranked on total time over ') + plural(n, L('tour', 'lap'), L('tours', 'laps')) + '</div>' + res.map(function (x, i) {
+          var full = x.laps >= n;
+          return '<div class="rf-row' + (x.rider === me ? ' me' : '') + (i < 3 && full ? ' p' + (i + 1) : '') + '"><span class="rf-pos">' + (full ? i + 1 : '–') + '</span><span class="rf-name">' + escapeHtml(x.rider) + '</span>' +
+            '<span class="rf-time">' + formatTime(x.total) + '</span><span class="rf-gap">' + (!full ? plural(x.laps, L('tour', 'lap'), L('tours', 'laps')) : i ? '+' + formatGap(x.total - lead) : '') + '</span></div>';
+        }).join('');
+      } else {
+        var order = raceFormatStartOrder(ev, rf);
+        html += '<div class="rf-sub">' + L('Ordre de départ (meilleur chrono ici)', 'Start order (best lap here)') + '</div>' + (order.length ? order.map(function (x, i) {
+          return '<div class="rf-row' + (x.rider === me ? ' me' : '') + '"><span class="rf-pos">' + (i + 1) + '</span><span class="rf-name">' + escapeHtml(x.rider) + '</span><span class="rf-time">' + (x.best ? formatTime(x.best) : '–') + '</span><span class="rf-gap"></span></div>';
+        }).join('') : '<div class="help-text">' + L('Aucun pilote dans ce groupe.', 'No rider in this group.') + '</div>');
+      }
+      return html + '</div>';
+    }).join('');
+  }
+  function raceFormatsManageHtml(ev) {
+    var days = datesInRange(ev.dateStart, ev.dateEnd || ev.dateStart), groups = rosterGroupsFor(ev).filter(function (g) { return g !== 'ORGA'; });
+    var dayLab = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString(currentLang() === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric' }); };
+    var list = (ev.raceFormats || []).map(function (rf) {
+      var res = raceFormatResults(ev, rf);
+      return '<div class="rf-manage-row"><div><strong>' + raceFormatHead(ev, rf) + '</strong><div class="help-text">' + escapeHtml(dayLab(rf.date)) + ' · ' + (res.length ? plural(res.length, L('pilote classé', 'rider ranked'), L('pilotes classés', 'riders ranked')) : L('ordre de départ prêt', 'start order ready')) + '</div></div>' +
+        '<div class="rf-manage-acts"><button type="button" class="ghost" data-rf-times="' + escapeHtml(rf.id) + '" data-ev="' + escapeHtml(ev.id) + '">' + L('Temps', 'Times') + '</button><button type="button" class="link-btn" data-rf-del="' + escapeHtml(rf.id) + '" data-ev="' + escapeHtml(ev.id) + '">' + L('Supprimer', 'Delete') + '</button></div></div>';
+    }).join('');
+    return '<div class="card"><h2 class="section-title">' + L('Sessions format course', 'Race-format sessions') + '</h2>' + (list || '<div class="help-text">' + L('Aucune pour ce roulage.', 'None for this trackday.') + '</div>') + '</div>' +
+      '<div class="card rf-form"><h2 class="section-title">' + L('Nouvelle session course', 'New race session') + '</h2>' +
+      '<label for="rf-label">' + L('Nom', 'Name') + '</label><input id="rf-label" maxlength="40" placeholder="' + escapeHtml(L('Ex. Course 600', 'E.g. 600 race')) + '">' +
+      '<div class="look-id-row"><div><label for="rf-day">' + L('Jour', 'Day') + '</label><select id="rf-day">' + days.map(function (d) { return '<option value="' + d + '">' + escapeHtml(dayLab(d)) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label for="rf-time">' + L('Heure', 'Time') + '</label><input id="rf-time" maxlength="8" placeholder="' + escapeHtml(L('Ex. 16h10', 'E.g. 16h10')) + '"></div></div>' +
+      '<div class="look-id-row"><div><label for="rf-laps">' + L('Tours', 'Laps') + '</label><input id="rf-laps" type="number" inputmode="numeric" min="1" max="30" value="5"></div>' +
+      '<div><label for="rf-group">' + L('Groupe', 'Group') + '</label><select id="rf-group"><option value="">' + L('Tous', 'All') + '</option>' + groups.map(function (g) { return '<option value="' + escapeHtml(g) + '">' + escapeHtml(g) + '</option>'; }).join('') + '</select></div></div>' +
+      '<label class="checklist-item"><input type="checkbox" id="rf-launch" checked> ' + L('Le tour de lancement est chronométré (non compté)', 'The launch lap is timed (not counted)') + '</label>' +
+      '<button type="button" class="primary" data-rf-add="' + escapeHtml(ev.id) + '">' + L('Ajouter', 'Add') + '</button></div>';
+  }
+  function saveRaceFormats(ev, list, msg) {
+    ev.raceFormats = list.length ? list : null; renderRoot();
+    db.collection('events').doc(ev.id).update({ raceFormats: ev.raceFormats }).then(function () { if (msg) showToast(msg, 'success'); })
+      .catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err)); });
+  }
+  function openRaceFormatTimes(ev, rf) {
+    var n = Number(rf.laps) || 5, manual = rf.manual || {};
+    var rows = raceFormatParticipants(ev, rf).map(function (r) {
+      var laps = raceFormatRiderLaps(ev, rf, r), auto = laps && laps.length >= n ? laps.reduce(function (a, b) { return a + b; }, 0) : null;
+      return '<label class="setup-field"><span>' + escapeHtml(r) + (auto ? ' · ' + L('chronos : ', 'lap times: ') + formatTime(auto) : '') + '</span><input type="text" data-rf-man="' + escapeHtml(r) + '" value="' + escapeHtml(manual[r] ? formatTime(manual[r]) : '') + '" placeholder="' + escapeHtml(auto ? L('Laisser vide : temps des chronos', 'Leave empty: lap-time total') : L('Temps total, ex. 10\'35"000', 'Total time, e.g. 10\'35"000')) + '"></label>';
+    }).join('');
+    var ov = openMiniSheet('<h2 class="section-title">' + raceFormatHead(ev, rf) + '</h2><div class="help-text">' + L('Temps cumulé sur les ', 'Total time over the ') + plural(n, L('tour', 'lap'), L('tours', 'laps')) + L(' : pris dans les chronos saisis, ou tapé ici.', ': taken from logged lap times, or typed here.') + '</div>' +
+      (rows || '<div class="help-text">' + L('Aucun pilote.', 'No rider.') + '</div>') +
+      '<div class="mini-sheet-choices"><button type="button" class="primary" data-rf-man-save>' + tr('save') + '</button><button type="button" class="link-btn" data-mini-close>' + tr('cancel') + '</button></div>');
+    ov.querySelector('[data-rf-man-save]').addEventListener('click', function () {
+      var man = {}, bad = false;
+      ov.querySelectorAll('[data-rf-man]').forEach(function (i) { var v = i.value.trim(); if (!v) return; var t = parseTime(v); if (t) man[i.getAttribute('data-rf-man')] = Math.round(t * 1000) / 1000; else bad = true; });
+      if (bad) { showToast(L('Temps illisible : écris-le comme 10\'35"000.', 'Unreadable time: write it like 10\'35"000.')); return; }
+      ov.remove();
+      saveRaceFormats(ev, (ev.raceFormats || []).map(function (x) { return x.id === rf.id ? Object.assign({}, x, { manual: man }) : x; }), L('Temps enregistrés.', 'Times saved.'));
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-rf-add], [data-rf-del], [data-rf-times]'); if (!b) return;
+    e.preventDefault();
+    var evId = b.getAttribute('data-rf-add') || b.getAttribute('data-ev'), ev = (STATE.events || []).filter(function (x) { return x.id === evId; })[0]; if (!ev) return;
+    if (b.hasAttribute('data-rf-add')) {
+      var v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      var time = v('rf-time'), laps = Math.round(Number(v('rf-laps')));
+      if (hhmmToMin(time) == null) { showToast(L('Indique l\'heure de la course (ex. 16h10).', 'Enter the race time (e.g. 16h10).')); return; }
+      if (!(laps >= 1 && laps <= 30)) { showToast(L('Nombre de tours entre 1 et 30.', 'Laps between 1 and 30.')); return; }
+      var rf = { id: genId(), date: v('rf-day'), time: time.replace(/\s+/g, '').replace(':', 'h'), label: v('rf-label').slice(0, 40), laps: laps, launchLap: !!(document.getElementById('rf-launch') || {}).checked, group: v('rf-group') };
+      return saveRaceFormats(ev, (ev.raceFormats || []).concat([rf]).slice(-20), L('Session course ajoutée.', 'Race session added.'));
+    }
+    var rf2 = (ev.raceFormats || []).filter(function (x) { return x.id === (b.getAttribute('data-rf-del') || b.getAttribute('data-rf-times')); })[0]; if (!rf2) return;
+    if (b.hasAttribute('data-rf-times')) return openRaceFormatTimes(ev, rf2);
+    if (!window.confirm(L('Supprimer cette session course ?', 'Delete this race session?'))) return;
+    saveRaceFormats(ev, (ev.raceFormats || []).filter(function (x) { return x.id !== rf2.id; }), L('Supprimée.', 'Deleted.'));
+  });
   function eventBriefing(ev, dayKey) {
     if (!ev) return '';
     if (dayKey && ev.briefingByDate && ev.briefingByDate[dayKey]) return ev.briefingByDate[dayKey];
@@ -12938,11 +13067,11 @@
         var horaires = ev ? eventHoraires(ev, hDay || date) : null;
         horCard += pitlaneHtml(ev, hDay || date);
         var groupsAvail = horaires ? hGroupsAll(ev).filter(function (g) { return horaires[g.key]; }) : [];
-        if (groupsAvail.length) horCard += renderHoraireGroups(horaires, groupsAvail.map(function (g) { return g.key; }), ev, eventBriefing(ev, hDay || date));
+        if (groupsAvail.length) horCard += renderHoraireGroups(horaires, groupsAvail.map(function (g) { return g.key; }), ev, eventBriefing(ev, hDay || date)) + raceFormatsFicheHtml(ev, hDay || date);
         else {
           if (eventBriefing(ev, hDay || date)) horCard += '<div class="help-text" style="margin-bottom:0.6rem; color:var(--accent); font-weight:600;">Briefing ' + escapeHtml(eventBriefing(ev, hDay || date)) + '</div>';
           horCard += '<div class="empty-state">Pas encore d\'horaires pour ce roulage.</div>';
-          if (ev) horCard += renderHorairesImportButton(ev, false);
+          if (ev) horCard += renderHorairesImportButton(ev, false) + raceFormatsFicheHtml(ev, hDay || date);
         }
         if (ev) {
           var evWeather = weatherSummaryLine(ev);
@@ -28035,7 +28164,7 @@
     // Same pills as everywhere: header card, then one topic at a time.
     var pills = [['participants', tr('participants_heading') + ' (' + riders.length + (reqs.length && canEdit ? ' +' + reqs.length : '') + ')'], ['groupes', tr('groups_heading').replace(/\s*\(.*$/, '')]];
     // Une seule fiche : « Modifier » est devenu l'onglet Infos (dates, note, lien, visibilité…).
-    if (canEdit) pills.push(['horaires', L('Horaires', 'Schedule')], ['infos', L('Infos', 'Details')]);
+    if (canEdit) pills.push(['horaires', L('Horaires', 'Schedule')], ['course', L('Course', 'Race')], ['infos', L('Infos', 'Details')]);
     if (announcementsHtml) pills.push(['annonces', tr('announcements_heading')]);
     if (chronosHtml) pills.push(['chronos', 'Chronos']);
     html += renderPills('evmanage', pills);
@@ -28065,6 +28194,7 @@
     else if (cur === 'groupes') html += renderGroupsSection(ev, canEdit);
     else if (cur === 'annonces') html += '<div class="card">' + announcementsHtml + '</div>';
     else if (cur === 'chronos') html += '<div class="card">' + chronosHtml + '</div>';
+    else if (cur === 'course' && canEdit) html += raceFormatsManageHtml(ev);
     else html += participantsHtml;
     return html;
   }
