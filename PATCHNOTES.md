@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 29 novembre 2026 · format course, paris, saisons
+
+- Gérer › Course : une session « format course » (nom, jour, heure, nombre de tours, groupe). Sur la fiche : l'ordre de départ au meilleur chrono, puis le classement au temps cumulé sur les N tours (le tour de lancement n'est pas compté), peu importe l'ordre sur la ligne. Le team leader peut aussi taper un temps total.
+- Paris entre amis sur un roulage : 10 à 50 pneus sur le meilleur tour, le podium (et la place), le plus de tours dans le top 5 ou le top 10 ; on peut parier sur soi. Ouverts jusqu'au matin du premier jour (8h) ; résultat 2 jours après la fin, le pot va aux gagnants au prorata des mises (personne n'a trouvé : mises rendues). Pour le fun : les pneus ne servent qu'aux décos.
+- Ma page › Saisons : un roulage compte tous ses jours de piste (Barcelone : 1 roulage, 2 jours ; Portimão puis Jerez : 2 roulages).
+
 ## 29 novembre 2026 · groupes au nom libre
 
 - Gérer › Groupes › « Groupes du roulage » : les groupes de ce roulage, au nom libre (A, B, C, D, 1, 2, R (Rookie)…), et le sens : le 1er est le plus rapide (France) ou le plus lent (Espagne). Le plus rapide et le plus lent sont indiqués partout.
