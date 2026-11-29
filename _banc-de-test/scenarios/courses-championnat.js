@@ -10,7 +10,7 @@ const { chromium, BASE } = require('../lib');
   console.log('avant: explication:', !!(await p.$('.courses-intro')), '| bouton + Course:', !!(await p.$('[data-race-new]')));
   const mkRace = async (date, circuit) => {
     await p.click('[data-race-new]'); await p.waitForTimeout(300);
-    await p.fill('#rc-champ', 'Coupe Pitbook'); await p.fill('#rc-cat', '600 Supersport'); await p.selectOption('#rc-circuit', circuit); await p.fill('#rc-d1', date);
+    await p.fill('#rc-champ', 'Coupe Pitbook'); await p.fill('#rc-cat', '600 Supersport'); await p.fill('#rc-circuit', circuit); await p.fill('#rc-d1', date);
     await p.click('[data-rc-save]'); await p.waitForTimeout(500);
   };
   await mkRace('2026-05-10', 'Jerez');

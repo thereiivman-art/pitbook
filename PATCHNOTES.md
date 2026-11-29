@@ -2,6 +2,13 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 29 novembre 2026 · groupes au nom libre
+
+- Gérer › Groupes › « Groupes du roulage » : les groupes de ce roulage, au nom libre (A, B, C, D, 1, 2, R (Rookie)…), et le sens : le 1er est le plus rapide (France) ou le plus lent (Espagne). Le plus rapide et le plus lent sont indiqués partout.
+- Changement de groupes en cours de journée : « puis, à partir de 11h40, les groupes 1, 2, 3, 4 ». Chaque pilote a son groupe du début de journée et celui d'après ; ses créneaux suivent.
+- Groupes invités (ex. Pros FSBK sur la pause déjeuner) : dans les horaires, sans pilotes du team.
+- Championnat : à la création, les roulages du team pour la saison sont proposés comme manches (classement au meilleur tour, barème 25, 20, 16…). Le circuit d'une course se cherche au clavier.
+
 ## 29 novembre 2026 · freins, championnats, listes
 
 - Mon garage › Freins : plaquettes avant et arrière, avec les sessions, tours et km faits depuis le montage. Budget : ligne « Plaquettes de frein ».
