@@ -9053,6 +9053,130 @@
   // schedule for their own sortie without needing write access to the
   // circuit's own reference data.
   // Heure du briefing : celle du jour (team leader), sinon celle du roulage, sinon celle du circuit.
+  // ---- Paris en pneus Pitbook (pour le fun : les pneus ne servent qu'aux décos) ----
+  // Sur un roulage, les inscrits, les membres du team et les amis d'un inscrit misent
+  // 10 à 50 pneus avant le premier jour (8h) : meilleur tour, podium (et la place),
+  // le plus de tours dans le top 5 / top 10 du roulage. On peut parier sur soi.
+  // Paris dans users/{uid}.bets[eventId] = { picks: [{ q, pick, pos, stake, at }], paid }.
+  // Résultat 2 jours après la fin (le temps de saisir les chronos) ; chaque gagnant
+  // touche sa part du pot au prorata de sa mise ; personne n'a trouvé : mises rendues.
+  var BET_STAKES = [10, 20, 30, 40, 50];
+  function betQuestions() { return [['best', L('Meilleur tour', 'Fastest lap')], ['podium', L('Podium (et la place)', 'Podium (and the place)')], ['top5', L('Le plus de tours dans le top 5', 'Most laps in the top 5')], ['top10', L('Le plus de tours dans le top 10', 'Most laps in the top 10')]]; }
+  function betQLabel(q) { var x = betQuestions().filter(function (y) { return y[0] === q; })[0]; return x ? x[1] : q; }
+  function betRiders(ev) { return (ev.riders || []).filter(function (r) { return !companionOnEvent(ev, r) && !isNonRiderName(r); }); }
+  function betCloseAt(ev) { var d = parseLocalDate(ev.dateStart); d.setHours(8, 0, 0, 0); return d.getTime(); }
+  function betSettleDay(ev) { var d = parseLocalDate(ev.dateEnd || ev.dateStart); d.setDate(d.getDate() + 2); return dateKey(d); }
+  function canBet(ev) {
+    var me = currentUserProfile && currentUserProfile.name; if (!me || !ev || isRace(ev) || betRiders(ev).length < 2) return false;
+    if ((ev.riders || []).indexOf(me) !== -1) return true;
+    if (ev.teamId && myRoleInTeam(ev.teamId)) return true;
+    var fr = friendsOf(me).map(function (f) { return f.name; });
+    return betRiders(ev).some(function (r) { return fr.indexOf(r) !== -1; });
+  }
+  // Classements du roulage : tous les tours des inscrits, sur ces dates et ce circuit.
+  function betOutcome(ev) {
+    var days = datesInRange(ev.dateStart, ev.dateEnd || ev.dateStart), riders = betRiders(ev), best = {}, laps = [];
+    (STATE.sessions || []).forEach(function (x) {
+      if (!x.laps || !x.laps.length || days.indexOf(x.date) === -1 || !sameCircuit(x.circuit, ev.circuit) || riders.indexOf(x.rider) === -1 || isWetSession(x)) return;
+      x.laps.forEach(function (t) { t = Number(t); if (t > 0) { laps.push({ r: x.rider, t: t }); if (!best[x.rider] || t < best[x.rider]) best[x.rider] = t; } });
+    });
+    var rank = Object.keys(best).sort(function (a, b) { return best[a] - best[b]; });
+    laps.sort(function (a, b) { return a.t - b.t; });
+    var most = function (n) { var c = {}; laps.slice(0, n).forEach(function (l) { c[l.r] = (c[l.r] || 0) + 1; }); var top = Math.max.apply(null, Object.keys(c).map(function (k) { return c[k]; }).concat([0])); return Object.keys(c).filter(function (k) { return c[k] === top && top > 0; }); };
+    return { rank: rank, best: best, top5: most(5), top10: most(10) };
+  }
+  function betWins(ev, pk, out) {
+    if (pk.q === 'best') return out.rank[0] === pk.pick;
+    if (pk.q === 'podium') return out.rank[(Number(pk.pos) || 1) - 1] === pk.pick;
+    return (out[pk.q] || []).indexOf(pk.pick) !== -1;
+  }
+  function betKey(pk) { return pk.q + (pk.q === 'podium' ? ':' + (pk.pos || 1) : ''); }
+  // Tous les paris de ce roulage (tous les comptes), par question.
+  function betsOn(ev) {
+    var out = [];
+    Object.keys(STATE.usersByName || {}).forEach(function (n) {
+      var u = STATE.usersByName[n], b = u && u.bets && u.bets[ev.id];
+      ((b && b.picks) || []).forEach(function (pk) { out.push(Object.assign({ by: n }, pk)); });
+    });
+    var me = currentUserProfile, mine = me && me.bets && me.bets[ev.id];
+    if (mine && !(STATE.usersByName || {})[me.name]) (mine.picks || []).forEach(function (pk) { out.push(Object.assign({ by: me.name }, pk)); });
+    return out;
+  }
+  function myBets() { var me = currentUserProfile; if (!me) return {}; var srv = (STATE.usersByName || {})[me.name]; return Object.assign({}, (srv && srv.bets) || {}, me.bets || {}); }
+  function myBetEntry(ev) { return myBets()[ev.id] || null; }
+  function betPayout(ev, pk, all, out) {
+    var same = all.filter(function (x) { return betKey(x) === betKey(pk); }), pot = same.reduce(function (a, x) { return a + (Number(x.stake) || 0); }, 0);
+    var winners = same.filter(function (x) { return betWins(ev, x, out); }), wStake = winners.reduce(function (a, x) { return a + (Number(x.stake) || 0); }, 0);
+    if (!winners.length) return Number(pk.stake) || 0; // personne n'a trouvé : mise rendue
+    return betWins(ev, pk, out) ? Math.floor(pot * (Number(pk.stake) || 0) / wStake) : 0;
+  }
+  function saveMyBets(ev, entry) {
+    var me = currentUserProfile; if (!me) return;
+    var bets = myBets(); bets[ev.id] = entry;
+    // Ne garder que les roulages récents (le profil est lu par tous).
+    Object.keys(bets).sort(function (a, b) { return (bets[b].at || 0) - (bets[a].at || 0); }).slice(30).forEach(function (k) { delete bets[k]; });
+    me.bets = bets; if ((STATE.usersByName || {})[me.name]) STATE.usersByName[me.name].bets = bets;
+    saveOwnBooleanField('bets', bets);
+  }
+  // Paiement : une fois, quand le résultat est acquis.
+  function settleMyBets() {
+    var me = currentUserProfile, mb = myBets(); if (!me || coreDataLoading()) return;
+    var today = dateKey(new Date());
+    Object.keys(mb).forEach(function (id) {
+      var b = mb[id]; if (!b || b.paid != null) return;
+      var ev = (STATE.events || []).filter(function (e) { return e.id === id; })[0]; if (!ev || today < betSettleDay(ev)) return;
+      var out = betOutcome(ev), all = betsOn(ev), gain = (b.picks || []).reduce(function (a, pk) { return a + betPayout(ev, pk, all, out); }, 0);
+      saveMyBets(ev, Object.assign({}, b, { paid: gain }));
+      if (gain) { awardPneus(Math.min(gain, 1000), false); pneusSync(true); pneusPulse(gain); showToast(L('Paris de ', 'Bets on ') + ev.circuit + ' : +' + gain + L(' pneus', ' tyres'), 'success'); }
+    });
+  }
+  // Règlement : quelques secondes après l'ouverture (données chargées), puis toutes les 2 min.
+  setTimeout(function tick() { try { if (currentUserProfile && !coreDataLoading()) settleMyBets(); } catch (e) {} setTimeout(tick, 120000); }, 10000);
+  function betsCardHtml(ev) {
+    if (!canBet(ev)) return '';
+    var all = betsOn(ev), mine = myBetEntry(ev), open = Date.now() < betCloseAt(ev), settled = dateKey(new Date()) >= betSettleDay(ev);
+    var out = (!open) ? betOutcome(ev) : null, me = currentUserProfile.name;
+    var pots = {}; all.forEach(function (x) { var k = betKey(x); pots[k] = (pots[k] || 0) + (Number(x.stake) || 0); });
+    var html = '<div class="rf-card bet-card"><div class="rf-head"><span class="rf-eyebrow">' + L('Paris entre amis', 'Friendly bets') + '</span><strong>' + plural(all.length, L('pari', 'bet'), L('paris', 'bets')) + ' · ' + all.reduce(function (a, x) { return a + (Number(x.stake) || 0); }, 0) + L(' pneus en jeu', ' tyres at stake') + '</strong></div>';
+    html += '<div class="rf-sub">' + (open ? L('Ouverts jusqu\'au ', 'Open until ') + formatDate(ev.dateStart) + L(' à 8h', ' 8am') : settled ? L('Résultat acquis', 'Result final') : L('Résultat le ', 'Result on ') + formatDate(betSettleDay(ev)) + L(' (le temps de saisir les chronos)', ' (time to log lap times)')) + '</div>';
+    if (out && out.rank.length) html += '<div class="bet-out">' + L('Meilleur tour : ', 'Fastest lap: ') + '<b>' + escapeHtml(out.rank[0]) + '</b> · ' + L('podium : ', 'podium: ') + escapeHtml(out.rank.slice(0, 3).join(', ')) + '</div>';
+    if (mine && (mine.picks || []).length) html += (mine.picks || []).map(function (pk) {
+      var res = out && settled ? betPayout(ev, pk, all, out) : null;
+      return '<div class="rf-row bet-row"><span class="rf-pos">' + pk.stake + '</span><span class="rf-name">' + escapeHtml(pk.q === 'podium' ? L('Podium', 'Podium') : betQLabel(pk.q)) + ' : ' + escapeHtml(pk.pick) + (pk.q === 'podium' ? ' (' + pk.pos + (Number(pk.pos) === 1 ? L('er', 'st') : L('e', 'th')) + ')' : '') + '</span><span class="rf-time"></span><span class="rf-gap">' + (res == null ? L('pot ', 'pot ') + (pots[betKey(pk)] || 0) : (res > 0 ? '+' + res : '0')) + '</span></div>';
+    }).join('');
+    if (open) html += '<button type="button" class="ghost bet-btn" data-bet-open="' + escapeHtml(ev.id) + '">' + L('Parier', 'Bet') + '</button>';
+    return html + '</div>';
+  }
+  function openBetSheet(ev) {
+    if (!canBet(ev) || Date.now() >= betCloseAt(ev)) return;
+    var riders = betRiders(ev).sort(), bal = pneusBalance();
+    var ov = openMiniSheet('<h2 class="section-title">' + L('Parier', 'Bet') + '</h2><div class="help-text">' + L('Solde : ', 'Balance: ') + bal + L(' pneus. Pour le fun : ils ne servent qu\'aux décos du profil.', ' tyres. Just for fun: they only unlock profile looks.') + '</div>' +
+      '<label for="bet-q">' + L('Sur quoi', 'On what') + '</label><select id="bet-q">' + betQuestions().map(function (q) { return '<option value="' + q[0] + '">' + escapeHtml(q[1]) + '</option>'; }).join('') + '</select>' +
+      '<label for="bet-pick">' + L('Pilote', 'Rider') + '</label><select id="bet-pick">' + riders.map(function (r) { return '<option value="' + escapeHtml(r) + '">' + escapeHtml(r) + '</option>'; }).join('') + '</select>' +
+      '<div class="bet-pos" hidden><label for="bet-pos">' + L('Place', 'Place') + '</label><select id="bet-pos"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>' +
+      '<label for="bet-stake">' + L('Mise', 'Stake') + '</label><select id="bet-stake">' + BET_STAKES.map(function (n) { return '<option value="' + n + '"' + (n > bal ? ' disabled' : '') + '>' + n + L(' pneus', ' tyres') + '</option>'; }).join('') + '</select>' +
+      '<div class="mini-sheet-choices"><button type="button" class="primary" data-bet-save>' + L('Parier', 'Bet') + '</button><button type="button" class="link-btn" data-mini-close>' + tr('cancel') + '</button></div>');
+    var qEl = ov.querySelector('#bet-q'), posBox = ov.querySelector('.bet-pos');
+    qEl.addEventListener('change', function () { posBox.hidden = qEl.value !== 'podium'; });
+    ov.querySelector('[data-bet-save]').addEventListener('click', function () {
+      var stake = Number(ov.querySelector('#bet-stake').value), p = pneusState();
+      if (!p || pneusBalance() < stake) { showToast(L('Pas assez de pneus.', 'Not enough tyres.')); return; }
+      var pk = { q: qEl.value, pick: ov.querySelector('#bet-pick').value, stake: stake, at: Date.now() };
+      if (pk.q === 'podium') pk.pos = Number(ov.querySelector('#bet-pos').value) || 1;
+      var entry = Object.assign({ picks: [] }, myBetEntry(ev) || {});
+      if ((entry.picks || []).length >= 8) { showToast(L('8 paris au plus par roulage.', '8 bets at most per trackday.')); return; }
+      entry.picks = (entry.picks || []).concat([pk]); entry.at = Date.now();
+      ov.remove();
+      p.spent = (p.spent || 0) + stake; pneusSync(true);
+      saveMyBets(ev, entry); renderRoot();
+      showToast(L('Pari enregistré : ', 'Bet placed: ') + stake + L(' pneus.', ' tyres.'), 'success');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-bet-open]'); if (!b) return;
+    e.preventDefault();
+    var ev = (STATE.events || []).filter(function (x) { return x.id === b.getAttribute('data-bet-open'); })[0]; if (ev) openBetSheet(ev);
+  });
   // ---- Session « format course » ----
   // Départs échelonnés selon les chronos précédents, tour de lancement derrière le
   // commissaire, puis N tours : classement au temps cumulé sur ces N tours, peu
@@ -13067,11 +13191,11 @@
         var horaires = ev ? eventHoraires(ev, hDay || date) : null;
         horCard += pitlaneHtml(ev, hDay || date);
         var groupsAvail = horaires ? hGroupsAll(ev).filter(function (g) { return horaires[g.key]; }) : [];
-        if (groupsAvail.length) horCard += renderHoraireGroups(horaires, groupsAvail.map(function (g) { return g.key; }), ev, eventBriefing(ev, hDay || date)) + raceFormatsFicheHtml(ev, hDay || date);
+        if (groupsAvail.length) horCard += renderHoraireGroups(horaires, groupsAvail.map(function (g) { return g.key; }), ev, eventBriefing(ev, hDay || date)) + raceFormatsFicheHtml(ev, hDay || date) + betsCardHtml(ev);
         else {
           if (eventBriefing(ev, hDay || date)) horCard += '<div class="help-text" style="margin-bottom:0.6rem; color:var(--accent); font-weight:600;">Briefing ' + escapeHtml(eventBriefing(ev, hDay || date)) + '</div>';
           horCard += '<div class="empty-state">Pas encore d\'horaires pour ce roulage.</div>';
-          if (ev) horCard += renderHorairesImportButton(ev, false) + raceFormatsFicheHtml(ev, hDay || date);
+          if (ev) horCard += renderHorairesImportButton(ev, false) + raceFormatsFicheHtml(ev, hDay || date) + betsCardHtml(ev);
         }
         if (ev) {
           var evWeather = weatherSummaryLine(ev);
