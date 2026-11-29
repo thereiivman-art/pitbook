@@ -1,3 +1,20 @@
+// #bcn=1 : le roulage de Barcelone du banc est fixé au 26–27 novembre 2026 (les données
+// posées une fois par l'admin visent ces dates). Passé cette date, l'horloge du banc
+// recule au 20 novembre 2026 pour que ce roulage reste « à venir ».
+(function () {
+  if (!/bcn=1/.test(location.hash)) return;
+  var target = new Date(2026, 10, 20, 10, 0, 0).getTime(), RealDate = Date, off = target - RealDate.now();
+  if (off >= 0) return;
+  function FakeDate(a, b, c, d, e, f, g) {
+    if (!(this instanceof FakeDate)) return new FakeDate().toString();
+    var n = arguments.length;
+    return n === 0 ? new RealDate(RealDate.now() + off) : n === 1 ? new RealDate(a) : new RealDate(a, b, c === undefined ? 1 : c, d || 0, e || 0, f || 0, g || 0);
+  }
+  FakeDate.prototype = RealDate.prototype;
+  FakeDate.now = function () { return RealDate.now() + off; };
+  FakeDate.UTC = RealDate.UTC; FakeDate.parse = RealDate.parse;
+  window.Date = FakeDate;
+})();
 (function () {
   var today = new Date(); function d(off) { var x = new Date(today); x.setDate(x.getDate() + off); return x.toISOString().slice(0, 10); }
   var LANG = (location.hash.match(/lang=(\w+)/) || [])[1] || 'en'; var ADMIN = /admin=1/.test(location.hash); var EMAIL = ADMIN ? (window.__BENCH_ADMIN_EMAIL || 'admin@example.com') : 'alex@example.com';
