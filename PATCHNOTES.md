@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · organisateurs moto en France
+
+- 21 organisateurs de roulages moto en France arrivent dans Teams : Piste Libre, Accès Piste Moto, Team LH Racing, Riding Sensation, AK Racing, 4G Moto, Team SLA, PPO Track Days, Pôle Mécanique Moto Club, Denis Bouan Sport, Vitesse Performance, MPS Organisation, H2S Moto, PK Racing Days, EasyMonneret, Starteam Racing, Team PA 13, TT Superpole, Passion Vitesse, First on Track et Team 18 Sapeurs-Pompiers. Chacun avec son site et ses circuits ; leurs dates 2027 suivront.
+
 ## 30 novembre 2026 · profils à la demande
 
 - À l'ouverture, l'appli ne télécharge plus tous les profils avec leurs photos : un annuaire léger donne tous les comptes (pour la loupe, les mentions, les suggestions), et seuls ton profil, ceux de tes amis, abonnements et teams sont lus en entier. La photo ou la page d'un autre pilote se charge quand elle s'affiche.

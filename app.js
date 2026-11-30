@@ -35641,6 +35641,7 @@
   function runAdminSeeds() {
     if (!isAdmin() || !currentUserProfile) return;
     try { fixLfgDisciplineOnce(); } catch (e) {}
+    try { seedTeamListOnce(FR_MOTO_TEAMS, FR_MOTO_TEAMS_KEY, L('Teams moto France créés', 'French moto teams created')); } catch (e) {}
     ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
     var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
     if (!pending) return;
@@ -35829,6 +35830,73 @@
     { id: 'extrem-cars', name: 'Extrem Cars Events', discipline: 'auto', website: 'https://www.extremcarsevents.com/',
       description: 'Trackdays en open pitlane au circuit de Clastres (02), à 1h30 de Paris : 10 voitures maxi en piste, 20 min de coaching offertes, assistance mécanique sur place. Voiture de série, 95 dB maxi.' }
   ];
+  // Organisateurs de roulages moto en France (étape 1, validés par Xav le
+  // 30 novembre 2026) : sites et adresses relevés sur mamotosurcircuit.com,
+  // activité sur le calendrier calendrier-piste.fr (décembre 2026 à
+  // novembre 2027). L'admin en est Team Leader en attendant l'organisateur.
+  var FR_MOTO_TEAMS = [
+    ['piste-libre', 'Piste Libre', 'https://www.piste-libre.fr/', 'Club affilié FFM basé à Fours (58). Roulages à Magny-Cours, Alès, Les Écuyers, Dijon-Prenois, et en Espagne (Almería, Valence).'],
+    ['acces-piste-moto', 'Accès Piste Moto', 'https://www.acces-piste.com/', 'Basé aux Bizots (71). Roulages à Vaison Piste, Mas du Clos, Alès, Lédenon, Carole, Bourbonnais et Magny-Cours, location de moto possible.'],
+    ['team-lh-racing', 'Team LH Racing', 'https://www.teamlhracing.com/', 'Basé à Jumencourt (02). Roulages à Clastres, Carole, Le Mans, Croix-en-Ternois, Dijon-Prenois, Mas du Clos et Le Vigeant, location de moto et d\'équipement.'],
+    ['riding-sensation', 'Riding Sensation', 'https://riding-sensation.fr/', 'Basé à Chessy (77). Roulages à Carole, Bresse, Clastres, Magny-Cours, Croix-en-Ternois et Alès.'],
+    ['ak-racing', 'AK Racing', 'https://ak-racing.fr/', 'École de pilotage labellisée FFM, basée à Dreux (28). Roulages et stages aux Circuits de Vendée, au Vigeant, à Fay-de-Bretagne, Carole et Lédenon.'],
+    ['4g-moto', '4G Moto', 'https://www.4gmoto.com/fr/', 'Basé à Marseille. Roulages sur les grands circuits européens : Mugello, Misano, Valence, Jerez, Portimão.'],
+    ['team-sla', 'Team SLA', 'https://www.team-sla.fr/', 'Basé à Saint-Maximin-la-Sainte-Baume (83). Roulages à Alès, Lédenon et au Luc.'],
+    ['ppo-track-days', 'PPO Track Days', 'https://ppotrackdays.com/', 'Basé à Mas-Grenier (82). Roulages à Nogaro et en Espagne (Aragón, Alcarràs, Barcelone, Valence), aussi au Mugello.'],
+    ['pole-mecanique-mc', 'Pôle Mécanique Moto Club', 'https://polemecanique-mc.com/', 'Moto-club du Pôle Mécanique d\'Alès (30). Roulages sur le circuit d\'Alès.'],
+    ['denis-bouan-sport', 'Denis Bouan Sport', 'https://denisbouan.fr/', 'Basé dans le Gard. Roulages à Alès et Lédenon.'],
+    ['vitesse-performance', 'Vitesse Performance', 'https://www.vitesse-performance.com/', 'Basé à Cadaujac (33). Roulages au circuit de Haute-Saintonge et au Mans.'],
+    ['mps-organisation', 'MPS Organisation', 'https://mps-organisation.fr/', 'Basé à Buros (64). Roulages à Pau-Arnos, Nogaro, au Vigeant et en Espagne (Alcarràs, Barcelone, Aragón).'],
+    ['h2s-moto', 'H2S Moto', 'https://h2smoto.com/', 'École de pilotage basée à Albi (81), structure officielle Yamaha. Stages et roulages à Issoire, Le Mans, Nogaro, Le Vigeant, Magny-Cours et Lédenon.'],
+    ['pk-racing-days', 'PK Racing Days', 'https://www.pkracingdays.com/', 'Basé à Sars-Poteries (59). Roulages par niveau à Carole, Clastres, Magny-Cours, Bresse et Folembray.'],
+    ['easy-monneret', 'EasyMonneret', 'https://www.easymonneret.com/fr', 'École de pilotage basée à Meudon (92). Stages au circuit Paul Ricard.'],
+    ['starteam-racing', 'Starteam Racing', 'https://starteam-racing.com/', 'Basé à Marchiennes (59). Roulages à Croix-en-Ternois, Dijon-Prenois, Le Mans, et à l\'étranger (Misano, Mugello, Portimão).'],
+    ['team-pa-13', 'Team PA 13', 'https://shop.rideapp.fr/team-pa13', 'Basé à Aubagne (13). Roulages au circuit Paul Ricard et au Driving Center.'],
+    ['tt-superpole', 'TT Superpole', 'https://ttsuperpole.com/', 'Team Thomas Superpole, basé dans l\'Hérault. Roulages à Nogaro et en Espagne (Aragón, Alcarràs, Navarra).'],
+    ['passion-vitesse', 'Passion Vitesse', 'https://www.passionvitesse.com/', 'Roulages au circuit de Mirecourt (88).'],
+    ['first-on-track', 'First on Track', 'https://www.first-on-track.com/fr/', 'Basé à Apt (84). Roulages en Espagne : Almería, Valence, Aragón, Jerez.'],
+    ['team-18-sapeurs-pompiers', 'Team 18 Sapeurs-Pompiers', 'https://roulages.team18.net/roulages-moto/', 'Basé à Sannois (95). Roulages encadrés au Vigeant, à Pau-Arnos, Magny-Cours, au Mans et à Alcarràs.']
+  ].map(function (r) { return { id: r[0], name: r[1], website: r[2], description: r[3], discipline: 'moto', country: 'FR' }; });
+  var FR_MOTO_TEAMS_KEY = 'cdp-seed-fr-moto-teams-2026-11-30';
+  var teamListBusy = {};
+  function normTeamName(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
+  // Crée une liste de teams PRO (verrou local, une seule passe à la fois).
+  // Une team qui existe déjà (même identifiant, ou même nom créé par
+  // quelqu'un) n'est ni recréée ni modifiée.
+  function seedTeamListOnce(list, lockKey, label) {
+    try { if (localStorage.getItem(lockKey)) return; } catch (e) { return; }
+    if (teamListBusy[lockKey] || !isAdmin()) return;
+    var me = currentUserProfile, uid = myUid();
+    if (!me || !me.name || !uid || !(STATE.teams || []).length) return;
+    var byName = {}; (STATE.teams || []).forEach(function (t) { byName[normTeamName(t.name)] = t; });
+    teamListBusy[lockKey] = true;
+    var step = '', made = 0, chain = Promise.resolve();
+    list.forEach(function (c) {
+      var other = byName[normTeamName(c.name)];
+      if (other && other.id !== c.id) return;
+      var ref = db.collection('teams').doc(c.id);
+      chain = chain.then(function () { step = c.name + ' (lecture)'; return ref.get(); }).then(function (snap) {
+        if (snap.exists) return;
+        made++;
+        step = c.name + ' (création)';
+        return ref.set({ id: c.id, name: c.name, createdBy: me.name, createdAt: Date.now(), memberCount: 1 }).then(function () {
+          step = c.name + ' (Team Leader)';
+          return db.collection('teamMembers').doc(teamMemberDocId(c.id, me.name)).set({ teamId: c.id, name: me.name, role: 'leader', joinedAt: Date.now(), uid: uid });
+        }).then(function () {
+          step = c.name + ' (infos)';
+          return ref.set({ teamPro: true, discipline: c.discipline, country: c.country, description: c.description, website: c.website, visibility: 'all', look: { bio: c.description, website: c.website } }, { merge: true });
+        });
+      });
+    });
+    chain.then(function () {
+      teamListBusy[lockKey] = false;
+      try { localStorage.setItem(lockKey, '1'); } catch (e) {}
+      if (made) { showToast(label + ' : ' + made, 'success'); scheduleRender(); }
+    }).catch(function (err) {
+      teamListBusy[lockKey] = false;
+      showToast(label + ' : échec à l\'étape « ' + step + ' » · ' + ((err && (err.code || err.message)) || 'erreur inconnue'), 'error');
+    });
+  }
   var CAR_EVENTS = [
     { id: 'extrem-cars-clastres-2026-11-21', teamId: 'extrem-cars', circuit: 'Clastres', dateStart: '2026-11-21', dateEnd: '2026-11-21', note: '250 €',
       bookingUrl: 'https://www.extremcarsevents.com/circuit-clastres',
