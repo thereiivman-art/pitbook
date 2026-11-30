@@ -45,8 +45,8 @@ const { chromium, BASE } = require('../lib');
   await p.click('[data-settings-go="@admin"]').catch(() => {}); await p.waitForTimeout(400);
   await p.screenshot({ path: __dirname + '/../.sortie/admin.png' });
   console.log('page Admin:', await p.$$eval('.profile-tab-body .card', e => e.length), 'cartes | gestion comptes:', !!(await p.$('#account-manager-toggle')));
-  // Recherche « Avancée »
+  // Recherche : filtres sur une rangée
   await p.click('#header-me').then(() => p.waitForTimeout(300)).then(() => p.click('#settings-side')).catch(() => {}); await p.waitForTimeout(200);
   await p.locator('#search-toggle:visible').first().click(); await p.waitForTimeout(300);
-  console.log('recherche:', await p.$eval('[data-gs-adv]', e => e.innerText));
+  console.log('recherche: filtres', await p.$$eval('[data-gs-type]', e => e.length));
   console.log('errs', JSON.stringify(errs)); await b.close(); })();
