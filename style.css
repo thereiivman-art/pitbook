@@ -6368,3 +6368,9 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .rr-tile .rr-name { padding-right: 1.4rem; }
 .rr-sheet .feed-recap-actions { display: inline-flex; }
 .rr-sheet > .feed-recap-head ~ .soc-share, .rr-sheet .soc-share { float: right; }
+/* Courses : le bouton d'ajout sous les filtres, détaché, avec de l'air. */
+.courses-add { margin: 1rem 0 1.1rem; }
+.courses-add .add-chrono-btn, .courses-add .add-champ-btn { margin: 0; }
+/* Carnet à 5 sous-menus (Roulages, Courses, Circuits, Teams, Coaching) : tout tient sur une ligne. */
+.subnav.main-subnav:has(> .subnav-btn:nth-child(5)) .subnav-btn { font-size: 0.98rem; padding-left: 0.1rem; padding-right: 0.1rem; letter-spacing: 0.01em; }
+@media (max-width: 360px) { .subnav.main-subnav:has(> .subnav-btn:nth-child(5)) .subnav-btn { font-size: 0.88rem; } }

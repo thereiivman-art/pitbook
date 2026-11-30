@@ -8,6 +8,7 @@ const { chromium, BASE } = require('../lib');
   await p.goto(BASE + 'index.html#lang=fr'); await p.waitForTimeout(1500);
   await p.click('.bottom-nav-btn:nth-child(1)'); await p.waitForTimeout(300);
   await p.click('.subnav-btn:has-text("Courses")'); await p.waitForTimeout(500);
+  await p.click('[data-pill-group="courses"][data-pill="championnats"]'); await p.waitForTimeout(400);
   if (!(await p.$('[data-champ-new]'))) { fail('pas de bouton + Championnat (team leader)'); }
   await p.evaluate(() => firebase.firestore().collection('events').doc('e1').set({ teamId: 't1' }, { merge: true })); await p.waitForTimeout(300);
   const y1 = await p.evaluate(() => window.__MOCK_DATA.events.e1.dateStart.slice(0, 4));

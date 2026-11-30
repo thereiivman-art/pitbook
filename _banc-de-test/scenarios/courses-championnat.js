@@ -44,7 +44,7 @@ const { chromium, BASE } = require('../lib');
   await p2.click('[data-race-join]'); await p2.waitForTimeout(500);
   console.log('engagé:', await p2.evaluate(() => window.__MOCK_DATA.events.r2.riders.join(',')), '| bouton:', await p2.$eval('.race-actions', e => e.innerText.replace(/\n/g, ' ')));
   await p2.evaluate(() => { firebase.firestore().collection('sessions').doc('rs1').set({ id: 'rs1', rider: 'Sam', circuit: 'Jerez', date: '2026-05-10', laps: [104.5, 103.9] }); }); await p2.waitForTimeout(400);
-  await p2.click('[data-race-close]'); await p2.waitForTimeout(300); await p2.click('[data-race-open="r1"]'); await p2.waitForTimeout(400);
+  await p2.click('[data-race-close]'); await p2.waitForTimeout(300); await p2.click('[data-pill-group="courseswhen"][data-pill="tous"]'); await p2.waitForTimeout(300); await p2.click('[data-race-open="r1"]'); await p2.waitForTimeout(400);
   console.log('meilleur tour:', await p2.$eval('.race-bestlap', e => e.innerText.replace(/\n+/g, ' ')).catch(() => 'absent'));
   await p2.evaluate(() => window.scrollTo(0, 0)); await p2.click('.bottom-nav-btn:nth-child(3)'); await p2.waitForTimeout(500); await p2.click('[data-person-link="Sam"]').catch(() => {}); await p2.waitForTimeout(700);
   await p2.click('.mp-tabs [data-mp-tab="perfs"]').catch(() => {}); await p2.waitForTimeout(400);
