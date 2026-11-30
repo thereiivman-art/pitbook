@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · 429 roulages 2027 et 12 nouveaux tracés
+
+- Les calendriers 2027 des organisateurs moto français sont importés : 429 roulages publics (prix, groupes, lien d'inscription), rattachés à leur team.
+- 12 nouveaux tracés de circuits, tirés d'OpenStreetMap : Mirecourt, Vaison Piste, Le Luc (Circuit du Var), Les Écuyers, Circuits de Vendée, Andalucía, Issoire, Bourbonnais, Fay-de-Bretagne, Folembray, Magny-Cours Club et le Driving Center du Paul Ricard.
+
 ## 30 novembre 2026 · teams gérés et calendriers 2027
 
 - Admin : les teams importés pour leurs organisateurs ne remplissent plus « Mes teams » ni sa page ; ils sont dans Découvrir comme pour tout le monde, et restent gérables en les ouvrant.

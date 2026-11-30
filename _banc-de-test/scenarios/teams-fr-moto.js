@@ -41,22 +41,20 @@ const { chromium, BASE, openAdmin } = require('../lib');
   const fiche = await p.evaluate(() => document.body.innerText);
   const gere = /Ajouter un roulage|Réglages|Inviter/.test(fiche);
   console.log('fiche H2S gérable:', gere); if (!gere) fail('fiche de gestion depuis Découvrir');
-  // Dates 2027 : calendrier prérempli par team dans l'outil d'import (Admin).
+  // Dates 2027 : importées d'office depuis la session admin (une fois).
+  await p.waitForFunction(() => localStorage.getItem('cdp-import-fr27-2026-11-30') === '1', null, { timeout: 30000 }).catch(() => {});
+  const imp = await p.evaluate(() => { const e = Object.values(window.__MOCK_DATA.events); const by = {}; e.forEach(x => { if (x.teamId) by[x.teamId] = (by[x.teamId] || 0) + 1; }); return { by, h2s: e.filter(x => x.teamId === 'h2s-moto'), lock: localStorage.getItem('cdp-import-fr27-2026-11-30') }; });
+  const tot = Object.keys(imp.by).filter(k => k !== 't1' && k !== 't2').reduce((n, k) => n + imp.by[k], 0);
+  console.log('import 2027:', imp.lock, '| roulages:', tot, '| H2S:', imp.h2s.length, '| Piste Libre (team existant pl):', imp.by.pl || 0);
+  if (imp.lock !== '1' || imp.h2s.length !== 13 || tot < 413) fail('import direct des calendriers');
+  if (imp.h2s.some(e => e.eventVisibility !== 'public' || !e.bookingUrl)) fail('roulages publics avec lien');
+  if (!(imp.by.pl > 0)) fail('Piste Libre rattaché au team existant du même nom');
+  // L'outil d'import les voit déjà là.
   await openAdmin(p); await p.waitForTimeout(500);
-  await p.selectOption('#evimp-preset', 'fr27_h2s-moto'); await p.waitForTimeout(400);
-  const teamSel = await p.$eval('#evimp-team', e => e.value).catch(() => '?');
-  await p.click('[data-action="evimp-check"]'); await p.waitForTimeout(400);
-  const prev = await p.$$eval('.evimp-row', r => r.length + ' lignes, ' + r.filter(x => x.classList.contains('error')).length + ' en erreur');
-  console.log('aperçu H2S:', prev, '| team choisi:', teamSel);
-  if (teamSel !== 'h2s-moto' || !/^13 lignes, 0 en erreur/.test(prev)) fail('aperçu du calendrier H2S');
-  await p.click('[data-action="evimp-go"]'); await p.waitForTimeout(1200);
-  const evs = await p.evaluate(() => Object.values(window.__MOCK_DATA.events).filter(e => e.teamId === 'h2s-moto'));
-  console.log('roulages H2S créés:', evs.length, evs[0] && JSON.stringify({ c: evs[0].circuit, d: evs[0].dateStart, n: evs[0].note, v: evs[0].eventVisibility, u: !!evs[0].bookingUrl }));
-  if (evs.length !== 13 || evs.some(e => e.eventVisibility !== 'public' || !e.bookingUrl)) fail('13 roulages publics avec lien');
   await p.selectOption('#evimp-preset', 'fr27_h2s-moto'); await p.waitForTimeout(300);
   await p.click('[data-action="evimp-check"]'); await p.waitForTimeout(400);
-  const again = await p.$$eval('.evimp-row.error', r => r.length); console.log('2e vérification, déjà là:', again);
-  if (again !== 13) fail('pas de doublon au 2e import');
+  const again = await p.$$eval('.evimp-row.error', r => r.length); console.log('outil d\'import, déjà là:', again);
+  if (again !== 13) fail('pas de doublon');
   console.log('errs', JSON.stringify(errs)); if (errs.length) process.exitCode = 1;
   await b.close();
 })();

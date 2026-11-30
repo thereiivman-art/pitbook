@@ -12,19 +12,19 @@
 // - LIBS: third-party scripts and fonts (Firebase SDK, Google Fonts, the
 //   timesheet reader). Their URLs carry a fixed version, so a cached copy
 //   never goes stale; kept across app versions too.
-var CACHE_VERSION = 'cdp-2026113072';
+var CACHE_VERSION = 'cdp-2026113073';
 var ASSETS_VERSION = 'cdp-assets-traces-55';
 var LIBS_CACHE = 'cdp-libs-1';
 var SHELL_URLS = [
   './',
   './index.html',
-  './style.css?v=2026113072',
-  './chrono-import.js?v=2026113072',
-  './app.js?v=2026113072',
-  './theme-boot.js?v=2026113072',
-  './sw-register.js?v=2026113072',
+  './style.css?v=2026113073',
+  './chrono-import.js?v=2026113073',
+  './app.js?v=2026113073',
+  './theme-boot.js?v=2026113073',
+  './sw-register.js?v=2026113073',
   './manifest.json',
-  './firebase-config.js?v=2026113072',
+  './firebase-config.js?v=2026113073',
   './icons/favicon-32.png',
   './icons/favicon-light-32.png',
   './icons/favicon-dark-32.png',
@@ -92,6 +92,18 @@ var TRACK_URLS = [
   './circuit-outlines/Valence.png',
   './circuit-outlines/Vallelunga.png',
   './circuit-outlines/Varano.png',
+  './circuit-outlines/Mirecourt.png',
+  './circuit-outlines/Vaison%20Piste.png',
+  './circuit-outlines/Le%20Luc.png',
+  './circuit-outlines/Les%20Ecuyers.png',
+  './circuit-outlines/Circuits%20de%20Vendee.png',
+  './circuit-outlines/Andalucia.png',
+  './circuit-outlines/Issoire.png',
+  './circuit-outlines/Bourbonnais.png',
+  './circuit-outlines/Fay-de-Bretagne.png',
+  './circuit-outlines/Folembray.png',
+  './circuit-outlines/Magny%20Cours%20Club.png',
+  './circuit-outlines/Paul%20Ricard%20Driving%20Center.png',
   './circuit-outlines/Zolder.png'
 ];
 // Without these the page can't even start offline (index.html loads them

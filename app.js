@@ -3718,9 +3718,11 @@
     ['Albi', 'FR', 3.565], ['Alès', 'FR', 2.5], ['Bresse', 'FR', 3.1], ['Carole', 'FR', 2.055], ['Charade', 'FR', 3.975],
     ['Croix-en-Ternois', 'FR', 1.9], ['Dijon-Prenois', 'FR', 3.801], ['Haute Saintonge', 'FR', null], ['Lédenon', 'FR', 3.15],
     ['Le Mans', 'FR', 4.185], ['Le Vigeant', 'FR', 3.768], ['Magny Cours', 'FR', 4.411], ['Nogaro', 'FR', 3.636],
-    ['Pau-Arnos', 'FR', 3.03], ['Paul Ricard', 'FR', 5.8], ['Mas du Clos', 'FR', null], ['Vaison Piste', 'FR', 2.0], ['Clastres', 'FR', null],
+    ['Pau-Arnos', 'FR', 3.03], ['Paul Ricard', 'FR', 5.8], ['Mas du Clos', 'FR', null], ['Vaison Piste', 'FR', 1.84], ['Clastres', 'FR', null],
+    ['Mirecourt', 'FR', 3.74], ['Le Luc', 'FR', 2.08], ['Les Écuyers', 'FR', 3.3], ['Circuits de Vendée', 'FR', 2.34], ['Issoire', 'FR', 2.476], ['Bourbonnais', 'FR', 2.16],
+    ['Fay-de-Bretagne', 'FR', 3.08], ['Folembray', 'FR', 2.03], ['Magny Cours Club', 'FR', 2.53], ['Paul Ricard Driving Center', 'FR', 1.28],
     ['Barcelone', 'ES', 4.657], ['Jerez', 'ES', 4.428], ['Valence', 'ES', 4.005], ['Aragón', 'ES', 5.077], ['Navarra', 'ES', 3.933],
-    ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null],
+    ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Andalucía', 'ES', 4.02], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null],
     ['Portimão', 'PT', 4.592], ['Estoril', 'PT', 4.182],
     ['Mugello', 'IT', 5.245], ['Misano', 'IT', 4.226], ['Imola', 'IT', 4.909], ['Vallelunga', 'IT', 4.085], ['Cremona', 'IT', 3.768], ['Varano', 'IT', 2.35],
     ['Spa-Francorchamps', 'BE', 7.004], ['Zolder', 'BE', 4.011], ['Mettet', 'BE', 2.28],
@@ -7649,7 +7651,7 @@
         '<li>Le service est fourni tel quel, sans garantie de disponibilité, en particulier pendant la phase de test. L\'éditeur n\'est pas responsable des décisions prises à partir des infos de l\'appli (horaires, groupes, chronos).</li>' +
         '<li>Tu peux arrêter à tout moment en supprimant ton compte. Ces conditions peuvent évoluer : la date de mise à jour est indiquée en haut, et un changement important est annoncé dans l\'appli.</li></ul>') +
       legalSection('Propriété intellectuelle', '<p>L\'appli, son nom et son design appartiennent à l\'éditeur. Tu gardes tes droits sur ce que tu publies et tu autorises son affichage aux personnes concernées dans l\'appli.</p>') +
-      legalSection('Tracés des circuits', '<p>Certains tracés sont redessinés d\'après des plans de Wikimedia Commons. Ces tracés sont partagés sous la même licence que le plan d\'origine.</p><ul>' +
+      legalSection('Tracés des circuits', '<p>Certains tracés sont redessinés d\'après des plans de Wikimedia Commons ou les données d\'OpenStreetMap (© contributeurs OpenStreetMap). Ces tracés sont partagés sous la même licence que leur source.</p><ul>' +
         TRACK_CREDITS.map(function (c) {
           return '<li>' + escapeHtml(c[0]) + ' : d\'après « ' + escapeHtml(c[1]) + ' », ' + escapeHtml(c[2]) + ', ' + escapeHtml(c[3]) + ' (' + escapeHtml(c[4] || 'commons.wikimedia.org') + ')</li>';
         }).join('') + '</ul>') +
@@ -15153,7 +15155,23 @@
     'cremona': 'circuit-outlines/Cremona.png',
     'estoril': 'circuit-outlines/Estoril.png',
     'silverstone': 'circuit-outlines/Silverstone.png',
-    'spa-francorchamps': 'circuit-outlines/Spa-Francorchamps.png'
+    'spa-francorchamps': 'circuit-outlines/Spa-Francorchamps.png',
+    // Tracés tirés d'OpenStreetMap (30 novembre 2026, voir TRACK_CREDITS).
+    'mirecourt': 'circuit-outlines/Mirecourt.png',
+    'vaison piste': 'circuit-outlines/Vaison%20Piste.png',
+    'le luc': 'circuit-outlines/Le%20Luc.png',
+    'circuit du var': 'circuit-outlines/Le%20Luc.png',
+    'les écuyers': 'circuit-outlines/Les%20Ecuyers.png',
+    'circuit des écuyers': 'circuit-outlines/Les%20Ecuyers.png',
+    'circuits de vendée': 'circuit-outlines/Circuits%20de%20Vendee.png',
+    'fontenay-le-comte': 'circuit-outlines/Circuits%20de%20Vendee.png',
+    'andalucía': 'circuit-outlines/Andalucia.png',
+    'issoire': 'circuit-outlines/Issoire.png',
+    'bourbonnais': 'circuit-outlines/Bourbonnais.png',
+    'fay-de-bretagne': 'circuit-outlines/Fay-de-Bretagne.png',
+    'folembray': 'circuit-outlines/Folembray.png',
+    'magny cours club': 'circuit-outlines/Magny%20Cours%20Club.png',
+    'paul ricard driving center': 'circuit-outlines/Paul%20Ricard%20Driving%20Center.png'
   };
   // Source maps of the traced outlines: circuit, Commons file, author, licence.
   // CC BY-SA maps: our outlines derived from them are shared under the same licence.
@@ -15190,7 +15208,9 @@
     ['Cremona', 'Cremona Circuit Angelo Bergamonti, San Martino Del Lago, Italy.svg', 'Vale93b', 'CC BY-SA 3.0'],
     ['Estoril', 'Estoril track map.svg', 'Will Pittenger', 'CC BY-SA 3.0'],
     ['Spa-Francorchamps', 'GrandPrix Circuit Belgium 2006.svg', 'Miljoshi', 'CC BY 2.5']
-  ];
+  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center'].map(function (n) {
+    return [n, 'tracé de la piste', 'contributeurs OpenStreetMap', 'ODbL', 'openstreetmap.org'];
+  }));
   function outlineImageFor(info, circuitName) {
     if (info.outlineImage) return info.outlineImage;
     var exact = DEFAULT_TRACK_OUTLINES[(circuitName || '').trim().toLowerCase()];
@@ -35644,6 +35664,7 @@
     if (!isAdmin() || !currentUserProfile) return;
     try { fixLfgDisciplineOnce(); } catch (e) {}
     try { seedTeamListOnce(FR_MOTO_TEAMS, FR_MOTO_TEAMS_KEY, L('Teams moto France créés', 'French moto teams created')); } catch (e) {}
+    try { autoImportFr27Once(); } catch (e) {}
     ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
     var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
     if (!pending) return;
@@ -35884,6 +35905,48 @@
     "first-on-track": "2026-11-30 | 2026-12-02 | Valence | dès 600 € · 4 groupes | https://shop.rideapp.fr/first-on-track/event?eventId=10514ef1-86a5-42d3-a803-8c1146cf6ffa&eventDayId=00000000-0000-0000-0000-000000000000\n2027-02-01 | 2027-02-03 | Almería | dès 390 € · 4 groupes | https://first-on-track.com/\n2027-02-05 | 2027-02-07 | Valence | dès 760 € · 5 groupes | https://first-on-track.com/\n2027-03-27 | 2027-03-29 | Aragon | dès 720 € · 4 groupes | https://first-on-track.com/\n2027-04-05 | 2027-04-07 | Jerez | dès 740 € · 4 groupes | https://first-on-track.com/"
   };
   var EVENT_IMPORT_FR27_NAMES = {"piste-libre": "Piste Libre", "acces-piste-moto": "Accès Piste Moto", "team-lh-racing": "Team LH Racing", "ak-racing": "AK Racing", "4g-moto": "4G Moto", "team-sla": "Team SLA", "ppo-track-days": "PPO Track Days", "pole-mecanique-mc": "Pôle Mécanique Moto Club", "denis-bouan-sport": "Denis Bouan Sport", "vitesse-performance": "Vitesse Performance", "mps-organisation": "MPS Organisation", "h2s-moto": "H2S Moto", "pk-racing-days": "PK Racing Days", "easy-monneret": "EasyMonneret", "starteam-racing": "Starteam Racing", "team-pa-13": "Team PA 13", "tt-superpole": "TT Superpole", "passion-vitesse": "Passion Vitesse", "first-on-track": "First on Track"};
+  // Import direct de tous ces calendriers (et de celui de Riding Sensation),
+  // demandé par Xav : depuis la session admin, une fois. Pour chaque team,
+  // ses roulages sont relus en base ; même circuit et même début = déjà là.
+  var FR27_IMPORT_KEY = 'cdp-import-fr27-2026-11-30';
+  var fr27ImportBusy = false;
+  function autoImportFr27Once() {
+    try { if (localStorage.getItem(FR27_IMPORT_KEY) || !localStorage.getItem(FR_MOTO_TEAMS_KEY)) return; } catch (e) { return; }
+    if (fr27ImportBusy || !isAdmin() || !(STATE.teams || []).length) return;
+    var byNorm = function (name) { return { test: function (n) { return normTeamName(n) === normTeamName(name); } }; };
+    var jobs = Object.keys(EVENT_IMPORT_FR27).map(function (id) { return { name: EVENT_IMPORT_FR27_NAMES[id], re: byNorm(EVENT_IMPORT_FR27_NAMES[id]), text: EVENT_IMPORT_FR27[id] }; })
+      .concat([{ name: 'Riding Sensation', re: /riding\s*sensation/i, text: EVENT_IMPORT_RIDING }]);
+    var missing = jobs.filter(function (j) { return !(STATE.teams || []).some(function (t) { return j.re.test(t.name || ''); }); });
+    if (missing.length) return; // teams pas encore tous là : on réessaie plus tard
+    fr27ImportBusy = true;
+    var made = 0, step = '', chain = Promise.resolve();
+    jobs.forEach(function (j) {
+      var team = (STATE.teams || []).filter(function (t) { return j.re.test(t.name || ''); })[0];
+      chain = chain.then(function () { step = j.name + ' (lecture)'; return db.collection('events').where('teamId', '==', team.id).get(); }).then(function (snap) {
+        var have = {}; snap.docs.forEach(function (d) { var e = d.data(); have[circuitKey(e.circuit) + '|' + e.dateStart] = 1; });
+        var rows = parseEventImport(j.text, '__new__').filter(function (r) { return !r.error && !have[circuitKey(r.circuit) + '|' + r.dateStart]; });
+        if (!rows.length) return;
+        step = j.name + ' (écriture)';
+        var batch = db.batch();
+        rows.forEach(function (r) {
+          have[circuitKey(r.circuit) + '|' + r.dateStart] = 1;
+          var ev = { id: genId(), circuit: r.circuit, dateStart: r.dateStart, dateEnd: r.dateEnd, riders: [], note: r.note || '', teamId: team.id, eventVisibility: 'public' };
+          if (r.bookingUrl) ev.bookingUrl = r.bookingUrl;
+          batch.set(db.collection('events').doc(ev.id), ev);
+        });
+        made += rows.length;
+        return batch.commit();
+      });
+    });
+    chain.then(function () {
+      fr27ImportBusy = false;
+      try { localStorage.setItem(FR27_IMPORT_KEY, '1'); } catch (e) {}
+      if (made) { showToast(L('Roulages 2027 importés : ', '2027 trackdays imported: ') + made, 'success'); scheduleRender(); }
+    }).catch(function (err) {
+      fr27ImportBusy = false;
+      showToast(L('Import des roulages 2027 : échec à l\'étape « ', '2027 trackdays import failed at « ') + step + ' » · ' + ((err && (err.code || err.message)) || ''), 'error');
+    });
+  }
   // Un calendrier par team dans l'outil d'import (Admin, ou la page du team).
   Object.keys(EVENT_IMPORT_FR27).forEach(function (id) {
     var name = EVENT_IMPORT_FR27_NAMES[id], t = FR_MOTO_TEAMS.filter(function (c) { return c.id === id; })[0] || {};
