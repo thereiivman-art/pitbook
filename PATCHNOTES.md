@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · BSB 2027
+
+- Courses › Championnats : le BSB, championnat britannique, avec ses 11 épreuves 2027 à trois courses : Oulton Park, Donington, Knockhill, Snetterton, Brands Hatch, Oulton Park, Thruxton, Cadwell Park, puis le Showdown à Assen, Donington et Brands Hatch.
+
 ## 30 novembre 2026 · CIV 2027 et tracés allemands
 
 - Courses › Championnats : le CIV, championnat d'Italie, avec ses 6 épreuves 2027 : Misano, Mugello, Cremona, Misano en nocturne (Racing Night), Imola et Vallelunga.

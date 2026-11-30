@@ -3730,7 +3730,7 @@
     ['Spa-Francorchamps', 'BE', 7.004], ['Zolder', 'BE', 4.011], ['Mettet', 'BE', 2.28],
     ['Assen', 'NL', 4.542], ['Sachsenring', 'DE', 3.671], ['Oschersleben', 'DE', 3.696], ['Lausitzring', 'DE', 4.345], ['Hockenheim', 'DE', 4.574], ['Nürburgring', 'DE', 5.148],
     ['Red Bull Ring', 'AT', 4.318], ['Brno', 'CZ', 5.403], ['Most', 'CZ', 4.212], ['Slovakia Ring', 'SK', 5.922], ['Grobnik', 'HR', 4.168], ['Pannonia-Ring', 'HU', 4.74],
-    ['Silverstone', 'GB', 5.891], ['Donington', 'GB', 4.023], ['Brands Hatch', 'GB', 3.916],
+    ['Silverstone', 'GB', 5.891], ['Donington', 'GB', 4.023], ['Brands Hatch', 'GB', 3.916], ['Oulton Park', 'GB', null], ['Knockhill', 'GB', null], ['Snetterton', 'GB', 4.778], ['Thruxton', 'GB', 3.792], ['Cadwell Park', 'GB', 3.486],
     ['Losail', 'QA', 5.38], ['COTA', 'US', 5.513], ['Termas de Río Hondo', 'AR', 4.806], ['Buriram', 'TH', 4.554],
     ['Mandalika', 'ID', 4.31], ['Motegi', 'JP', 4.801], ['Phillip Island', 'AU', 4.448], ['Sepang', 'MY', 5.543]
   ];
@@ -35707,6 +35707,7 @@
     try { seedFfm27RacesOnce(); } catch (e) {}
     try { seedRaceListOnce(INTL27_RACES, INTL27_RACES_KEY, L('Championnats étrangers 2027 : manches créées : ', 'Foreign 2027 championships: rounds created: ')); } catch (e) {}
     try { seedRaceListOnce(CIV27_RACES, CIV27_RACES_KEY, L('CIV 2027 : manches créées : ', 'CIV 2027: rounds created: ')); } catch (e) {}
+    try { seedRaceListOnce(BSB27_RACES, BSB27_RACES_KEY, L('BSB 2027 : manches créées : ', 'BSB 2027: rounds created: ')); } catch (e) {}
     ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
     var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
     if (!pending) return;
@@ -36187,6 +36188,19 @@
       practicalInfo: 'Manche ' + (i + 1) + ' sur ' + all.length + ' du CIV (Campionato Italiano Velocità), Fédération motocycliste italienne' + (r[3] ? ', ' + r[3] + ' (course de nuit)' : '') + '. Calendrier 2027 publié sur civ.tv.' };
   });
   var CIV27_RACES_KEY = 'cdp-seed-civ27-races-2026-11-30';
+  // BSB (Royaume-Uni) : calendrier 2027 annoncé en octobre 2026 (MCN, circuits),
+  // 11 épreuves à trois courses ; Showdown : Assen, Donington, Brands Hatch.
+  var BSB27_RACES = [
+    ['2027-05-01', '2027-05-03', 'Oulton Park', ''], ['2027-05-21', '2027-05-23', 'Donington', ''], ['2027-06-18', '2027-06-20', 'Knockhill', ''],
+    ['2027-07-02', '2027-07-04', 'Snetterton', ''], ['2027-07-16', '2027-07-18', 'Brands Hatch', ''], ['2027-07-30', '2027-08-01', 'Oulton Park', ''],
+    ['2027-08-06', '2027-08-08', 'Thruxton', ''], ['2027-08-28', '2027-08-30', 'Cadwell Park', ''], ['2027-09-17', '2027-09-19', 'Assen', 'Showdown'],
+    ['2027-10-01', '2027-10-03', 'Donington', 'Showdown'], ['2027-10-15', '2027-10-17', 'Brands Hatch', 'Showdown, finale']
+  ].map(function (r, i, all) {
+    return { id: 'bsb27-' + (i + 1), kind: 'course', championship: 'BSB · Championnat britannique', category: '', country: 'GB', circuit: r[2], dateStart: r[0], dateEnd: r[1],
+      raceSessions: ['Q', 'C1', 'C2', 'C3'], eventVisibility: 'ouvert', riders: [], results: {}, note: 'Manche ' + (i + 1) + ' · BSB' + (r[3] ? ' · ' + r[3] : ''), organizer: 'MotorSport Vision Racing',
+      practicalInfo: 'Manche ' + (i + 1) + ' sur ' + all.length + ' du British Superbike Championship, trois courses par épreuve' + (r[3] ? ' (' + r[3] + ')' : '') + '. Calendrier 2027 annoncé en octobre 2026.' };
+  });
+  var BSB27_RACES_KEY = 'cdp-seed-bsb27-races-2026-11-30';
   var raceListBusy = {};
   function seedFfm27RacesOnce() { seedRaceListOnce(FFM27_RACES, FFM27_RACES_KEY, L('Championnats 2027 : manches créées : ', '2027 championships: rounds created: ')); }
   // Crée les manches manquantes d'une liste (lues une par une : une manche déjà là n'est pas touchée).
