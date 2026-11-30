@@ -4,7 +4,7 @@ Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est
 
 ## 30 novembre 2026 · menus harmonisés
 
-- Carnet : Coaching devient un sous-menu, à côté de Roulages, Courses, Circuits et Teams.
+- Coaching passe dans le menu du profil : Ma page · Mon garage · Coaching (pour les coachs et les pilotes qui ont une demande ; les autres demandent depuis la fiche d'un coach). Carnet garde Roulages, Courses, Circuits, Teams.
 - Toutes les pages suivent le même ordre : sous-menu, onglets collés dessous, filtres, puis le bouton d'ajout (plein, sous les filtres, avec de l'air), puis le contenu.
 - Courses : Calendrier / Championnats, puis À venir / Passés / Tous, pour les courses comme pour les championnats, puis « + Course » ou « + Championnat ».
 - « + Roulage » en haut de la liste ; « + Véhicule » ; Teams : onglets Mes teams / Découvrir avec leur nombre, et « + Team » en bouton.
