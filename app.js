@@ -17851,13 +17851,13 @@
     // Profil : ma fiche, Bilan, Teams ; Messages : la messagerie.
     if (view === 'social' && pillState.social === 'profil') return 'profil';
     if (view === 'social' && pillState.social === 'messages') return 'messages';
-    if (view === 'stats' || view === 'budget' || view === 'garage') return 'profil';
+    if (view === 'stats' || view === 'budget' || view === 'garage' || view === 'coach') return 'profil';
     // Chrono : l'écran du jour (et la prépa du prochain roulage) ; le
     // calendrier vit dans Carnet › Roulages.
     if (view === 'chrono' || view === 'planning') return 'chrono';
     if (view === 'event') return 'carnet';
     if (view === 'circuit' || view === 'visites') return 'carnet';
-    if (view === 'team' || view === 'coach') return 'carnet';
+    if (view === 'team') return 'carnet';
     if (view === 'social') return 'communaute';
     return 'carnet';
   }
@@ -18323,8 +18323,6 @@
     var items = [['carnet', L('Roulages', 'Trackdays')], ['courses', L('Courses', 'Races')], ['circuit', 'Circuits']];
     // Teams : dans Carnet, avec les roulages et les circuits.
     if (communauteSubItems().some(function (it) { return it[0] === 'team'; })) items.push(['team', 'Teams']);
-    // Coaching : un sous-menu comme les autres (avant : une entrée en haut de Teams).
-    if (canAccessCoachSpace() && (isAdmin() || featureEnabled('teamsCoaching') || (STATE.myTeamMemberships || []).length > 0)) items.push(['coach', 'Coaching']);
     if (currentUserProfile && currentUserProfile.role === 'organisateur') items.unshift(['orgaev', 'Orga']);
     return items;
     // Organisateur : ses événements en premier.
@@ -18339,7 +18337,14 @@
   // Profil : ma fiche, Bilan, Teams.
   function profilSubItems() {
     var items = [['fiche', L('Ma page', 'My page')], ['stats', L('Mon garage', 'My garage')]];
+    // Coaching : à côté de Ma page et Mon garage, pour qui s'en sert (un coach, ou un
+    // pilote qui a déjà une demande) ; les autres demandent depuis la fiche d'un coach.
+    if (coachTabVisible()) items.push(['coach', 'Coaching']);
     return items;
+  }
+  function coachTabVisible() {
+    var me = currentUserProfile; if (!me || !canAccessCoachSpace()) return false;
+    return isAdmin() || isCoachBadge(me) || (STATE.coachRequests || []).some(function (r) { return r.from === me.name || r.to === me.name; });
   }
   function renderProfilSubNav() {
     var items = profilSubItems();
@@ -29890,7 +29895,7 @@
       else if (activeView === 'planning') body = '<button type="button" class="link-btn back-link" data-view="chrono">‹ ' + L('Chrono', 'Lap times') + '</button>' + renderTimesheetReminder() + renderPlanningTab();
       else if (activeView === 'social') body = (pillState.social === 'profil' ? renderProfilSubNav() : '') + renderSocialTab();
       else if (activeView === 'team') body = carnetSub + renderTeamTab();
-      else if (activeView === 'coach') body = carnetSub + renderCoachTab();
+      else if (activeView === 'coach') body = (coachTabVisible() ? renderProfilSubNav() : '') + renderCoachTab();
       else if (activeView === 'visites') { activeView = 'circuit'; pillState.circuit = 'visites'; body = carnetSub + renderCircuitTab(); }
       else if (activeView === 'orgaev') body = carnetSub + renderOrgaEvents();
       else body = carnetSub + carnetPillsHtml(myOutings()) + renderEventTab(); // 'event' (Carnet › Roulages › Calendrier) and safety fallback
