@@ -3722,6 +3722,7 @@
     ['Mirecourt', 'FR', 3.74], ['Le Luc', 'FR', 2.08], ['Les Écuyers', 'FR', 3.3], ['Circuits de Vendée', 'FR', 2.34], ['Issoire', 'FR', 2.476], ['Bourbonnais', 'FR', 2.16],
     ['Fay-de-Bretagne', 'FR', 3.08], ['Folembray', 'FR', 2.03], ['Magny Cours Club', 'FR', 2.53], ['Paul Ricard Driving Center', 'FR', 1.28],
     ['Anneau du Rhin', 'FR', 3.53], ['Chenevières', 'FR', 3.37], ['La Ferté-Gaucher', 'FR', 3.32],
+    ['Marcillat-en-Combraille', 'FR', 1.02], ['Paray-sous-Briailles', 'FR', 1.48], ['Pers', 'FR', 1.09], ['Escource', 'FR', 1.36],
     ['Barcelone', 'ES', 4.657], ['Jerez', 'ES', 4.428], ['Valence', 'ES', 4.005], ['Aragón', 'ES', 5.077], ['Navarra', 'ES', 3.933],
     ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Andalucía', 'ES', 4.02], ['Monteblanco', 'ES', 3.84], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null],
     ['Portimão', 'PT', 4.592], ['Estoril', 'PT', 4.182],
@@ -15177,7 +15178,13 @@
     'chenevières': 'circuit-outlines/Chenevieres.png',
     'la ferté-gaucher': 'circuit-outlines/La%20Ferte-Gaucher.png',
     'ferté gaucher': 'circuit-outlines/La%20Ferte-Gaucher.png',
-    'monteblanco': 'circuit-outlines/Monteblanco.png'
+    'monteblanco': 'circuit-outlines/Monteblanco.png',
+    'marcillat-en-combraille': 'circuit-outlines/Marcillat-en-Combraille.png',
+    'paray-sous-briailles': 'circuit-outlines/Paray-sous-Briailles.png',
+    'circuit jean brun': 'circuit-outlines/Paray-sous-Briailles.png',
+    'pers': 'circuit-outlines/Pers.png',
+    'lissartel': 'circuit-outlines/Pers.png',
+    'escource': 'circuit-outlines/Escource.png'
   };
   // Source maps of the traced outlines: circuit, Commons file, author, licence.
   // CC BY-SA maps: our outlines derived from them are shared under the same licence.
@@ -15214,7 +15221,7 @@
     ['Cremona', 'Cremona Circuit Angelo Bergamonti, San Martino Del Lago, Italy.svg', 'Vale93b', 'CC BY-SA 3.0'],
     ['Estoril', 'Estoril track map.svg', 'Will Pittenger', 'CC BY-SA 3.0'],
     ['Spa-Francorchamps', 'GrandPrix Circuit Belgium 2006.svg', 'Miljoshi', 'CC BY 2.5']
-  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco'].map(function (n) {
+  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco', 'Marcillat-en-Combraille', 'Paray-sous-Briailles', 'Pers', 'Escource'].map(function (n) {
     return [n, 'tracé de la piste', 'contributeurs OpenStreetMap', 'ODbL', 'openstreetmap.org'];
   }));
   function outlineImageFor(info, circuitName) {

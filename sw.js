@@ -108,6 +108,10 @@ var TRACK_URLS = [
   './circuit-outlines/Chenevieres.png',
   './circuit-outlines/La%20Ferte-Gaucher.png',
   './circuit-outlines/Monteblanco.png',
+  './circuit-outlines/Marcillat-en-Combraille.png',
+  './circuit-outlines/Paray-sous-Briailles.png',
+  './circuit-outlines/Pers.png',
+  './circuit-outlines/Escource.png',
   './circuit-outlines/Zolder.png'
 ];
 // Without these the page can't even start offline (index.html loads them
