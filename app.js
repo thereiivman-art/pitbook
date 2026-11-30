@@ -35702,6 +35702,7 @@
     try { seedTeamListOnce(INT_MOTO_TEAMS, INT_MOTO_TEAMS_KEY, L('Teams moto étrangers créés', 'Foreign moto teams created')); } catch (e) {}
     try { autoImportInt27Once(); } catch (e) {}
     try { seedFfm27RacesOnce(); } catch (e) {}
+    try { seedRaceListOnce(INTL27_RACES, INTL27_RACES_KEY, L('Championnats étrangers 2027 : manches créées : ', 'Foreign 2027 championships: rounds created: ')); } catch (e) {}
     ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
     var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
     if (!pending) return;
@@ -36160,22 +36161,35 @@
     });
   });
   var FFM27_RACES_KEY = 'cdp-seed-ffm27-races-2026-11-30';
-  var ffm27Busy = false;
-  // Crée les manches manquantes (lues une par une : une manche déjà là n'est pas touchée).
-  function seedFfm27RacesOnce() {
-    try { if (localStorage.getItem(FFM27_RACES_KEY)) return; } catch (e) { return; }
-    if (ffm27Busy || !isAdmin()) return;
-    ffm27Busy = true;
+  // Championnats étrangers 2027 : IDM (Allemagne), calendrier provisoire de
+  // l'ADAC relayé par Speedweek (novembre 2026). ESBK : calendrier approuvé
+  // par la RFME le 28 novembre 2026, dates pas encore publiées.
+  var INTL27_RACES = [
+    ['2027-05-14', '2027-05-16', 'Oschersleben', ''], ['2027-05-28', '2027-05-30', 'Brno', 'à confirmer'], ['2027-06-18', '2027-06-20', 'Most', ''],
+    ['2027-07-23', '2027-07-25', 'Lausitzring', ''], ['2027-08-13', '2027-08-15', 'Assen', ''], ['2027-09-03', '2027-09-05', 'Nürburgring', ''], ['2027-09-24', '2027-09-26', 'Hockenheim', '']
+  ].map(function (r, i, all) {
+    return { id: 'idm27-' + (i + 1), kind: 'course', championship: 'IDM · Championnat d\'Allemagne', category: '', country: 'DE', circuit: r[2], dateStart: r[0], dateEnd: r[1],
+      raceSessions: ['Q', 'C1', 'C2'], eventVisibility: 'ouvert', riders: [], results: {}, note: 'Manche ' + (i + 1) + ' · IDM' + (r[3] ? ' · ' + r[3] : ''), organizer: 'ADAC',
+      practicalInfo: 'Manche ' + (i + 1) + ' sur ' + all.length + ' de l\'IDM (Internationale Deutsche Motorradmeisterschaft), organisée par l\'ADAC depuis 2027' + (r[3] ? ' ; date ' + r[3] : '') + '. Calendrier provisoire de novembre 2026, sous réserve de modification.' };
+  });
+  var INTL27_RACES_KEY = 'cdp-seed-intl27-races-2026-11-30';
+  var raceListBusy = {};
+  function seedFfm27RacesOnce() { seedRaceListOnce(FFM27_RACES, FFM27_RACES_KEY, L('Championnats 2027 : manches créées : ', '2027 championships: rounds created: ')); }
+  // Crée les manches manquantes d'une liste (lues une par une : une manche déjà là n'est pas touchée).
+  function seedRaceListOnce(list, lockKey, label) {
+    try { if (localStorage.getItem(lockKey)) return; } catch (e) { return; }
+    if (raceListBusy[lockKey] || !isAdmin()) return;
+    raceListBusy[lockKey] = true;
     var made = 0, chain = Promise.resolve();
-    FFM27_RACES.forEach(function (r) {
+    list.forEach(function (r) {
       var ref = db.collection('events').doc(r.id);
       chain = chain.then(function () { return ref.get(); }).then(function (snap) { if (snap.exists) return; made++; return ref.set(Object.assign({ createdAt: Date.now() }, r)); });
     });
     chain.then(function () {
-      ffm27Busy = false;
-      try { localStorage.setItem(FFM27_RACES_KEY, '1'); } catch (e) {}
-      if (made) { showToast(L('Championnats 2027 : manches créées : ', '2027 championships: rounds created: ') + made, 'success'); scheduleRender(); }
-    }).catch(function (err) { ffm27Busy = false; showToast(L('Championnats 2027 : échec · ', '2027 championships failed · ') + ((err && (err.code || err.message)) || ''), 'error'); });
+      raceListBusy[lockKey] = false;
+      try { localStorage.setItem(lockKey, '1'); } catch (e) {}
+      if (made) { showToast(label + made, 'success'); scheduleRender(); }
+    }).catch(function (err) { raceListBusy[lockKey] = false; showToast(label + L('échec · ', 'failed · ') + ((err && (err.code || err.message)) || ''), 'error'); });
   }
   var champSeedBusy = false;
   function seedChampionshipsOnce() {

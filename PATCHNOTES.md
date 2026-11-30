@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · IDM 2027
+
+- Courses › Championnats : l'IDM, le championnat d'Allemagne (organisé par l'ADAC), avec ses 7 épreuves 2027 : Oschersleben, Brno (à confirmer), Most, Lausitzring, Assen, Nürburgring et Hockenheim. L'ESBK suivra dès que la fédération espagnole aura publié ses dates.
+
 ## 30 novembre 2026 · filtres des courses et 4 tracés
 
 - Courses : une rangée de filtres sous À venir / Passés / Tous, dans Calendrier comme dans Championnats : Toutes, Vitesse, Endurance, Classic, Amis (s'il y en a) et Inscrit (tes courses). Les compteurs suivent le filtre.
