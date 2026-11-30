@@ -34,7 +34,5 @@ const { chromium, BASE } = require('../lib');
   console.log('lecteurs:', await p.$$eval('.link-player-face[data-embed]', e => e.map(x => x.getAttribute('data-embed').split('?')[0]).join(' | ')));
   // Recherche
   await p.locator('#search-toggle:visible').first().click(); await p.waitForTimeout(300);
-  console.log('recherche: filtres cachés:', !(await p.$('.gsearch-filters')), '| engrenage:', await p.$eval('[data-gs-adv]', e => e.innerText));
-  await p.click('[data-gs-adv]'); await p.waitForTimeout(200);
-  console.log('après engrenage:', await p.$$eval('[data-gs-type]', e => e.length), 'filtres');
+  console.log('recherche: filtres:', await p.$$eval('[data-gs-type]', e => e.length), '| engrenage:', !!(await p.$('[data-gs-adv]')));
   console.log('errs', JSON.stringify(errs)); await b.close(); })();

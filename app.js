@@ -24119,16 +24119,25 @@
     // besoin de taper : la catégorie s'affiche en entier.
     var o = gsearchOpts, ty = o.type, asc = o.sort === 'asc';
     var t = norm(String(qText || '').trim());
-    var advBar = '<div class="gsearch-filters">' + [['all', L('Tout', 'All')], ['person', L('Profils', 'Profiles')], ['team', 'Teams'], ['circuit', 'Circuits'], ['event', L('Roulages', 'Trackdays')], ['course', L('Courses', 'Races')], ['post', L('Publications', 'Posts')], ['photo', L('Photos', 'Photos')]].map(function (f) {
-      return '<button type="button" class="' + (ty === f[0] ? 'on' : '') + '" data-gs-type="' + f[0] + '">' + f[1] + '</button>'; }).join('') +
-      '</div><div class="gsearch-sortrow">' + '<button type="button" class="gsearch-sort" data-gs-sort="1" title="' + escapeHtml(L('Ordre des dates', 'Date order')) + '">' + (asc ? L('Plus anciens', 'Oldest') : L('Plus récents', 'Newest')) + ' ⇅</button></div>';
-    // Recherche avancée (catégories, tri) rangée derrière l'engrenage, fermée au départ.
-    var bar = '<div class="gsearch-adv-row"><button type="button" class="gsearch-adv-btn' + (o.adv ? ' on' : '') + (ty !== 'all' || asc ? ' active' : '') + '" data-gs-adv="1" aria-expanded="' + !!o.adv + '" title="' + escapeHtml(L('Plus de filtres', 'More filters')) + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>' + L('Avancée', 'Advanced') + (ty !== 'all' ? ' · ' + escapeHtml((advBar.match(new RegExp('data-gs-type="' + ty + '">([^<]*)<')) || [])[1] || '') : '') + '</button></div>' + (o.adv ? advBar : '');
+    // Une seule rangée : les filtres (défilent à l'horizontale), le tri au bout.
+    var showSort = ['event', 'course', 'post', 'photo'].indexOf(ty) !== -1;
+    var bar = '<div class="gsearch-bar"><div class="gsearch-filters" role="tablist">' + [['all', L('Tout', 'All')], ['person', L('Profils', 'Profiles')], ['event', L('Roulages', 'Trackdays')], ['course', L('Courses', 'Races')], ['circuit', 'Circuits'], ['team', 'Teams'], ['post', L('Posts', 'Posts')], ['photo', L('Photos', 'Photos')]].map(function (f) {
+      return '<button type="button" role="tab" aria-selected="' + (ty === f[0]) + '" class="' + (ty === f[0] ? 'on' : '') + '" data-gs-type="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+      (showSort ? '<button type="button" class="gsearch-sort" data-gs-sort="1" title="' + escapeHtml(L('Ordre', 'Order')) + '" aria-label="' + escapeHtml(asc ? L('Plus anciens d\'abord', 'Oldest first') : L('Les plus proches d\'abord', 'Nearest first')) + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></button>' : '') + '</div>';
     if (t.length < 2 && ty === 'all') return { html: bar, acts: acts };
     var hit = function (x) { return t.length < 2 || norm(x).indexOf(t) !== -1; };
     var want = function (k) { return ty === 'all' || ty === k; };
     var lim = ty === 'all' ? 6 : 60;
     var byDate = function (a, b) { return asc ? a - b : b - a; };
+    // Roulages et courses : les prochains d'abord (le plus proche en tête), puis les passés (le plus récent) ;
+    // le tri inversé donne l'ordre chronologique complet.
+    var todayK = dateKey(new Date());
+    var gsDateOrder = function (a, b) {
+      if (asc) return a.dateStart.localeCompare(b.dateStart);
+      var ua = (a.dateEnd || a.dateStart) >= todayK, ub = (b.dateEnd || b.dateStart) >= todayK;
+      if (ua !== ub) return ua ? -1 : 1;
+      return ua ? a.dateStart.localeCompare(b.dateStart) : b.dateStart.localeCompare(a.dateStart);
+    };
     var people = !want('person') ? [] : allKnownUserNames().filter(hit).sort(function (a, b) { return a.localeCompare(b); }).slice(0, lim).map(function (n) {
       var u = (STATE.usersByName || {})[n] || {};
       return row('person', n, roleLabel(u.role) + (u.bike ? ' · ' + u.bike : ''), function () { openPerson(n); });
@@ -24139,9 +24148,10 @@
     var circuits = !want('circuit') ? [] : allCircuits().filter(hit).sort(function (a, b) { return a.localeCompare(b); }).slice(0, lim).map(function (c) {
       return row('circuit', c, countryName((circuitInfo(c) || {}).country || '') || '', function () { selectedCircuit = c; userPickedCircuit = true; activeView = 'circuit'; outingView = null; personView = null; renderRoot(); window.scrollTo(0, 0); });
     });
+    var evUp = [];
     var events = !want('event') ? [] : eventsList().filter(function (ev) { return !isRace(ev) && hit(ev.circuit + ' ' + (ev.title || '') + ' ' + formatEventRange(ev, true)); })
-      .sort(function (a, b) { return asc ? a.dateStart.localeCompare(b.dateStart) : b.dateStart.localeCompare(a.dateStart); })
-      .slice(0, lim).map(function (ev) { return row('event', ev.circuit, formatEventRange(ev, true) + ((ev.riders || []).length ? ' · ' + plural(ev.riders.length, L('inscrit', 'rider'), L('inscrits', 'riders')) : ''), function () { openOuting(ev.circuit, ev.dateStart, ev.id); }); });
+      .sort(gsDateOrder)
+      .slice(0, lim).map(function (ev) { evUp.push((ev.dateEnd || ev.dateStart) >= todayK); var tm = ev.teamId && teamById(ev.teamId); return row('event', ev.circuit, formatEventRange(ev, true) + (tm ? ' · ' + tm.name : '') + ((ev.riders || []).length ? ' · ' + plural(ev.riders.length, L('inscrit', 'rider'), L('inscrits', 'riders')) : ''), function () { openOuting(ev.circuit, ev.dateStart, ev.id); }); });
     // Courses : les courses (championnat, catégorie, circuit, date) et les championnats.
     var courses = [];
     if (want('course')) {
@@ -24150,7 +24160,7 @@
         courses.push(row('event', champLabel(k), L('Championnat', 'Championship'), function () { champOpenKey = k; raceOpenId = null; pillState.courses = 'championnats'; activeView = 'courses'; personView = null; renderRoot(); window.scrollTo(0, 0); }));
       });
       racesVisible().filter(function (ev) { return hit(ev.circuit + ' ' + (ev.championship || '') + ' ' + (ev.category || '') + ' ' + formatEventRange(ev, true)); })
-        .sort(function (a, b) { return asc ? a.dateStart.localeCompare(b.dateStart) : b.dateStart.localeCompare(a.dateStart); }).slice(0, lim).forEach(function (ev) {
+        .sort(gsDateOrder).slice(0, lim).forEach(function (ev) {
           courses.push(row('event', ev.circuit, [[ev.championship, ev.category].filter(Boolean).join(' · '), formatEventRange(ev, true)].filter(Boolean).join(' · '), function () { raceOpenId = ev.id; activeView = 'courses'; personView = null; renderRoot(); window.scrollTo(0, 0); }));
         });
     }
@@ -24165,7 +24175,7 @@
     var setRows = ty !== 'all' || t.length < 2 ? [] : settingsSearchIndex().filter(function (it) { return norm(it[1] + ' ' + it[2]).indexOf(t) !== -1; }).slice(0, 5).map(function (it) {
       return row('settings', it[1], L('Réglages', 'Settings'), function () { openSettingsAt(it[0]); });
     });
-    var html = group(L('Réglages', 'Settings'), setRows) + group(L('Pilotes et membres', 'Riders and members'), people) + group('Teams', teams) + group('Circuits', circuits) + group(L('Roulages', 'Trackdays'), events) + group(L('Courses', 'Races'), courses) + group(L('Publications', 'Posts'), posts) + photoHtml;
+    var html = group(L('Réglages', 'Settings'), setRows) + group(L('Pilotes et membres', 'Riders and members'), people) + group('Teams', teams) + group('Circuits', circuits) + (asc || ty === 'all' ? group(L('Roulages', 'Trackdays'), events) : group(L('Roulages à venir', 'Upcoming trackdays'), events.filter(function (h, i) { return evUp[i]; })) + group(L('Roulages passés', 'Past trackdays'), events.filter(function (h, i) { return !evUp[i]; }))) + group(L('Courses', 'Races'), courses) + group(L('Publications', 'Posts'), posts) + photoHtml;
     return { html: bar + (html || '<div class="help-text gsearch-hint">' + L('Aucun résultat.', 'No result.') + '</div>'), acts: acts };
   }
   // Réglages trouvables depuis la recherche : [destination, nom, mots-clés].

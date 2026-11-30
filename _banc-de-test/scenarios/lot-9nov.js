@@ -20,8 +20,10 @@ const openIncident = require('./_incident-helper');
   // Recherche : tri sur sa ligne
   await p.locator('#search-toggle:visible').first().click(); await p.waitForTimeout(300);
   await p.fill('#gsearch-q', 'mu'); await p.waitForTimeout(300);
-  console.log('filtres fermés au départ:', !(await p.$('.gsearch-filters')), '| engrenage:', !!(await p.$('[data-gs-adv]')));
-  await p.click('[data-gs-adv]'); await p.waitForTimeout(200);
+  // Une seule rangée de filtres (plus d'engrenage), le tri au bout quand on choisit un filtre daté.
+  const row = await p.evaluate(() => { const f = [...document.querySelectorAll('.gsearch-filters button')]; return f.length && new Set(f.map(b => Math.round(b.getBoundingClientRect().top))).size === 1; });
+  console.log('filtres sur une rangée:', row); if (!row) process.exitCode = 1;
+  await p.click('[data-gs-type="event"]'); await p.waitForTimeout(200);
   const lay = await p.evaluate(() => { const f = document.querySelector('.gsearch-filters').getBoundingClientRect(), s = document.querySelector('.gsearch-sort').getBoundingClientRect(); return { sousLesFiltres: s.top >= f.bottom - 1, gauche: Math.round(s.left - f.left) }; });
   console.log('tri:', JSON.stringify(lay));
   await p.screenshot({ path: __dirname + '/../.sortie/lot9-recherche.png' });

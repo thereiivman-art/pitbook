@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · loupe plus claire
+
+- La loupe ne passe plus sous la barre d'état du téléphone (heure, réseau).
+- Filtres sur une seule rangée qui défile (Tout, Profils, Roulages, Courses, Circuits, Teams, Posts, Photos), le tri en petit bouton au bout ; plus de bouton « Avancée ».
+- Roulages et courses : les prochains d'abord (le plus proche en tête), puis les passés, chacun sous son titre ; le team organisateur s'affiche pour distinguer deux roulages au même endroit.
+
 ## 30 novembre 2026 · la loupe suit la page
 
 - Loupe : nouveau filtre Courses (courses et championnats) ; les courses ne sont plus mêlées aux roulages.
