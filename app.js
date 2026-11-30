@@ -6035,6 +6035,7 @@
   function renderAdminTab() {
     var asCard = function (h) { return h ? '<div class="card">' + h.replace('margin-top:1.2rem; border-top:1px solid var(--border); padding-top:0.9rem;', '') + '</div>' : ''; };
     if (allSessionsState !== 'done') ensureAllSessions();
+    ensureAllEvents(); ensureAllFollows();
     return adminStatusCardHtml() + adminActivityCardHtml() + adminDeletedAccountsHtml() + adminCircuitSuggestionsHtml() + adminReportsCardHtml() + adminBackupCardHtml() + adminTodoCardHtml() + adminMergeCardHtml() + '<div class="card admin-accounts"><h2 class="section-title">' + tr('account_management_label') + '</h2><button type="button" class="primary" id="account-manager-toggle">' + L('Ouvrir la gestion des comptes', 'Open account management') + '</button></div>' +
       renderDataFootprintCard() + renderUsageStatsCard() + renderLangStatsCard() + renderNationalityStatsCard() + asCard(renderOptionalFeaturesSection()) + asCard(renderEventImportCard()) + asCard(renderPasswordResetSection());
   }
@@ -28212,6 +28213,7 @@
     var users = STATE.usersByName || {};
     var fromUid = users[from] && users[from].uid;
     if (allSessionsState !== 'done') { ensureAllSessions(); showToast(L('Chargement de tous les chronos… recommence dans quelques secondes.', 'Loading all lap times… try again in a few seconds.')); return; }
+    if (!eventsComplete() || allFollowsState !== 'done') { ensureAllEvents(); ensureAllFollows(); showToast(L('Chargement de tous les roulages… recommence dans quelques secondes.', 'Loading all trackdays… try again in a few seconds.')); return; }
     var nS = (STATE.sessions || []).filter(function (x) { return x.rider === from; }).length;
     var nE = eventsList().filter(function (ev) { return (ev.riders || []).indexOf(from) !== -1; }).length;
     if (!window.confirm(L('Fusionner « ' + from + ' » dans « ' + into + ' » ? ' + nS + ' chrono(s) et ' + nE + ' roulage(s) passent au compte « ' + into + ' ». Irréversible.', 'Merge “' + from + '” into “' + into + '”? ' + nS + ' session(s) and ' + nE + ' trackday(s) move. Irreversible.'))) return;
@@ -35297,12 +35299,19 @@
     scheduleRender();
   }
   function ensureFollowsFor(name) {
-    if (!name || isAdmin() || followsAsked[name] || !db || !currentUserProfile || name === currentUserProfile.name) return;
+    if (!name || followsAsked[name] || !db || !currentUserProfile || name === currentUserProfile.name) return;
     followsAsked[name] = true;
     var col = db.collection('follows');
     Promise.all([col.where('follower', '==', name).limit(500).get(), col.where('followee', '==', name).limit(500).get()]).then(function (r) {
       setFollowsChunk('p:' + name, r[0].docs.concat(r[1].docs));
     }).catch(function () { followsAsked[name] = false; });
+  }
+  // Tous les abonnements, une fois (écrans admin, fusion de pilotes).
+  var allFollowsState = '';
+  function ensureAllFollows() {
+    if (allFollowsState || !db) return;
+    allFollowsState = 'loading';
+    db.collection('follows').limit(1500).get().then(function (snap) { setFollowsChunk('all', snap.docs); allFollowsState = 'done'; }).catch(function () { allFollowsState = ''; });
   }
   // Pour les suggestions « Qui suivre » (amis en commun) : les abonnements de 10 amis au plus.
   var friendsFollowsPrefetched = false;
@@ -35348,7 +35357,7 @@
     };
   }
   function subscribeSessions(first) {
-    var full = !currentUserProfile || isAdmin();
+    var full = !currentUserProfile;
     var riders = full ? [] : sessionsWantedRiders(), dates = full ? [] : sessionsWantedDates();
     if (!full && riders.length > 300) full = true; // très gros réseau : plus simple de tout lire
     var key = full ? 'ALL' : riders.join('|') + '#' + dates.join('|');
@@ -35402,7 +35411,7 @@
     return out;
   }
   function eventsAfterSync() {
-    if (isAdmin()) { applyEventSeedsOnce(); applyMt95Billetweb2027Once(); attachMt95OrphansOnce(); seedCarTeamsOnce(); seedChampionshipsOnce(); seedBcnCoOrgOnce(); fixLfgDisciplineOnce(); seedNico2027Once(); seedMagny2027Once(); seedBcnBriefingOnce(); }
+    if (isAdmin()) runAdminSeeds();
     scheduleSessionResub();
     maybeNotifyEndedEvents();
     markCoreSynced('events');
@@ -35420,7 +35429,7 @@
     eventsAfterSync();
   }
   function subscribeEvents(first) {
-    var full = !currentUserProfile || isAdmin();
+    var full = !currentUserProfile;
     var riders = full ? [] : sessionsWantedRiders(), teams = full ? [] : eventsWantedTeams();
     if (!full && (riders.length > 300 || teams.length > 300)) full = true;
     var key = full ? 'ALL' : riders.join('|') + '#' + teams.join('|');
@@ -35478,6 +35487,37 @@
       if (then) then();
     }).catch(function () { eventOnceAsked[key] = ''; });
   }
+  // Tous les roulages, une fois : écrans admin, scripts d'initialisation.
+  function eventsComplete() { return eventSubKey === 'ALL' || eventOnceAsked.all === 'done'; }
+  function ensureAllEvents(then) { ensureEventsOnce('all', function (c) { return c; }, then); }
+  // Quelques roulages précis, par identifiant, une fois.
+  function ensureEventIds(key, ids, then) {
+    if (!db || !ids.length) return;
+    if (eventOnceAsked[key]) { if (then && eventOnceAsked[key] === 'done') then(); return; }
+    eventOnceAsked[key] = 'loading';
+    Promise.all(ids.map(function (id) { return db.collection('events').doc(id).get(); })).then(function (docs) {
+      eventOnceAsked[key] = 'done';
+      eventParts['o:' + key] = docs.filter(function (d) { return d && d.exists; }).map(function (d) { return d.data(); });
+      applyEventParts();
+      if (then) then();
+    }).catch(function () { eventOnceAsked[key] = ''; });
+  }
+  // Scripts d'initialisation de l'admin. Ceux qui parcourent tous les
+  // roulages ne tournent qu'une fois par appareil (verrou local) : tant
+  // qu'il en reste un, la liste complète est lue, au plus une fois par jour.
+  // Les roulages voiture et championnat sont vérifiés par identifiant.
+  function runAdminSeeds() {
+    if (!isAdmin() || !currentUserProfile) return;
+    try { fixLfgDisciplineOnce(); } catch (e) {}
+    ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
+    var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
+    if (!pending) return;
+    var go = function () { applyEventSeedsOnce(); applyMt95Billetweb2027Once(); attachMt95OrphansOnce(); seedBcnCoOrgOnce(); seedNico2027Once(); seedMagny2027Once(); seedBcnBriefingOnce(); };
+    if (eventsComplete()) { go(); return; }
+    var today = dateKey(new Date()), dayKey = 'cdp-admin-seed-full-' + (myUid() || '');
+    try { if (localStorage.getItem(dayKey) === today) return; localStorage.setItem(dayKey, today); } catch (e) { return; }
+    ensureAllEvents(go);
+  }
   function ensureUpcomingEvents() {
     var from = dateKey(new Date(Date.now() - 7 * 864e5));
     ensureEventsOnce('up', function (c) { return c.where('dateStart', '>=', from); });
@@ -35512,6 +35552,7 @@
   // Barcelone : briefing du jeudi 26 novembre avancé à 8h15 (demande du 25 novembre).
   var BCN_BRIEFING_KEY = 'cdp-seed-bcn-briefing-815-2026-11-25';
   function seedBcnBriefingOnce() {
+    if (!eventsComplete()) return; // il faut la liste complète
     try { if (localStorage.getItem(BCN_BRIEFING_KEY)) return; } catch (e) { return; }
     var evs = STATE.events || []; if (!evs.length) return;
     var ev = evs.filter(function (e) { return e && e.id && /barcel|catalun|montmel/i.test(String(e.circuit || '')) && e.dateStart === '2026-11-26'; })[0];
@@ -35525,6 +35566,7 @@
   }
   var EVENT_SEEDS_KEY = 'cdp-seed-events-2026-11-09d';
   function applyEventSeedsOnce() {
+    if (!eventsComplete()) return; // il faut la liste complète
     try { if (localStorage.getItem(EVENT_SEEDS_KEY)) return; } catch (e) { return; }
     var evs = STATE.events || []; if (!evs.length) return;
     var BCN = {
@@ -35574,6 +35616,7 @@
   }
   var BCN_COORG_KEY = 'cdp-seed-bcn-coorg-2026-11-20';
   function seedBcnCoOrgOnce() {
+    if (!eventsComplete()) return; // il faut la liste complète
     try { if (localStorage.getItem(BCN_COORG_KEY)) return; } catch (e) { return; }
     var rehm = (STATE.teams || []).filter(function (t) { return /rehm/i.test(t.name || ''); })[0];
     if (!rehm || !teamById(MT95_TEAM)) return;
@@ -35614,6 +35657,7 @@
       practicalInfo: 'Circuit du Val de Vienne, 2 jours de roulage (1 ou 2 jours). Réservations ouvertes le 16 novembre 2026 à 10h.\n\nInclus : 5 sessions par jour\n' + MT95_INCL + '\n\nEn option : transport de la moto depuis Jouy-le-Moutier, place en box ou box complet, assurance RC (10 €/jour). Sur place : service pneus (15 €/pneu).' }
   ];
   function applyMt95Billetweb2027Once() {
+    if (!eventsComplete()) return; // il faut la liste complète
     try { if (localStorage.getItem(MT95_BW_KEY)) return; } catch (e) { return; }
     var evs = STATE.events || []; if (!evs.length) return;
     var writes = [];
@@ -35669,7 +35713,7 @@
   });
   var champSeedBusy = false;
   function seedChampionshipsOnce() {
-    if (champSeedBusy) return;
+    if (champSeedBusy || (eventOnceAsked.seedids !== 'done' && !eventsComplete())) return;
     var have = {}; (STATE.events || []).forEach(function (e) { have[e.id] = e; });
     CHAMP_RACES.forEach(function (r) {
       var cur = have[r.id];
@@ -35702,7 +35746,7 @@
   // et le code d'erreur s'affichent pour l'admin (pas besoin de console).
   var carSeedBusy = false;
   function seedCarTeamsOnce() {
-    if (carSeedBusy) return;
+    if (carSeedBusy || (eventOnceAsked.seedids !== 'done' && !eventsComplete())) return;
     var me = currentUserProfile, uid = auth.currentUser && auth.currentUser.uid;
     if (!me || !me.name || !uid) return;
     var haveTeams = CAR_TEAMS.every(function (c) { return teamById(c.id); });
@@ -35763,6 +35807,7 @@
   // lien de réservation, et Nico inscrit (il le voulait en mai-juin).
   var MT95_MAGNY_KEY = 'cdp-seed-mt95-magny-2027-2026-11-24';
   function seedMagny2027Once() {
+    if (!eventsComplete()) return; // il faut la liste complète
     try { if (localStorage.getItem(MT95_MAGNY_KEY)) return; } catch (e) { return; }
     var evs = STATE.events || []; if (!evs.length) return;
     var nico = nicoAccountName(); if (!nico || typeof nico === 'object') return;
@@ -35779,6 +35824,7 @@
       .catch(function (err) { try { localStorage.removeItem(MT95_MAGNY_KEY); } catch (e) {} showToast('Magny-Cours 2027 : ' + ((err && (err.code || err.message)) || 'erreur'), 'sticky'); });
   }
   function seedNico2027Once() {
+    if (!eventsComplete()) return; // il faut la liste complète
     try { if (localStorage.getItem(NICO_2027_KEY)) return; } catch (e) { return; }
     var evs = STATE.events || []; if (!evs.length) return;
     var nico = nicoAccountName();
@@ -35806,6 +35852,7 @@
   // en texte) : rattachés au team, pour qu'ils figurent sur sa fiche.
   var MT95_ORPHANS_KEY = 'cdp-seed-mt95-orphelins-2026-11-15';
   function attachMt95OrphansOnce() {
+    if (!eventsComplete()) return; // il faut la liste complète
     try { if (localStorage.getItem(MT95_ORPHANS_KEY)) return; } catch (e) { return; }
     var evs = STATE.events || []; if (!evs.length || !teamById(MT95_TEAM)) return;
     var writes = [];
@@ -35838,7 +35885,7 @@
     setTimeout(function () { try { stampAccountCreation(); } catch (e) {} }, 4000);
     // Teams voiture : si la liste des roulages est arrivée avant le profil,
     // la création n'a pas pu se faire ; on la retente une fois le profil là.
-    [4000, 12000].forEach(function (ms) { setTimeout(function () { try { if (isAdmin()) { seedCarTeamsOnce(); seedChampionshipsOnce(); seedBcnCoOrgOnce(); fixLfgDisciplineOnce(); seedNico2027Once(); seedMagny2027Once(); seedBcnBriefingOnce(); } } catch (e) {} }, ms); });
+    [4000, 12000].forEach(function (ms) { setTimeout(function () { try { if (isAdmin()) runAdminSeeds(); } catch (e) {} }, ms); });
     prepareOfflineReader();
     mySetups = null; // reload this account's private setups
     coreSyncPending = new Set(CORE_SYNC_KEYS);
@@ -36044,11 +36091,7 @@
     // que leurs abonnements et leurs abonnés, puis ceux d'une personne quand on ouvre sa page
     // (avant : jusqu'à 1 500 documents relus à chaque ouverture de l'appli, pour chaque compte).
     followsChunks = {}; followsAsked = {}; friendsFollowsPrefetched = false;
-    if (isAdmin()) {
-      unsubscribers.push(db.collection('follows').limit(1500).onSnapshot(function (snap) {
-        setFollowsChunk('all', snap.docs); allFollowsLoaded = true; scheduleSessionResub();
-      }, handleSyncError));
-    } else if (currentUserProfile && currentUserProfile.name) {
+    if (currentUserProfile && currentUserProfile.name) {
       var meN = currentUserProfile.name, gotOut = false, gotIn = false;
       var ready = function () { if (gotOut && gotIn && !allFollowsLoaded) { allFollowsLoaded = true; scheduleSessionResub(); } };
       unsubscribers.push(db.collection('follows').where('follower', '==', meN).onSnapshot(function (snap) { setFollowsChunk('me-out', snap.docs); gotOut = true; ready(); }, handleSyncError));
@@ -36456,6 +36499,7 @@
   function stopSync() {
     coreSyncPending = null;
     clearTimeout(sessionResubTimer); sessionSubs = []; sessionSubKey = ''; myFollowsLoaded = false; allFollowsLoaded = false; sessionParts = {}; allSessionsState = ''; sessionDatesAsked = {};
+    clearTimeout(eventResubTimer); eventSubs = []; eventSubKey = ''; eventParts = {}; eventOnceAsked = {}; forgottenEvents = {}; allFollowsState = '';
     unsubscribers.forEach(function (unsub) { unsub(); });
     unsubscribers = [];
     if (myTeamMembershipsUnsub) { myTeamMembershipsUnsub(); myTeamMembershipsUnsub = null; }

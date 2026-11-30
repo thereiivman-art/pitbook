@@ -1,7 +1,8 @@
 // Étape 0 : un pilote ne lit en direct que les roulages qui le concernent
 // (les siens, ses teams, ses amis). Les autres arrivent à la demande :
-// la loupe (à venir), un lien direct. L'admin lit tout.
-const { chromium, BASE } = require('../lib');
+// la loupe (à venir), un lien direct. L'admin aussi ; il lit tout
+// seulement en ouvrant son écran admin.
+const { chromium, BASE, openAdmin } = require('../lib');
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const fail = (m) => { console.log('ÉCHEC', m); process.exitCode = 1; };
@@ -45,10 +46,23 @@ const { chromium, BASE } = require('../lib');
   const deep = await p.evaluate(() => document.body.innerText); const okDeep = /Brno/i.test(deep);
   console.log('lien direct Brno:', okDeep); if (!okDeep) fail('roulage ouvert par lien direct');
   console.log('errs', JSON.stringify(errs)); if (errs.length) process.exitCode = 1;
-  // Admin : tout.
-  const a = await b.newPage({ viewport: { width: 390, height: 900 } });
+  // Admin : ciblé au démarrage, tout dans l'écran admin.
+  const a = await b.newPage({ viewport: { width: 390, height: 900 } }); a.on('pageerror', e => errs.push('admin: ' + e.message));
   await a.addInitScript(extra);
+  // Appareil où les scripts d'initialisation ont déjà tourné (celui de Xav).
+  await a.addInitScript(() => { ['cdp-seed-bcn-briefing-815-2026-11-25', 'cdp-seed-events-2026-11-09d', 'cdp-seed-mt95-billetweb-2026-11-21', 'cdp-seed-bcn-coorg-2026-11-20', 'cdp-seed-nico-2027-2026-11-21', 'cdp-seed-mt95-magny-2027-2026-11-24', 'cdp-seed-mt95-orphelins-2026-11-15'].forEach(k => { try { localStorage.setItem(k, '1'); } catch (e) {} }); });
   await a.goto(BASE + 'index.html#lang=fr&admin=1'); await a.waitForTimeout(4500);
-  const ra = await reads(a); console.log('admin lus:', ra.length); if (ra.indexOf('xPast') === -1 || ra.indexOf('xn39') === -1) fail('admin lit tout');
+  const ra0 = await reads(a); console.log('admin au démarrage:', ra0.length, 'étrangers:', ra0.filter(id => /^x/.test(id)).length);
+  if (ra0.some(id => /^x/.test(id))) fail('admin : étrangers lus au démarrage');
+  await openAdmin(a); await a.waitForTimeout(800);
+  const ra = await reads(a); console.log('admin après écran admin:', ra.length); if (ra.indexOf('xPast') === -1 || ra.indexOf('xn39') === -1) fail('écran admin : tout lu');
+  console.log('errs', JSON.stringify(errs)); if (errs.length) process.exitCode = 1;
+  // Appareil neuf : une lecture complète pour les scripts, une fois par jour.
+  const n = await b.newPage({ viewport: { width: 390, height: 900 } });
+  await n.addInitScript(extra);
+  await n.goto(BASE + 'index.html#lang=fr&admin=1'); await n.waitForTimeout(4500);
+  const rn = await reads(n); console.log('admin appareil neuf:', rn.length); if (rn.indexOf('xn39') === -1) fail('appareil neuf : scripts sur la liste complète');
+  await n.reload(); await n.waitForTimeout(4500);
+  const rn2 = await reads(n); console.log('admin rouvert le même jour, étrangers:', rn2.filter(id => /^x/.test(id)).length); if (rn2.some(id => /^x/.test(id))) fail('pas de 2e lecture complète le même jour');
   await b.close();
 })();
