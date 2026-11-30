@@ -24119,7 +24119,7 @@
     // besoin de taper : la catégorie s'affiche en entier.
     var o = gsearchOpts, ty = o.type, asc = o.sort === 'asc';
     var t = norm(String(qText || '').trim());
-    var advBar = '<div class="gsearch-filters">' + [['all', L('Tout', 'All')], ['person', L('Profils', 'Profiles')], ['team', 'Teams'], ['circuit', 'Circuits'], ['event', L('Roulages', 'Trackdays')], ['post', L('Publications', 'Posts')], ['photo', L('Photos', 'Photos')]].map(function (f) {
+    var advBar = '<div class="gsearch-filters">' + [['all', L('Tout', 'All')], ['person', L('Profils', 'Profiles')], ['team', 'Teams'], ['circuit', 'Circuits'], ['event', L('Roulages', 'Trackdays')], ['course', L('Courses', 'Races')], ['post', L('Publications', 'Posts')], ['photo', L('Photos', 'Photos')]].map(function (f) {
       return '<button type="button" class="' + (ty === f[0] ? 'on' : '') + '" data-gs-type="' + f[0] + '">' + f[1] + '</button>'; }).join('') +
       '</div><div class="gsearch-sortrow">' + '<button type="button" class="gsearch-sort" data-gs-sort="1" title="' + escapeHtml(L('Ordre des dates', 'Date order')) + '">' + (asc ? L('Plus anciens', 'Oldest') : L('Plus récents', 'Newest')) + ' ⇅</button></div>';
     // Recherche avancée (catégories, tri) rangée derrière l'engrenage, fermée au départ.
@@ -24139,9 +24139,21 @@
     var circuits = !want('circuit') ? [] : allCircuits().filter(hit).sort(function (a, b) { return a.localeCompare(b); }).slice(0, lim).map(function (c) {
       return row('circuit', c, countryName((circuitInfo(c) || {}).country || '') || '', function () { selectedCircuit = c; userPickedCircuit = true; activeView = 'circuit'; outingView = null; personView = null; renderRoot(); window.scrollTo(0, 0); });
     });
-    var events = !want('event') ? [] : eventsList().filter(function (ev) { return hit(ev.circuit + ' ' + (ev.title || '') + ' ' + formatEventRange(ev, true)); })
+    var events = !want('event') ? [] : eventsList().filter(function (ev) { return !isRace(ev) && hit(ev.circuit + ' ' + (ev.title || '') + ' ' + formatEventRange(ev, true)); })
       .sort(function (a, b) { return asc ? a.dateStart.localeCompare(b.dateStart) : b.dateStart.localeCompare(a.dateStart); })
       .slice(0, lim).map(function (ev) { return row('event', ev.circuit, formatEventRange(ev, true) + ((ev.riders || []).length ? ' · ' + plural(ev.riders.length, L('inscrit', 'rider'), L('inscrits', 'riders')) : ''), function () { openOuting(ev.circuit, ev.dateStart, ev.id); }); });
+    // Courses : les courses (championnat, catégorie, circuit, date) et les championnats.
+    var courses = [];
+    if (want('course')) {
+      var ckeys = {}; racesVisible().forEach(function (ev) { ckeys[champKeyOf(ev)] = 1; }); Object.keys(declaredChamps()).forEach(function (k) { ckeys[k] = 1; });
+      Object.keys(ckeys).filter(function (k) { return hit(champLabel(k)); }).sort(function (a, b) { return b.split('|')[2].localeCompare(a.split('|')[2]); }).slice(0, ty === 'all' ? 3 : 20).forEach(function (k) {
+        courses.push(row('event', champLabel(k), L('Championnat', 'Championship'), function () { champOpenKey = k; raceOpenId = null; pillState.courses = 'championnats'; activeView = 'courses'; personView = null; renderRoot(); window.scrollTo(0, 0); }));
+      });
+      racesVisible().filter(function (ev) { return hit(ev.circuit + ' ' + (ev.championship || '') + ' ' + (ev.category || '') + ' ' + formatEventRange(ev, true)); })
+        .sort(function (a, b) { return asc ? a.dateStart.localeCompare(b.dateStart) : b.dateStart.localeCompare(a.dateStart); }).slice(0, lim).forEach(function (ev) {
+          courses.push(row('event', ev.circuit, [[ev.championship, ev.category].filter(Boolean).join(' · '), formatEventRange(ev, true)].filter(Boolean).join(' · '), function () { raceOpenId = ev.id; activeView = 'courses'; personView = null; renderRoot(); window.scrollTo(0, 0); }));
+        });
+    }
     var postList = (STATE.wallPosts || []).filter(function (w) { return !w.story && hit((w.text || '') + ' ' + (w.place || '') + ' ' + w.author); }).sort(function (a, b) { return byDate(a.createdAt || 0, b.createdAt || 0); });
     var posts = !want('post') ? [] : postList.slice(0, lim).map(function (w) { return row('post', w.author + (w.place ? ' · ' + w.place : ''), (w.createdAt ? formatDate(dateKey(new Date(w.createdAt))) + ' · ' : '') + String(w.text || '').slice(0, 80), function () { goToOriginal(w.id, w.author, 'wall'); }); });
     var photos = !want('photo') ? '' : postList.filter(function (w) { return w.photoURL && /^(data:image|https:)/.test(w.photoURL); }).slice(0, ty === 'all' ? 8 : 60);
@@ -24153,7 +24165,7 @@
     var setRows = ty !== 'all' || t.length < 2 ? [] : settingsSearchIndex().filter(function (it) { return norm(it[1] + ' ' + it[2]).indexOf(t) !== -1; }).slice(0, 5).map(function (it) {
       return row('settings', it[1], L('Réglages', 'Settings'), function () { openSettingsAt(it[0]); });
     });
-    var html = group(L('Réglages', 'Settings'), setRows) + group(L('Pilotes et membres', 'Riders and members'), people) + group('Teams', teams) + group('Circuits', circuits) + group(L('Roulages', 'Trackdays'), events) + group(L('Publications', 'Posts'), posts) + photoHtml;
+    var html = group(L('Réglages', 'Settings'), setRows) + group(L('Pilotes et membres', 'Riders and members'), people) + group('Teams', teams) + group('Circuits', circuits) + group(L('Roulages', 'Trackdays'), events) + group(L('Courses', 'Races'), courses) + group(L('Publications', 'Posts'), posts) + photoHtml;
     return { html: bar + (html || '<div class="help-text gsearch-hint">' + L('Aucun résultat.', 'No result.') + '</div>'), acts: acts };
   }
   // Réglages trouvables depuis la recherche : [destination, nom, mots-clés].
@@ -24181,6 +24193,19 @@
     renderRoot(); window.scrollTo(0, 0);
   }
   var gsearchOpts = { type: 'all', sort: 'desc', adv: false };
+  // La loupe s'ouvre sur le filtre de la page où l'on est (Courses → Courses…).
+  function gsearchContextType() {
+    var v = activeView;
+    if (v === 'courses') return 'course';
+    if (v === 'carnet' || v === 'event' || v === 'orgaev') return 'event';
+    if (v === 'circuit' || v === 'visites') return 'circuit';
+    if (v === 'team') return 'team';
+    return 'all';
+  }
+  function gsearchPlaceholder() {
+    return ({ course: L('Course, championnat, circuit…', 'Race, championship, circuit…'), event: L('Roulage, circuit, mois…', 'Trackday, circuit, month…'), circuit: L('Circuit, pays…', 'Circuit, country…'), team: L('Nom du team…', 'Team name…') })[gsearchOpts.type] || L('Pilote, team, circuit, roulage, publication…', 'Rider, team, circuit, trackday, post…');
+  }
+  function gsearchStartFromPage() { var t = gsearchContextType(); gsearchOpts.type = t; gsearchOpts.adv = t !== 'all'; }
   function gsearchFill(box, qText, onPick) {
     var r = gsearchBuild(qText);
     box.innerHTML = r.html;
@@ -24219,9 +24244,10 @@
   }, true);
   function openGlobalSearch() {
     var me = currentUserProfile; if (!me) return;
+    gsearchStartFromPage();
     if (isDesktopNav()) { gsearchInline.open = true; renderRoot(); return; }
     var ov = openMiniSheet('<h2 class="section-title">' + L('Rechercher', 'Search') + '</h2>' +
-      '<input type="search" id="gsearch-q" placeholder="' + escapeHtml(L('Pilote, team, circuit, roulage, publication…', 'Rider, team, circuit, trackday, post…')) + '" autocomplete="off">' +
+      '<input type="search" id="gsearch-q" placeholder="' + escapeHtml(gsearchPlaceholder()) + '" autocomplete="off">' +
       '<div class="gsearch-results" id="gsearch-results"></div>');
     ov.querySelector('.mini-sheet').classList.add('gsearch-sheet');
     var q = ov.querySelector('#gsearch-q'), box = ov.querySelector('#gsearch-results');

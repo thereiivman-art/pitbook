@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · la loupe suit la page
+
+- Loupe : nouveau filtre Courses (courses et championnats) ; les courses ne sont plus mêlées aux roulages.
+- Ouverte depuis Courses, Roulages, Circuits ou Teams, la loupe démarre sur ce filtre et liste tout sans rien taper ; « Tout » reste à un toucher. Depuis Social et ailleurs : Tout.
+
 ## 30 novembre 2026 · menus harmonisés
 
 - Coaching passe dans le menu du profil : Ma page · Mon garage · Coaching (pour les coachs et les pilotes qui ont une demande ; les autres demandent depuis la fiche d'un coach). Carnet garde Roulages, Courses, Circuits, Teams.
