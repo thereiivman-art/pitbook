@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · teams gérés et calendriers 2027
+
+- Admin : les teams importés pour leurs organisateurs ne remplissent plus « Mes teams » ni sa page ; ils sont dans Découvrir comme pour tout le monde, et restent gérables en les ouvrant.
+- Import de roulages : un calendrier 2027 prérempli pour 19 organisateurs moto français (413 dates, avec prix, groupes et lien d'inscription), à vérifier puis importer team par team.
+
 ## 30 novembre 2026 · organisateurs moto en France
 
 - 21 organisateurs de roulages moto en France arrivent dans Teams : Piste Libre, Accès Piste Moto, Team LH Racing, Riding Sensation, AK Racing, 4G Moto, Team SLA, PPO Track Days, Pôle Mécanique Moto Club, Denis Bouan Sport, Vitesse Performance, MPS Organisation, H2S Moto, PK Racing Days, EasyMonneret, Starteam Racing, Team PA 13, TT Superpole, Passion Vitesse, First on Track et Team 18 Sapeurs-Pompiers. Chacun avec son site et ses circuits ; leurs dates 2027 suivront.
