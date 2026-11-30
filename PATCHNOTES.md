@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · CIV 2027 et tracés allemands
+
+- Courses › Championnats : le CIV, championnat d'Italie, avec ses 6 épreuves 2027 : Misano, Mugello, Cremona, Misano en nocturne (Racing Night), Imola et Vallelunga.
+- 2 nouveaux tracés tirés d'OpenStreetMap : Oschersleben et le Lausitzring.
+
 ## 30 novembre 2026 · IDM 2027
 
 - Courses › Championnats : l'IDM, le championnat d'Allemagne (organisé par l'ADAC), avec ses 7 épreuves 2027 : Oschersleben, Brno (à confirmer), Most, Lausitzring, Assen, Nürburgring et Hockenheim. L'ESBK suivra dès que la fédération espagnole aura publié ses dates.

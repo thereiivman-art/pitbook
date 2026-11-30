@@ -3728,7 +3728,7 @@
     ['Portimão', 'PT', 4.592], ['Estoril', 'PT', 4.182],
     ['Mugello', 'IT', 5.245], ['Misano', 'IT', 4.226], ['Imola', 'IT', 4.909], ['Vallelunga', 'IT', 4.085], ['Cremona', 'IT', 3.768], ['Varano', 'IT', 2.35],
     ['Spa-Francorchamps', 'BE', 7.004], ['Zolder', 'BE', 4.011], ['Mettet', 'BE', 2.28],
-    ['Assen', 'NL', 4.542], ['Sachsenring', 'DE', 3.671], ['Hockenheim', 'DE', 4.574], ['Nürburgring', 'DE', 5.148],
+    ['Assen', 'NL', 4.542], ['Sachsenring', 'DE', 3.671], ['Oschersleben', 'DE', 3.696], ['Lausitzring', 'DE', 4.345], ['Hockenheim', 'DE', 4.574], ['Nürburgring', 'DE', 5.148],
     ['Red Bull Ring', 'AT', 4.318], ['Brno', 'CZ', 5.403], ['Most', 'CZ', 4.212], ['Slovakia Ring', 'SK', 5.922], ['Grobnik', 'HR', 4.168], ['Pannonia-Ring', 'HU', 4.74],
     ['Silverstone', 'GB', 5.891], ['Donington', 'GB', 4.023], ['Brands Hatch', 'GB', 3.916],
     ['Losail', 'QA', 5.38], ['COTA', 'US', 5.513], ['Termas de Río Hondo', 'AR', 4.806], ['Buriram', 'TH', 4.554],
@@ -15184,7 +15184,10 @@
     'circuit jean brun': 'circuit-outlines/Paray-sous-Briailles.png',
     'pers': 'circuit-outlines/Pers.png',
     'lissartel': 'circuit-outlines/Pers.png',
-    'escource': 'circuit-outlines/Escource.png'
+    'escource': 'circuit-outlines/Escource.png',
+    'oschersleben': 'circuit-outlines/Oschersleben.png',
+    'lausitzring': 'circuit-outlines/Lausitzring.png',
+    'eurospeedway': 'circuit-outlines/Lausitzring.png'
   };
   // Source maps of the traced outlines: circuit, Commons file, author, licence.
   // CC BY-SA maps: our outlines derived from them are shared under the same licence.
@@ -15221,7 +15224,7 @@
     ['Cremona', 'Cremona Circuit Angelo Bergamonti, San Martino Del Lago, Italy.svg', 'Vale93b', 'CC BY-SA 3.0'],
     ['Estoril', 'Estoril track map.svg', 'Will Pittenger', 'CC BY-SA 3.0'],
     ['Spa-Francorchamps', 'GrandPrix Circuit Belgium 2006.svg', 'Miljoshi', 'CC BY 2.5']
-  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco', 'Marcillat-en-Combraille', 'Paray-sous-Briailles', 'Pers', 'Escource'].map(function (n) {
+  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco', 'Marcillat-en-Combraille', 'Paray-sous-Briailles', 'Pers', 'Escource', 'Oschersleben', 'Lausitzring'].map(function (n) {
     return [n, 'tracé de la piste', 'contributeurs OpenStreetMap', 'ODbL', 'openstreetmap.org'];
   }));
   function outlineImageFor(info, circuitName) {
@@ -35703,6 +35706,7 @@
     try { autoImportInt27Once(); } catch (e) {}
     try { seedFfm27RacesOnce(); } catch (e) {}
     try { seedRaceListOnce(INTL27_RACES, INTL27_RACES_KEY, L('Championnats étrangers 2027 : manches créées : ', 'Foreign 2027 championships: rounds created: ')); } catch (e) {}
+    try { seedRaceListOnce(CIV27_RACES, CIV27_RACES_KEY, L('CIV 2027 : manches créées : ', 'CIV 2027: rounds created: ')); } catch (e) {}
     ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
     var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
     if (!pending) return;
@@ -36173,6 +36177,16 @@
       practicalInfo: 'Manche ' + (i + 1) + ' sur ' + all.length + ' de l\'IDM (Internationale Deutsche Motorradmeisterschaft), organisée par l\'ADAC depuis 2027' + (r[3] ? ' ; date ' + r[3] : '') + '. Calendrier provisoire de novembre 2026, sous réserve de modification.' };
   });
   var INTL27_RACES_KEY = 'cdp-seed-intl27-races-2026-11-30';
+  // CIV (Italie) : calendrier 2027 publié sur civ.tv (6 épreuves, deux courses chacune).
+  var CIV27_RACES = [
+    ['2027-04-24', '2027-04-25', 'Misano', ''], ['2027-05-08', '2027-05-09', 'Mugello', ''], ['2027-06-12', '2027-06-13', 'Cremona', ''],
+    ['2027-07-24', '2027-07-25', 'Misano', 'Racing Night'], ['2027-09-04', '2027-09-05', 'Imola', ''], ['2027-10-09', '2027-10-10', 'Vallelunga', '']
+  ].map(function (r, i, all) {
+    return { id: 'civ27-' + (i + 1), kind: 'course', championship: 'CIV · Championnat d\'Italie', category: '', country: 'IT', circuit: r[2], dateStart: r[0], dateEnd: r[1],
+      raceSessions: ['Q', 'C1', 'C2'], eventVisibility: 'ouvert', riders: [], results: {}, note: 'Manche ' + (i + 1) + ' · CIV' + (r[3] ? ' · ' + r[3] : ''), organizer: 'FMI', bookingUrl: 'https://www.civ.tv/calendario-civ/',
+      practicalInfo: 'Manche ' + (i + 1) + ' sur ' + all.length + ' du CIV (Campionato Italiano Velocità), Fédération motocycliste italienne' + (r[3] ? ', ' + r[3] + ' (course de nuit)' : '') + '. Calendrier 2027 publié sur civ.tv.' };
+  });
+  var CIV27_RACES_KEY = 'cdp-seed-civ27-races-2026-11-30';
   var raceListBusy = {};
   function seedFfm27RacesOnce() { seedRaceListOnce(FFM27_RACES, FFM27_RACES_KEY, L('Championnats 2027 : manches créées : ', '2027 championships: rounds created: ')); }
   // Crée les manches manquantes d'une liste (lues une par une : une manche déjà là n'est pas touchée).
