@@ -9422,7 +9422,7 @@
     // Accompagnant : ses circuits visités, dans Circuits.
     var visitPill = meIsNonRider() && !(currentUserProfile && currentUserProfile.role === 'organisateur');
     // Accompagnant : pas de chronos à lui, l'onglet disparaît.
-    var html = renderPills('circuit', [['plan', 'Plan & repères']].concat(meIsNonRider() ? [] : [['chronos', 'Chronos']]).concat([['infos', 'Infos']]).concat(visitPill ? [['visites', L('Visités', 'Visited')]] : []));
+    var html = renderPills('circuit', [['plan', L('Plan', 'Map')]].concat(meIsNonRider() ? [] : [['chronos', 'Chronos']]).concat([['infos', 'Infos']]).concat(visitPill ? [['visites', L('Visités', 'Visited')]] : []));
     if (visitPill && pillState.circuit === 'visites') return html + renderVisitedCircuits();
     // Un seul champ : le circuit choisi, qu'on touche pour chercher ou dérouler la liste.
     html += '<div class="circuit-picker"><div class="circuit-combo"><input type="search" id="circuit-find" class="circuit-find" value="' + escapeHtml(selectedCircuit || '') + '" placeholder="' + escapeHtml(L('Rechercher un circuit', 'Search a circuit')) + '" aria-label="' + escapeHtml(tr('circuit_label')) + '" autocomplete="off" role="combobox" aria-expanded="false">' +
@@ -11959,7 +11959,7 @@
         '<div class="vehicle-acts">' + (isActive ? '' : '<button type="button" class="ghost" data-action="set-discipline" data-discipline="' + v.type + '">' + L('Utiliser', 'Use') + '</button>') +
         (v.primary ? '<button type="button" class="link-btn" data-action="garage-edit-bike">' + L('Modifier', 'Edit') + '</button>' : '<button type="button" class="link-btn" data-vehicle-del="' + (k - (list[0] && list[0].primary ? 1 : 0)) + '">' + L('Retirer', 'Remove') + '</button>') + '</div></div>';
     }).join('');
-    return (list.length ? cards : head) + '<button type="button" class="primary add-chrono-btn" data-action="vehicle-add">+ ' + L('Ajouter un véhicule', 'Add a vehicle') + '</button>';
+    return (list.length ? cards : head) + '<button type="button" class="primary add-chrono-btn" data-action="vehicle-add">+ ' + L('Véhicule', 'Vehicle') + '</button>';
   }
   // Ma moto (champs bike / bikeNumber du profil) puis les autres véhicules (profil.vehicles).
   function myVehicles() {
@@ -13989,7 +13989,8 @@
     if (!carnetCardsMode) carnetCardsMode = outings.length ? 'passees' : 'avenir';
     // Passés / À venir are the page's pills now (see carnetPillsHtml),
     // not a small toggle inside the card.
-    var html = '<div class="card outings-card">';
+    // Ajout : sous les filtres, plein, comme « + Course » (règle commune des pages).
+    var html = (carnetCardsMode === 'avenir' && !meIsNonRider() ? '<div class="courses-add"><button type="button" class="primary add-chrono-btn" data-action="quick-outing">+ ' + L('Roulage', 'Trackday') + '</button></div>' : '') + '<div class="card outings-card">';
     if (carnetCardsMode === 'avenir') {
       // Recherche par circuit ou date, comme dans Passés.
       var evMatch = function (ev) {
@@ -14021,7 +14022,6 @@
         return (ev.riders || []).indexOf(meN) === -1 && (ev.dateEnd || ev.dateStart) >= todayK && isMyEventForList(ev) && evMatch(ev);
       }).sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : 1; });
       if (others.length) html += '<h3 class="carnet-others-title">' + L('Autres roulages', 'Other trackdays') + '</h3>' + others.map(function (ev) { var ex = upcomingMetaExtra(ev); return renderEventRow(ev, ex ? { extraMeta: ex } : {}); }).join('');
-      if (upcoming.length) html += '<button type="button" class="ghost avenir-add" data-action="quick-outing">+ ' + L('Roulage', 'Trackday') + '</button>';
     } else if (outings.length) {
       html += renderPastByCircuit(outings);
     } else {
@@ -29337,9 +29337,11 @@
       return html + pcH;
     }
     if (!expandedTeamId) {
-      html = renderPills('teams', [['mine', 'Mes teams' + (myTeams.length ? ' (' + myTeams.length + ')' : '')], ['discover', 'Découvrir'], ['create', 'Créer un team']]).replace('<div class="pill-tabs">', '<div class="pill-tabs main-subnav-pills">') + html;
+      if (pillState.teams === 'create') { pillState.teams = 'mine'; teamCreateOpen = true; }
+      var nDisc = (STATE.teams || []).filter(function (t) { return myTeams.indexOf(t) === -1; }).length;
+      html = renderPills('teams', [['mine', L('Mes teams', 'My teams') + ' (' + myTeams.length + ')'], ['discover', L('Découvrir', 'Discover') + ' (' + nDisc + ')']]).replace('<div class="pill-tabs">', '<div class="pill-tabs main-subnav-pills">') +
+        '<div class="courses-add"><button type="button" class="primary add-chrono-btn" data-action="team-create-toggle" aria-expanded="' + teamCreateOpen + '">+ Team</button></div>' + (teamCreateOpen ? renderCreateTeamCard() : '') + html;
       if (pillState.teams === 'discover') return html + renderTeamDiscovery(me, myTeams);
-      if (pillState.teams === 'create') return html + renderCreateTeamCard();
     }
     if (!myTeams.length) {
       html += '<div class="card"><div class="empty-state">' + tr('no_team_yet') + '</div></div>';

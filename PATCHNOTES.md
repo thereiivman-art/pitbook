@@ -2,6 +2,14 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · menus harmonisés
+
+- Carnet : Coaching devient un sous-menu, à côté de Roulages, Courses, Circuits et Teams.
+- Toutes les pages suivent le même ordre : sous-menu, onglets collés dessous, filtres, puis le bouton d'ajout (plein, sous les filtres, avec de l'air), puis le contenu.
+- Courses : Calendrier / Championnats, puis À venir / Passés / Tous, pour les courses comme pour les championnats, puis « + Course » ou « + Championnat ».
+- « + Roulage » en haut de la liste ; « + Véhicule » ; Teams : onglets Mes teams / Découvrir avec leur nombre, et « + Team » en bouton.
+- Un mot par onglet : Circuits › « Plan ».
+
 ## 29 novembre 2026 · derniers roulages dans Social
 
 - Social : la bande « Derniers roulages » sous les stories, une tuile par roulage (le tien ou celui d'un ami, même seul), du plus récent au plus ancien : tracé, date et les 3 premiers. Un toucher ouvre le récap complet ; Partager sur chaque tuile et dans le récap.
