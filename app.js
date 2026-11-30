@@ -35665,6 +35665,7 @@
     try { fixLfgDisciplineOnce(); } catch (e) {}
     try { seedTeamListOnce(FR_MOTO_TEAMS, FR_MOTO_TEAMS_KEY, L('Teams moto France créés', 'French moto teams created')); } catch (e) {}
     try { autoImportFr27Once(); } catch (e) {}
+    try { seedTeamListOnce(INT_MOTO_TEAMS, INT_MOTO_TEAMS_KEY, L('Teams moto étrangers créés', 'Foreign moto teams created')); } catch (e) {}
     ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
     var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
     if (!pending) return;
@@ -35881,6 +35882,37 @@
     ['team-18-sapeurs-pompiers', 'Team 18 Sapeurs-Pompiers', 'https://roulages.team18.net/roulages-moto/', 'Basé à Sannois (95). Roulages encadrés au Vigeant, à Pau-Arnos, Magny-Cours, au Mans et à Alcarràs.']
   ].map(function (r) { return { id: r[0], name: r[1], website: r[2], description: r[3], discipline: 'moto', country: 'FR' }; });
   var FR_MOTO_TEAMS_KEY = 'cdp-seed-fr-moto-teams-2026-11-30';
+  // Organisateurs de roulages moto hors de France (validés par Xav le 30
+  // novembre 2026) : calendrier-piste.fr (pays, site), recherches par pays.
+  var INT_MOTO_TEAMS = [
+    ['trackdays-be', 'Trackdays.be', 'BE', 'https://www.trackdays.be/fr/', 'Organisateur belge. Roulages à Mettet, et en France : Croix-en-Ternois, Carole, Les Écuyers, Mas du Clos.'],
+    ['inter-track', 'Inter Track', 'BE', 'https://www.inter-track.be/fr', 'Organisateur belge. Roulages à Mettet, Folembray, Carole, Croix-en-Ternois et Les Écuyers.'],
+    ['bikers-days', 'Bikers\' Days', 'BE', 'http://www.bikersdays.com', 'Organisé par DG Sport (Belgique). Roulages à Barcelone, Mettet, Misano, Dijon-Prenois, Le Mans et au Mugello.'],
+    ['d2rs', 'de Radiguès Rider School (D2RS)', 'BE', 'https://www.drrs-moto.com', 'École de pilotage officielle Yamaha, basée à Bruxelles. Stages encadrés, moto de location possible.'],
+    ['lux-racing-club', 'Lux Racing Club', 'LU', 'https://www.luxracingclub.com/', 'Club luxembourgeois. Roulages à Chenevières, Les Écuyers, La Ferté-Gaucher, Clastres et Lédenon.'],
+    ['trackzone', 'Trackzone', 'NL', 'https://trackzone.nl/en', 'Organisateur néerlandais. Roulages et instruction à Mettet, Meppen et Bilster Berg.'],
+    ['jmtrackriders', 'JMTrackriders', 'NL', 'https://www.jmtrackriders.com', 'Organisateur néerlandais. Roulages en Espagne, à Monteblanco.'],
+    ['promax', 'Promax', 'CH', 'http://promax-rennstrecke.com', 'Organisateur suisse. Roulages à l\'Anneau du Rhin et à Mirecourt.'],
+    ['pluss-moto-sport', 'Plüss Moto Sport', 'CH', 'https://pmotosport.com/', 'Organisateur suisse. Roulages et cours à l\'Anneau du Rhin, surtout le lundi.'],
+    ['acidtracks', 'AcidTracks', 'CH', 'https://acidtracks.ch', 'Organisateur suisse (AcidMoto.ch). Roulages à l\'Anneau du Rhin, Bresse, Magny-Cours et Lédenon.'],
+    ['riding-dream-team', 'Riding Dream Team', 'CH', 'https://www.erdete.ch', 'Organisateur suisse. Roulages à Alès.'],
+    ['fiala-motor-sports', 'Michael Fiala Motor-Sports-Club', 'AT', 'https://motor-sports.eu/', 'Club autrichien. Roulages et courses à Brno, au Pannonia-Ring et à Most.'],
+    ['speer-racing', 'Speer Racing', 'DE', 'https://www.speer-racing.de/', 'Organisateur allemand. Roulages à Hockenheim, Assen, Brno, Calafat et Rijeka.'],
+    ['bike-promotion', 'Bike Promotion', 'DE', 'https://www.bike-promotion.com/', 'Organisateur allemand. Stages et roulages à Oschersleben, au Sachsenring, à Groß Dölln et à Almería.'],
+    ['motorspeed', 'motorspeed', 'DE', 'https://www.motorspeed.de/', 'Organisateur allemand, plus de 20 ans. Roulages à l\'Anneau du Rhin et à Mirecourt, piste réservée en exclusivité.'],
+    ['racing4fun', 'Racing4Fun', 'DE', 'https://www.racing4fun.de/', 'Organisateur allemand. Roulages sur les circuits d\'Europe, dont Valence.'],
+    ['black-forest-speed-club', 'Black Forest Speed Club', 'DE', 'https://black-forest-speed-club.de/', 'Club allemand. Stages et roulages au Bilster Berg, à Hockenheim, Boxberg et Neuhausen ob Eck.'],
+    ['motor-extremo', 'Motor Extremo', 'ES', 'https://www.motorextremo.es/', 'Organisateur espagnol. Roulages et stages à Almería, Jerez, Aragón, Cartagena et Valence.'],
+    ['rossocorsa', 'RossoCorsa', 'IT', 'https://www.rossocorsaonline.com/', 'Organisateur italien. Roulages au Mugello, à Jerez et Valence.'],
+    ['racing-crew', 'Racing Crew', 'IT', 'https://racingcrew.it/', 'Organisateur italien. Roulages pour amateurs et débutants au Mugello, à Misano, Cremona et Varano.'],
+    ['motorraid', 'MotoRRaid', 'PL', 'https://mrr.bike/', 'Organisateur polonais. Roulages en Espagne : Aragón, Andalucía, Alcarràs, Jerez, Cartagena.'],
+    ['tazracing', 'TazRacing', 'AD', 'http://www.tazracing.fr', 'Organisateur andorran. Roulages à Alcarràs.'],
+    ['no-limits-trackdays', 'No Limits Trackdays', 'GB', 'https://nolimitstrackdays.com/', 'Premier organisateur britannique : plus de 350 journées au Royaume-Uni et une quarantaine en Europe.'],
+    ['msv-trackdays', 'MSV Trackdays', 'GB', 'https://bike.msvtrackdays.com/', 'Roulages moto de MotorSport Vision sur ses circuits britanniques : Brands Hatch, Donington, Snetterton, Oulton Park, Cadwell Park, Bedford.'],
+    ['track-sense', 'Track Sense', 'GB', 'https://tracksense.co.uk/', 'Organisateur britannique depuis 1995. Plus de 100 journées l\'hiver en Espagne et au Portugal, l\'été à Brno et au Slovakia Ring.'],
+    ['classic-bike-trackdays', 'Classic Bike Trackdays', 'GB', 'https://www.classicbiketrackdays.com/', 'Roulages britanniques réservés aux motos classiques.']
+  ].map(function (r) { return { id: r[0], name: r[1], country: r[2], website: r[3], description: r[4], discipline: 'moto' }; });
+  var INT_MOTO_TEAMS_KEY = 'cdp-seed-int-moto-teams-2026-11-30';
   // Calendriers 2027 des organisateurs moto français (calendrier-piste.fr,
   // relevés le 30 novembre 2026) : un par team, vérifié et importé team par team.
   var EVENT_IMPORT_FR27 = {
@@ -35959,7 +35991,7 @@
   function isHeldTeam(t) {
     if (!t) return false;
     if (t.heldForOrganizer) return true;
-    if (!HELD_TEAM_NAMES) { HELD_TEAM_NAMES = {}; FR_MOTO_TEAMS.concat(CAR_TEAMS).map(function (c) { return c.name; }).concat(['Eybis', 'Rehm Race Days', 'Riding Sensation']).forEach(function (n) { HELD_TEAM_NAMES[normTeamName(n)] = 1; }); }
+    if (!HELD_TEAM_NAMES) { HELD_TEAM_NAMES = {}; FR_MOTO_TEAMS.concat(INT_MOTO_TEAMS, CAR_TEAMS).map(function (c) { return c.name; }).concat(['Eybis', 'Rehm Race Days', 'Riding Sensation']).forEach(function (n) { HELD_TEAM_NAMES[normTeamName(n)] = 1; }); }
     return !!HELD_TEAM_NAMES[normTeamName(t.name)];
   }
   function adminAccountName() {

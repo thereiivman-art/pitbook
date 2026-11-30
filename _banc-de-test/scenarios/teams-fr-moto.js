@@ -26,6 +26,11 @@ const { chromium, BASE, openAdmin } = require('../lib');
   if (!r.leader) fail('admin Team Leader');
   if (r.dup) fail('Piste Libre doublée');
   if (r.lock !== '1') fail('verrou posé');
+  // Teams étrangers (Benelux, Suisse, Autriche, Allemagne, Espagne, Italie, Pologne, Andorre, Royaume-Uni).
+  await p.waitForFunction(() => localStorage.getItem('cdp-seed-int-moto-teams-2026-11-30') === '1', null, { timeout: 20000 }).catch(() => {});
+  const intl = await p.evaluate(() => { const t = Object.values(window.__MOCK_DATA.teams).filter(x => x.country && x.country !== 'FR'); const by = {}; t.forEach(x => { by[x.country] = (by[x.country] || 0) + 1; }); return { n: t.length, by, pro: t.every(x => x.teamPro && x.heldForOrganizer && /^https?:/.test(x.website || '')) }; });
+  console.log('teams étrangers:', intl.n, JSON.stringify(intl.by), '| PRO + site:', intl.pro);
+  if (intl.n !== 26 || !intl.pro) fail('26 teams étrangers');
   // Mes teams : sans les teams gérés pour un organisateur ; Découvrir : avec.
   await p.click('.bottom-nav-btn:nth-child(1)'); await p.waitForTimeout(300);
   await p.click('.subnav-btn[data-view="team"]'); await p.waitForTimeout(500);
@@ -35,7 +40,7 @@ const { chromium, BASE, openAdmin } = require('../lib');
   if (!/Mes teams \(\d+\)/.test(mine) || /Mes teams \((2\d)\)/.test(mine)) fail('compteur Mes teams');
   await p.click('[data-pill-group="teams"][data-pill="discover"]'); await p.waitForTimeout(500);
   const disc = await p.evaluate(() => document.body.innerText);
-  if (!/H2S Moto/.test(disc)) fail('H2S dans Découvrir');
+  if (!/H2S Moto/.test(disc) || !/No Limits Trackdays/.test(disc)) fail('H2S et No Limits dans Découvrir');
   // Ouvert depuis Découvrir : fiche de gestion (l'admin en reste Team Leader).
   await p.getByText('H2S Moto').first().click(); await p.waitForTimeout(800);
   const fiche = await p.evaluate(() => document.body.innerText);

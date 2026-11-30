@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · organisateurs moto en Europe
+
+- 26 organisateurs de roulages moto hors de France arrivent dans Teams : Belgique (Trackdays.be, Inter Track, Bikers' Days, D2RS), Luxembourg (Lux Racing Club), Pays-Bas (Trackzone, JMTrackriders), Suisse (Promax, Plüss Moto Sport, AcidTracks, Riding Dream Team), Autriche (Michael Fiala Motor-Sports-Club), Allemagne (Speer Racing, Bike Promotion, motorspeed, Racing4Fun, Black Forest Speed Club), Espagne (Motor Extremo), Italie (RossoCorsa, Racing Crew), Pologne (MotoRRaid), Andorre (TazRacing) et Royaume-Uni (No Limits Trackdays, MSV Trackdays, Track Sense, Classic Bike Trackdays).
+
 ## 30 novembre 2026 · 429 roulages 2027 et 12 nouveaux tracés
 
 - Les calendriers 2027 des organisateurs moto français sont importés : 429 roulages publics (prix, groupes, lien d'inscription), rattachés à leur team.
