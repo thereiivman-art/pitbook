@@ -7728,7 +7728,7 @@
         var inMaps = maps.some(function (m) { return ev[m] && Object.prototype.hasOwnProperty.call(ev[m], name); });
         if (!listed && !inMaps) return;
         var others = (ev.riders || []).filter(function (n) { return n !== name; });
-        if (!ev.teamId && !others.length) { jobs.push(db.collection('events').doc(ev.id).delete().catch(function () {})); return; }
+        if (!ev.teamId && !others.length) { forgetEventIds([ev.id]); jobs.push(db.collection('events').doc(ev.id).delete().catch(function () {})); return; }
         var patch = {};
         if (listed) patch.riders = others;
         maps.forEach(function (m) {
@@ -18259,7 +18259,7 @@
     if (del) del.addEventListener('click', function () {
       if (!confirm(L('Supprimer cette course et ses résultats ?', 'Delete this race and its results?'))) return;
       ov.remove(); STATE.events = (STATE.events || []).filter(function (x) { return x.id !== ev.id; }); raceOpenId = null; renderRoot();
-      db.collection('events').doc(ev.id).delete().catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err)); });
+      forgetEventIds([ev.id]); db.collection('events').doc(ev.id).delete().catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err)); });
     });
   }
   // Saisie d'un classement : on touche les pilotes dans l'ordre d'arrivée.
@@ -35414,7 +35414,7 @@
     var keys = Object.keys(eventParts);
     // Lus une fois d'abord, puis le direct, plus frais, par-dessus.
     keys.filter(function (k) { return k.indexOf('o:') === 0; }).concat(keys.filter(function (k) { return k.indexOf('o:') !== 0; })).forEach(function (k) {
-      (eventParts[k] || []).forEach(function (x) { if (!x || !x.id) return; if (!byId[x.id]) order.push(x.id); byId[x.id] = x; });
+      (eventParts[k] || []).forEach(function (x) { if (!x || !x.id || forgottenEvents[x.id]) return; if (!byId[x.id]) order.push(x.id); byId[x.id] = x; });
     });
     STATE.events = order.map(function (id) { return byId[id]; });
     eventsAfterSync();
@@ -35453,6 +35453,13 @@
       add('t' + m, col.where('teamId', 'in', teams.slice(j, j + 30)));
       add('c' + m, col.where('coTeamIds', 'array-contains-any', teams.slice(j, j + 30)));
     }
+  }
+  // Roulage supprimé : on l'oublie aussi dans les lectures à la demande.
+  var forgottenEvents = {};
+  function forgetEventIds(ids) {
+    if (!ids || !ids.length) return;
+    ids.forEach(function (id) { forgottenEvents[id] = 1; });
+    Object.keys(eventParts).forEach(function (k) { eventParts[k] = (eventParts[k] || []).filter(function (x) { return ids.indexOf(x && x.id) === -1; }); });
   }
   function scheduleEventResub() {
     if (!eventSubKey || eventSubKey === 'ALL') return;
@@ -36554,6 +36561,7 @@
     Object.keys(prevById).forEach(function (id) {
       if (!nextById[id]) {
         batch.delete(db.collection(coll).doc(id)); n++;
+        if (coll === 'events') forgetEventIds([id]);
         if (coll === 'sessions' && mySessionNotes[id]) setSessionPrivate(id, firebase.firestore.FieldValue.delete(), batch);
       }
     });
@@ -36613,6 +36621,7 @@
     if (!ops) return Promise.resolve();
     return batch.commit().catch(function (err) {
       STATE = prevState;
+      (prevState.events || []).forEach(function (e) { if (e && e.id) delete forgottenEvents[e.id]; });
       renderRoot();
       if (err && err.code === 'permission-denied') {
         canPersist = false;
