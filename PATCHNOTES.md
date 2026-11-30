@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · filtres des courses et 4 tracés
+
+- Courses : une rangée de filtres sous À venir / Passés / Tous, dans Calendrier comme dans Championnats : Toutes, Vitesse, Endurance, Classic, Amis (s'il y en a) et Inscrit (tes courses). Les compteurs suivent le filtre.
+- 4 nouveaux tracés tirés d'OpenStreetMap pour l'Endurance 25 Power : Marcillat-en-Combraille, Paray-sous-Briailles (circuit Jean Brun), Pers (Lissartel) et Escource.
+
 ## 30 novembre 2026 · championnats de France 2027
 
 - Courses › Championnats : 7 championnats de France 2027 de vitesse et d'endurance sur circuit, avec leurs 33 manches (calendrier prévisionnel FFM du 9 novembre 2026) : Superbike (FSBK), Coupes de France Promosport, Endurance, Endurance 25 Power, Classic vitesse et endurance, Vitesse Féminin, PMR Bridgestone Cup. Chaque manche indique le moto-club organisateur.

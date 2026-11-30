@@ -18169,6 +18169,25 @@
     raceOpenId = null;
     var today = dateKey(new Date()), all = racesVisible().sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : 1; });
     var canOrg = raceLedTeams().length > 0, decl = declaredChamps();
+    // Filtre (une rangée qui défile, comme la loupe) : type de championnat, entre amis, ou mes courses.
+    var meName = currentUserProfile && currentUserProfile.name, ftype = pillState.coursestype || 'tous';
+    var champTypeOf = function (name) { return /classic/i.test(name || '') ? 'classic' : /endurance/i.test(name || '') ? 'endurance' : 'vitesse'; };
+    var raceAmis = function (ev) { var t = ev.teamId && teamById(ev.teamId); return !!(t && !t.teamPro); };
+    var raceMine = function (ev) { return !!meName && (ev.riders || []).indexOf(meName) !== -1; };
+    var allRaces = all, hasAmis = all.some(raceAmis) || Object.keys(decl).some(function (k) { return decl[k].kind === 'amis'; });
+    if (ftype === 'amis' && !hasAmis) ftype = pillState.coursestype = 'tous';
+    var raceOk = function (ev) { return ftype === 'tous' || (ftype === 'amis' ? raceAmis(ev) : ftype === 'mes' ? raceMine(ev) : champTypeOf(ev.championship) === ftype); };
+    var champOk = function (k) {
+      if (ftype === 'tous') return true;
+      if (ftype === 'amis') return (decl[k] && decl[k].kind === 'amis') || allRaces.some(function (ev) { return champKeyOf(ev) === k && raceAmis(ev); });
+      if (ftype === 'mes') return allRaces.some(function (ev) { return champKeyOf(ev) === k && raceMine(ev); }) || champStandings(k).some(function (r) { return r.name === meName; });
+      return champTypeOf(k.split('|')[0]) === ftype;
+    };
+    all = all.filter(raceOk);
+    var filtersHtml = '<div class="gsearch-filters courses-filters" role="tablist">' + [['tous', L('Toutes', 'All')], ['vitesse', L('Vitesse', 'Sprint')], ['endurance', L('Endurance', 'Endurance')], ['classic', 'Classic']]
+      .concat(hasAmis ? [['amis', L('Amis', 'Friends')]] : []).concat([['mes', L('Inscrit', 'Entered')]]).map(function (f) {
+        return '<button type="button" role="tab" data-cf="' + f[0] + '" class="' + (f[0] === ftype ? 'on' : '') + '" aria-selected="' + (f[0] === ftype) + '">' + f[1] + '</button>';
+      }).join('') + '</div>';
     // Même forme que Roulages : Calendrier / Championnats collés au menu, puis À venir / Passés / Tous,
     // puis le bouton d'ajout, détaché, avec de l'air.
     var html = renderPills('courses', [['calendrier', L('Calendrier', 'Calendar')], ['championnats', L('Championnats', 'Championships')]]);
@@ -18179,16 +18198,17 @@
       if (!rs.length && !mn.length) return Number(k.split('|')[2]) >= new Date().getFullYear();
       return rs.concat(mn).some(function (ev) { return (ev.dateEnd || ev.dateStart) >= today; });
     };
-    var ckeys = {}; all.forEach(function (ev) { ckeys[champKeyOf(ev)] = 1; }); Object.keys(decl).forEach(function (k) { ckeys[k] = 1; });
+    var ckeys = {}; allRaces.forEach(function (ev) { ckeys[champKeyOf(ev)] = 1; }); Object.keys(decl).forEach(function (k) { ckeys[k] = 1; });
+    Object.keys(ckeys).forEach(function (k) { if (!champOk(k)) delete ckeys[k]; });
     var nUp = champMode ? Object.keys(ckeys).filter(champUpcoming).length : all.filter(function (ev) { return (ev.dateEnd || ev.dateStart) >= today; }).length;
     var nAll = champMode ? Object.keys(ckeys).length : all.length;
-    if (!champOpenKey || !champMode) html += renderSubPillRow('courseswhen', [['avenir', L('À venir', 'Upcoming') + ' (' + nUp + ')'], ['passes', L('Passés', 'Past') + ' (' + (nAll - nUp) + ')'], ['tous', L('Tous', 'All')]]);
+    if (!champOpenKey || !champMode) html += renderSubPillRow('courseswhen', [['avenir', L('À venir', 'Upcoming') + ' (' + nUp + ')'], ['passes', L('Passés', 'Past') + ' (' + (nAll - nUp) + ')'], ['tous', L('Tous', 'All')]]) + (allRaces.length || Object.keys(decl).length ? filtersHtml : '');
     var when = pillState.courseswhen || 'avenir';
     var addBtn = canOrg ? '<div class="courses-add">' + (champMode ? '<button type="button" class="primary add-chrono-btn add-champ-btn" data-champ-new>+ ' + L('Championnat', 'Championship') + '</button>' : '<button type="button" class="primary add-chrono-btn" data-race-new>+ ' + L('Course', 'Race') + '</button>') + '</div>' : '';
-    if (!all.length && !Object.keys(decl).length) return html + addBtn + coursesIntroHtml();
+    if (!allRaces.length && !Object.keys(decl).length) return html + addBtn + coursesIntroHtml();
     if (champMode) {
       if (champOpenKey) {
-        var st = champStandings(champOpenKey), rs = all.filter(function (ev) { return champKeyOf(ev) === champOpenKey; }), dc = decl[champOpenKey];
+        var st = champStandings(champOpenKey), rs = allRaces.filter(function (ev) { return champKeyOf(ev) === champOpenKey; }), dc = decl[champOpenKey];
         var canAdd = dc ? (isAdmin() || canManageTeam(dc.team.id)) : canOrg;
         return html + '<button type="button" class="link-btn back-link" data-champ-close>‹ ' + L('Championnats', 'Championships') + '</button>' +
           '<div class="card champ-head"><div class="courses-band" aria-hidden="true"></div><span class="season-eyebrow">' + (dc ? escapeHtml(champKindLabel(dc.kind) + ' · ' + dc.team.name) : L('Championnat', 'Championship')) + '</span><strong class="champ-title">' + escapeHtml(champLabel(champOpenKey)) + '</strong>' +
@@ -18210,7 +18230,7 @@
       var keys = {}; Object.keys(ckeys).forEach(function (k) { if (when === 'tous' || (when === 'avenir') === champUpcoming(k)) keys[k] = 1; });
       if (!Object.keys(keys).length) return html + addBtn + '<div class="card"><div class="empty-state">' + (when === 'passes' ? L('Aucun championnat terminé.', 'No finished championship.') : L('Aucun championnat à venir.', 'No upcoming championship.')) + '</div></div>';
       return html + addBtn + Object.keys(keys).sort(function (a, b) { return b.split('|')[2].localeCompare(a.split('|')[2]) || a.localeCompare(b); }).map(function (k) {
-        var st = champStandings(k), n = all.filter(function (ev) { return champKeyOf(ev) === k; }).length;
+        var st = champStandings(k), n = allRaces.filter(function (ev) { return champKeyOf(ev) === k; }).length;
         return '<button type="button" class="card champ-card" data-champ-open="' + escapeHtml(k) + '"><span class="season-eyebrow">' + plural(n, L('course', 'race'), L('courses', 'races')) + (decl[k] ? ' · ' + escapeHtml(champKindLabel(decl[k].kind)) : '') + '</span><strong class="champ-title">' + escapeHtml(champLabel(k)) + '</strong>' +
           (st.length ? '<span class="champ-leader">' + L('En tête : ', 'Leader: ') + '<b>' + escapeHtml(st[0].name) + '</b> · ' + st[0].pts + ' pts</span>' : '<span class="help-text">' + L('Pas encore de résultat', 'No result yet') + '</span>') + '<i class="mp-go" aria-hidden="true">›</i></button>';
       }).join('');
@@ -18327,11 +18347,12 @@
     draw();
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-race-open], [data-race-close], [data-race-new], [data-race-edit], [data-race-results], [data-race-join], [data-race-leave], [data-champ-open], [data-champ-close], [data-champ-new], [data-champ-manches]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('[data-race-open], [data-race-close], [data-cf], [data-race-new], [data-race-edit], [data-race-results], [data-race-join], [data-race-leave], [data-champ-open], [data-champ-close], [data-champ-new], [data-champ-manches]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     var me = currentUserProfile && currentUserProfile.name;
     if (b.hasAttribute('data-race-open')) { raceOpenId = b.getAttribute('data-race-open'); activeView = 'courses'; personView = null; renderRoot(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-race-close')) { raceOpenId = null; renderRoot(); return; }
+    if (b.hasAttribute('data-cf')) { pillState.coursestype = b.getAttribute('data-cf'); renderRoot(); return; }
     if (b.hasAttribute('data-champ-new')) return openChampForm();
     if (b.hasAttribute('data-champ-manches')) return openChampManches(b.getAttribute('data-champ-manches'));
     if (b.hasAttribute('data-race-new')) {

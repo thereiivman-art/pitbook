@@ -6390,3 +6390,8 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .gsearch-sheet .gsearch-results { flex: 1 1 auto; min-height: 0; }
 .gsearch-results > .gsearch-bar { position: sticky; top: 0; z-index: 2; background: var(--surface); margin-top: 0; padding: 0.15rem 0 0.4rem; }
 @media (min-width: 960px) { .mini-sheet.gsearch-sheet { height: min(720px, calc(100dvh - 4rem)); } .mini-sheet-overlay:has(.gsearch-sheet) { padding-top: 2rem; } }
+
+/* Courses : filtres sur une rangée qui défile (type de championnat, amis, inscrit). */
+.courses-filters { flex-wrap: nowrap; overflow-x: auto; margin: 0.55rem 0 0.15rem; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.courses-filters::-webkit-scrollbar { display: none; }
+.courses-filters button { flex: 0 0 auto; white-space: nowrap; }
