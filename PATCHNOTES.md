@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · dates des organisateurs étrangers
+
+- 84 roulages 2027 de 11 organisateurs étrangers (Trackdays.be, Lux Racing Club, Promax, Inter Track, Bikers' Days…) importés dans leurs teams, avec prix, groupes et lien d'inscription.
+- 4 nouveaux tracés tirés d'OpenStreetMap : Anneau du Rhin, Chenevières, La Ferté-Gaucher et Monteblanco.
+
 ## 30 novembre 2026 · organisateurs moto en Europe
 
 - 26 organisateurs de roulages moto hors de France arrivent dans Teams : Belgique (Trackdays.be, Inter Track, Bikers' Days, D2RS), Luxembourg (Lux Racing Club), Pays-Bas (Trackzone, JMTrackriders), Suisse (Promax, Plüss Moto Sport, AcidTracks, Riding Dream Team), Autriche (Michael Fiala Motor-Sports-Club), Allemagne (Speer Racing, Bike Promotion, motorspeed, Racing4Fun, Black Forest Speed Club), Espagne (Motor Extremo), Italie (RossoCorsa, Racing Crew), Pologne (MotoRRaid), Andorre (TazRacing) et Royaume-Uni (No Limits Trackdays, MSV Trackdays, Track Sense, Classic Bike Trackdays).

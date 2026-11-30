@@ -54,6 +54,9 @@ const { chromium, BASE, openAdmin } = require('../lib');
   if (imp.lock !== '1' || imp.h2s.length !== 13 || tot < 413) fail('import direct des calendriers');
   if (imp.h2s.some(e => e.eventVisibility !== 'public' || !e.bookingUrl)) fail('roulages publics avec lien');
   if (!(imp.by.pl > 0)) fail('Piste Libre rattaché au team existant du même nom');
+  await p.waitForFunction(() => localStorage.getItem('cdp-import-int27-2026-11-30') === '1', null, { timeout: 30000 }).catch(() => {});
+  const ii = await p.evaluate(() => { const e = Object.values(window.__MOCK_DATA.events); return { tb: e.filter(x => x.teamId === 'trackdays-be').length, lux: e.filter(x => x.teamId === 'lux-racing-club').length, lock: localStorage.getItem('cdp-import-int27-2026-11-30') }; });
+  console.log('import étranger:', JSON.stringify(ii)); if (ii.lock !== '1' || ii.tb !== 19 || ii.lux !== 15) fail('dates des teams étrangers');
   // L'outil d'import les voit déjà là.
   await openAdmin(p); await p.waitForTimeout(500);
   await p.selectOption('#evimp-preset', 'fr27_h2s-moto'); await p.waitForTimeout(300);

@@ -3721,8 +3721,9 @@
     ['Pau-Arnos', 'FR', 3.03], ['Paul Ricard', 'FR', 5.8], ['Mas du Clos', 'FR', null], ['Vaison Piste', 'FR', 1.84], ['Clastres', 'FR', null],
     ['Mirecourt', 'FR', 3.74], ['Le Luc', 'FR', 2.08], ['Les Écuyers', 'FR', 3.3], ['Circuits de Vendée', 'FR', 2.34], ['Issoire', 'FR', 2.476], ['Bourbonnais', 'FR', 2.16],
     ['Fay-de-Bretagne', 'FR', 3.08], ['Folembray', 'FR', 2.03], ['Magny Cours Club', 'FR', 2.53], ['Paul Ricard Driving Center', 'FR', 1.28],
+    ['Anneau du Rhin', 'FR', 3.53], ['Chenevières', 'FR', 3.37], ['La Ferté-Gaucher', 'FR', 3.32],
     ['Barcelone', 'ES', 4.657], ['Jerez', 'ES', 4.428], ['Valence', 'ES', 4.005], ['Aragón', 'ES', 5.077], ['Navarra', 'ES', 3.933],
-    ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Andalucía', 'ES', 4.02], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null],
+    ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Andalucía', 'ES', 4.02], ['Monteblanco', 'ES', 3.84], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null],
     ['Portimão', 'PT', 4.592], ['Estoril', 'PT', 4.182],
     ['Mugello', 'IT', 5.245], ['Misano', 'IT', 4.226], ['Imola', 'IT', 4.909], ['Vallelunga', 'IT', 4.085], ['Cremona', 'IT', 3.768], ['Varano', 'IT', 2.35],
     ['Spa-Francorchamps', 'BE', 7.004], ['Zolder', 'BE', 4.011], ['Mettet', 'BE', 2.28],
@@ -15171,7 +15172,12 @@
     'fay-de-bretagne': 'circuit-outlines/Fay-de-Bretagne.png',
     'folembray': 'circuit-outlines/Folembray.png',
     'magny cours club': 'circuit-outlines/Magny%20Cours%20Club.png',
-    'paul ricard driving center': 'circuit-outlines/Paul%20Ricard%20Driving%20Center.png'
+    'paul ricard driving center': 'circuit-outlines/Paul%20Ricard%20Driving%20Center.png',
+    'anneau du rhin': 'circuit-outlines/Anneau%20du%20Rhin.png',
+    'chenevières': 'circuit-outlines/Chenevieres.png',
+    'la ferté-gaucher': 'circuit-outlines/La%20Ferte-Gaucher.png',
+    'ferté gaucher': 'circuit-outlines/La%20Ferte-Gaucher.png',
+    'monteblanco': 'circuit-outlines/Monteblanco.png'
   };
   // Source maps of the traced outlines: circuit, Commons file, author, licence.
   // CC BY-SA maps: our outlines derived from them are shared under the same licence.
@@ -15208,7 +15214,7 @@
     ['Cremona', 'Cremona Circuit Angelo Bergamonti, San Martino Del Lago, Italy.svg', 'Vale93b', 'CC BY-SA 3.0'],
     ['Estoril', 'Estoril track map.svg', 'Will Pittenger', 'CC BY-SA 3.0'],
     ['Spa-Francorchamps', 'GrandPrix Circuit Belgium 2006.svg', 'Miljoshi', 'CC BY 2.5']
-  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center'].map(function (n) {
+  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco'].map(function (n) {
     return [n, 'tracé de la piste', 'contributeurs OpenStreetMap', 'ODbL', 'openstreetmap.org'];
   }));
   function outlineImageFor(info, circuitName) {
@@ -35666,6 +35672,7 @@
     try { seedTeamListOnce(FR_MOTO_TEAMS, FR_MOTO_TEAMS_KEY, L('Teams moto France créés', 'French moto teams created')); } catch (e) {}
     try { autoImportFr27Once(); } catch (e) {}
     try { seedTeamListOnce(INT_MOTO_TEAMS, INT_MOTO_TEAMS_KEY, L('Teams moto étrangers créés', 'Foreign moto teams created')); } catch (e) {}
+    try { autoImportInt27Once(); } catch (e) {}
     ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
     var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
     if (!pending) return;
@@ -35940,20 +35947,34 @@
   // Import direct de tous ces calendriers (et de celui de Riding Sensation),
   // demandé par Xav : depuis la session admin, une fois. Pour chaque team,
   // ses roulages sont relus en base ; même circuit et même début = déjà là.
-  var FR27_IMPORT_KEY = 'cdp-import-fr27-2026-11-30';
-  var fr27ImportBusy = false;
-  function autoImportFr27Once() {
-    try { if (localStorage.getItem(FR27_IMPORT_KEY) || !localStorage.getItem(FR_MOTO_TEAMS_KEY)) return; } catch (e) { return; }
-    if (fr27ImportBusy || !isAdmin() || !(STATE.teams || []).length) return;
-    var byNorm = function (name) { return { test: function (n) { return normTeamName(n) === normTeamName(name); } }; };
-    var jobs = Object.keys(EVENT_IMPORT_FR27).map(function (id) { return { name: EVENT_IMPORT_FR27_NAMES[id], re: byNorm(EVENT_IMPORT_FR27_NAMES[id]), text: EVENT_IMPORT_FR27[id] }; })
-      .concat([{ name: 'Riding Sensation', re: /riding\s*sensation/i, text: EVENT_IMPORT_RIDING }]);
-    var missing = jobs.filter(function (j) { return !(STATE.teams || []).some(function (t) { return j.re.test(t.name || ''); }); });
-    if (missing.length) return; // teams pas encore tous là : on réessaie plus tard
-    fr27ImportBusy = true;
+  var FR27_IMPORT_KEY = 'cdp-import-fr27-2026-11-30', INT27_IMPORT_KEY = 'cdp-import-int27-2026-11-30';
+  // Calendriers 2027 des organisateurs étrangers relevés sur calendrier-piste.fr.
+  var EVENT_IMPORT_INT27 = {
+    "acidtracks": "2027-06-06 | 2027-06-07 | Anneau du Rhin | 3 groupes | http://acidtracks.ch\n2027-07-15 | 2027-07-16 | Bresse | 4 groupes | http://acidtracks.ch\n2027-08-06 | 2027-08-08 | Magny Cours | dès 549 € · 4 groupes | http://acidtracks.ch\n2027-08-27 | 2027-08-29 | Lédenon | 4 groupes | http://acidtracks.ch",
+    "bikers-days": "2026-12-09 | 2026-12-11 | Jerez | dès 700 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-s-days-jerez/453-bikers-days-jerez-9-10-11122026.html\n2027-03-29 | 2027-03-31 | Barcelone | dès 890 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-catalunya/528-bikers-days-catalunya-29-30-31032027.html\n2027-04-10 | 2027-04-10 | Mettet | dès 150 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-mettet/544-bikers-days-mettet-10042027.html\n2027-04-11 | 2027-04-11 | Mettet | dès 150 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-mettet/545-bikers-days-mettet-11042027.html\n2027-04-19 | 2027-04-21 | Aragon | dès 720 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-aragon/531-bikers-days-aragon-19-20-21042027.html\n2027-05-15 | 2027-05-17 | Misano | dès 810 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-misano/540-bikers-days-misano-14-15-16052027.html\n2027-07-19 | 2027-07-20 | Dijon-Prenois | dès 420 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-dijon-prenois/536-bikers-days-dijon-prenois-20-21072027.html\n2027-07-22 | 2027-07-23 | Le Mans | dès 510 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-le-mans/537-bikers-days-le-mans-22-23072027.html\n2027-08-02 | 2027-08-04 | Mugello | dès 890 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-mugello/541-bikers-days-mugello-2-3-4082027.html\n2027-08-30 | 2027-08-31 | Assen | dès 540 € · 5 groupes | https://booking.dgsport.eu/fr/bikers-days-assen/530-bikers-days-assen-30-31082027.html\n2027-09-20 | 2027-09-22 | Barcelone | dès 890 € · 4 groupes | https://booking.dgsport.eu/fr/bikers-days-catalunya/534-bikers-days-catalunya-20-21-22092027.html",
+    "inter-track": "2027-04-08 | 2027-04-09 | Mettet | dès 145 € · 4 groupes | https://www.inter-track.be/fr\n2027-05-06 | 2027-05-07 | Mettet | dès 142 € · 4 groupes | https://www.inter-track.be/fr\n2027-05-15 | 2027-05-16 | Folembray | dès 99 € · 4 groupes | https://www.inter-track.be/fr\n2027-06-17 | 2027-06-20 | Mettet | dès 143 € · 4 groupes | https://www.inter-track.be/fr\n2027-07-12 | 2027-07-12 | Mettet | dès 141 € · 4 groupes | https://www.inter-track.be/fr\n2027-07-17 | 2027-07-18 | Carole | dès 139 € · 4 groupes | https://www.inter-track.be/fr\n2027-07-21 | 2027-07-22 | Mettet | dès 145 € · 4 groupes | https://www.inter-track.be/fr\n2027-07-29 | 2027-07-30 | Mettet | dès 145 € · 4 groupes | https://www.inter-track.be/fr\n2027-08-06 | 2027-08-08 | Croix-en-Ternois | dès 99 € · 4 groupes | https://www.inter-track.be/fr\n2027-08-14 | 2027-08-15 | Les Écuyers | dès 139 € · 4 groupes | https://www.inter-track.be/fr\n2027-08-26 | 2027-08-29 | Mettet | dès 136 € · 4 groupes | https://www.inter-track.be/fr\n2027-09-23 | 2027-09-26 | Mettet | dès 145 € · 4 groupes | https://www.inter-track.be/fr",
+    "jmtrackriders": "2027-01-18 | 2027-01-20 | Monteblanco | dès 630 € · 4 groupes | https://www.jmtrackriders.com/en/circuits/monteblanco",
+    "lux-racing-club": "2027-04-11 | 2027-04-11 | Lédenon | dès 165 € · 4 groupes | https://www.luxracingclub.com/trackdays/p/ledenon-11-avril-2027\n2027-04-12 | 2027-04-12 | Lédenon | dès 130 € · 4 groupes | https://www.luxracingclub.com/trackdays/p/ledenon-12-avril-2027\n2027-05-01 | 2027-05-01 | Chenevières | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/chenevieres-1er-mai-2027\n2027-05-17 | 2027-05-17 | Chenevières | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/chenevieres-17-mai-2027\n2027-06-12 | 2027-06-12 | Les Écuyers | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/les-ecuyers-12-juin-2027\n2027-06-13 | 2027-06-13 | Les Écuyers | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/les-ecuyers-13-juin-2027\n2027-06-26 | 2027-06-26 | Chenevières | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/chenevieres-26-juin-2027\n2027-07-14 | 2027-07-14 | Chenevières | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/chenevieres-14-juillet-2027\n2027-07-17 | 2027-07-17 | La Ferté-Gaucher | dès 120 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/la-ferte-gaucher-17-juillet-2027\n2027-07-18 | 2027-07-18 | La Ferté-Gaucher | dès 120 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/la-ferte-gaucher-18-juillet-2027\n2027-08-07 | 2027-08-07 | Clastres | dès 70 € · 4 groupes | https://www.luxracingclub.com/trackdays/p/clastres-7-aout-2027\n2027-08-08 | 2027-08-08 | Clastres | dès 70 € · 4 groupes | https://www.luxracingclub.com/trackdays/p/clastres-7-aout-2027\n2027-09-18 | 2027-09-18 | Les Écuyers | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/les-ecuyers-18-septembre-2027\n2027-09-19 | 2027-09-19 | Les Écuyers | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/les-ecuyers-19-septembre-2027\n2027-09-25 | 2027-09-25 | Chenevières | dès 110 € · 3 groupes | https://www.luxracingclub.com/trackdays/p/chenevieres-25-septembre-2027",
+    "promax": "2027-04-03 | 2027-04-03 | Mirecourt | dès 229 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-04-04 | 2027-04-04 | Mirecourt | dès 229 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-04-26 | 2027-04-26 | Anneau du Rhin | dès 199 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-04-27 | 2027-04-27 | Anneau du Rhin | dès 189 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-05-21 | 2027-05-21 | Anneau du Rhin | dès 199 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-05-22 | 2027-05-22 | Anneau du Rhin | dès 239 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-06-28 | 2027-06-28 | Anneau du Rhin | dès 199 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-06-29 | 2027-06-29 | Anneau du Rhin | dès 189 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-07-25 | 2027-07-25 | Anneau du Rhin | dès 239 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-08-14 | 2027-08-14 | Mirecourt | dès 229 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-08-15 | 2027-08-15 | Mirecourt | dès 229 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-09-06 | 2027-09-06 | Anneau du Rhin | dès 199 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/\n2027-09-07 | 2027-09-07 | Anneau du Rhin | dès 189 € · 3 groupes | https://www.promax-rennstrecke.com/anmeldung/",
+    "riding-dream-team": "2027-05-07 | 2027-05-08 | Alès | dès 185 € · 3 groupes | https://forms.gle/t5yZYEGwk53nzYZx7\n2027-05-08 | 2027-05-09 | Alès | dès 185 € · 3 groupes | https://forms.gle/t5yZYEGwk53nzYZx7",
+    "rossocorsa": "2027-02-05 | 2027-02-07 | Valence | dès 759 € · 5 groupes | https://www.rossocorsaonline.com/prove/detail/391?lang=en\n2027-03-05 | 2027-03-07 | Jerez | dès 759 € · 5 groupes | https://www.rossocorsaonline.com/prove/detail/393?lang=en",
+    "speer-racing": "2027-03-29 | 2027-03-29 | Hockenheim | 3 groupes | https://www.speer-racing.de/fr/toutes-les-dates/type-de-manifestation/tous/circuit/hockenheim\n2027-07-03 | 2027-07-04 | Assen | 4 groupes | https://www.speer-racing.de/fr/toutes-les-dates/type-de-manifestation/alle/circuit/assen\n2027-07-30 | 2027-08-01 | Brno | 4 groupes | https://api.pgm.speer-racing.com/storage/4108/270730-0801_brn-automotodrom-brno-br%C3%BCnn-zeitplan-timetable-speer-racing_1793084068_yulb.pdf",
+    "tazracing": "2027-02-16 | 2027-02-17 | Alcarràs | dès 450 € | http://www.tazracing.fr\n2027-02-18 | 2027-02-19 | Alcarràs | dès 450 € | http://www.tazracing.fr",
+    "trackdays-be": "2027-05-07 | 2027-05-07 | Les Écuyers | dès 149 € · 4 groupes | https://www.trackdays.be\n2027-05-08 | 2027-05-08 | Les Écuyers | dès 149 € · 4 groupes | https://www.trackdays.be\n2027-05-24 | 2027-05-24 | Croix-en-Ternois | dès 105 € · 4 groupes | https://www.trackdays.be\n2027-06-07 | 2027-06-07 | Mettet | dès 155 € · 4 groupes | https://www.trackdays.be\n2027-06-12 | 2027-06-12 | Mirecourt | dès 229 € · 3 groupes | https://www.trackdays.be\n2027-06-13 | 2027-06-13 | Mirecourt | dès 229 € · 3 groupes | https://www.trackdays.be\n2027-07-10 | 2027-07-10 | Mas du Clos | dès 150 € · 4 groupes | https://www.trackdays.be\n2027-07-11 | 2027-07-11 | Mas du Clos | dès 150 € · 4 groupes | https://www.trackdays.be\n2027-07-17 | 2027-07-17 | Les Écuyers | dès 149 € · 4 groupes | https://www.trackdays.be\n2027-07-18 | 2027-07-18 | Les Écuyers | dès 149 € · 4 groupes | https://www.trackdays.be\n2027-07-31 | 2027-07-31 | Mettet | dès 179 € · 4 groupes | https://www.trackdays.be\n2027-08-01 | 2027-08-01 | Mettet | dès 179 € · 4 groupes | https://www.trackdays.be\n2027-08-14 | 2027-08-14 | Carole | dès 139 € · 4 groupes | https://www.trackdays.be\n2027-08-15 | 2027-08-15 | Carole | dès 139 € · 4 groupes | https://www.trackdays.be\n2027-08-20 | 2027-08-20 | Croix-en-Ternois | dès 105 € · 4 groupes | https://www.trackdays.be\n2027-08-21 | 2027-08-21 | Croix-en-Ternois | dès 115 € · 4 groupes | https://www.trackdays.be\n2027-08-28 | 2027-08-28 | Mirecourt | dès 229 € · 3 groupes | https://www.trackdays.be\n2027-08-29 | 2027-08-29 | Mirecourt | dès 229 € · 3 groupes | https://www.trackdays.be\n2027-09-06 | 2027-09-06 | Mettet | dès 155 € · 4 groupes | https://www.trackdays.be"
+  };
+  var calendarImportBusy = {};
+  function teamByNormName(name) { return (STATE.teams || []).filter(function (t) { return normTeamName(t.name) === normTeamName(name); })[0] || null; }
+  // Importe une liste de calendriers [{ name, team: () => team, text }] une
+  // fois (verrou local), quand toutes les teams sont là. Pour chaque team,
+  // ses roulages sont relus en base ; même circuit et même début = déjà là.
+  function autoImportCalendarsOnce(lockKey, needKey, jobs, label) {
+    try { if (localStorage.getItem(lockKey) || (needKey && !localStorage.getItem(needKey))) return; } catch (e) { return; }
+    if (calendarImportBusy[lockKey] || !isAdmin() || !(STATE.teams || []).length) return;
+    if (jobs.some(function (j) { return !j.team(); })) return; // teams pas encore tous là : on réessaie plus tard
+    calendarImportBusy[lockKey] = true;
     var made = 0, step = '', chain = Promise.resolve();
     jobs.forEach(function (j) {
-      var team = (STATE.teams || []).filter(function (t) { return j.re.test(t.name || ''); })[0];
+      var team = j.team();
       chain = chain.then(function () { step = j.name + ' (lecture)'; return db.collection('events').where('teamId', '==', team.id).get(); }).then(function (snap) {
         var have = {}; snap.docs.forEach(function (d) { var e = d.data(); have[circuitKey(e.circuit) + '|' + e.dateStart] = 1; });
         var rows = parseEventImport(j.text, '__new__').filter(function (r) { return !r.error && !have[circuitKey(r.circuit) + '|' + r.dateStart]; });
@@ -35971,18 +35992,32 @@
       });
     });
     chain.then(function () {
-      fr27ImportBusy = false;
-      try { localStorage.setItem(FR27_IMPORT_KEY, '1'); } catch (e) {}
-      if (made) { showToast(L('Roulages 2027 importés : ', '2027 trackdays imported: ') + made, 'success'); scheduleRender(); }
+      calendarImportBusy[lockKey] = false;
+      try { localStorage.setItem(lockKey, '1'); } catch (e) {}
+      if (made) { showToast(label + ' : ' + made, 'success'); scheduleRender(); }
     }).catch(function (err) {
-      fr27ImportBusy = false;
-      showToast(L('Import des roulages 2027 : échec à l\'étape « ', '2027 trackdays import failed at « ') + step + ' » · ' + ((err && (err.code || err.message)) || ''), 'error');
+      calendarImportBusy[lockKey] = false;
+      showToast(label + ' : échec à l\'étape « ' + step + ' » · ' + ((err && (err.code || err.message)) || ''), 'error');
     });
+  }
+  // Import direct demandé par Xav (pas de vérification ligne à ligne).
+  function autoImportFr27Once() {
+    var jobs = Object.keys(EVENT_IMPORT_FR27).map(function (id) { var n = EVENT_IMPORT_FR27_NAMES[id]; return { name: n, team: function () { return teamByNormName(n); }, text: EVENT_IMPORT_FR27[id] }; })
+      .concat([{ name: 'Riding Sensation', team: function () { return (STATE.teams || []).filter(function (t) { return /riding\s*sensation/i.test(t.name || ''); })[0] || null; }, text: EVENT_IMPORT_RIDING }]);
+    autoImportCalendarsOnce(FR27_IMPORT_KEY, FR_MOTO_TEAMS_KEY, jobs, L('Roulages 2027 importés', '2027 trackdays imported'));
+  }
+  function autoImportInt27Once() {
+    var jobs = Object.keys(EVENT_IMPORT_INT27).map(function (id) { var n = (INT_MOTO_TEAMS.filter(function (c) { return c.id === id; })[0] || {}).name; return { name: n, team: function () { return teamByNormName(n); }, text: EVENT_IMPORT_INT27[id] }; });
+    autoImportCalendarsOnce(INT27_IMPORT_KEY, INT_MOTO_TEAMS_KEY, jobs, L('Roulages 2027 (étranger) importés', '2027 trackdays (abroad) imported'));
   }
   // Un calendrier par team dans l'outil d'import (Admin, ou la page du team).
   Object.keys(EVENT_IMPORT_FR27).forEach(function (id) {
     var name = EVENT_IMPORT_FR27_NAMES[id], t = FR_MOTO_TEAMS.filter(function (c) { return c.id === id; })[0] || {};
     EVENT_IMPORT_PRESETS['fr27_' + id] = { label: name + ' 2027', text: EVENT_IMPORT_FR27[id], team: new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'), newTeam: name, vis: 'public', description: t.description || '' };
+  });
+  Object.keys(EVENT_IMPORT_INT27).forEach(function (id) {
+    var t = INT_MOTO_TEAMS.filter(function (c) { return c.id === id; })[0] || {};
+    EVENT_IMPORT_PRESETS['int27_' + id] = { label: t.name + ' 2027', text: EVENT_IMPORT_INT27[id], team: { test: function (n) { return normTeamName(n) === normTeamName(t.name); } }, newTeam: t.name, vis: 'public', description: t.description || '' };
   });
   // Teams que l'admin gère en attendant leur organisateur (imports) : hors
   // de « Mes teams » et de sa page, visibles dans Découvrir comme les autres.

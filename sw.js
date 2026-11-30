@@ -12,19 +12,19 @@
 // - LIBS: third-party scripts and fonts (Firebase SDK, Google Fonts, the
 //   timesheet reader). Their URLs carry a fixed version, so a cached copy
 //   never goes stale; kept across app versions too.
-var CACHE_VERSION = 'cdp-2026113074';
+var CACHE_VERSION = 'cdp-2026113075';
 var ASSETS_VERSION = 'cdp-assets-traces-55';
 var LIBS_CACHE = 'cdp-libs-1';
 var SHELL_URLS = [
   './',
   './index.html',
-  './style.css?v=2026113074',
-  './chrono-import.js?v=2026113074',
-  './app.js?v=2026113074',
-  './theme-boot.js?v=2026113074',
-  './sw-register.js?v=2026113074',
+  './style.css?v=2026113075',
+  './chrono-import.js?v=2026113075',
+  './app.js?v=2026113075',
+  './theme-boot.js?v=2026113075',
+  './sw-register.js?v=2026113075',
   './manifest.json',
-  './firebase-config.js?v=2026113074',
+  './firebase-config.js?v=2026113075',
   './icons/favicon-32.png',
   './icons/favicon-light-32.png',
   './icons/favicon-dark-32.png',
@@ -104,6 +104,10 @@ var TRACK_URLS = [
   './circuit-outlines/Folembray.png',
   './circuit-outlines/Magny%20Cours%20Club.png',
   './circuit-outlines/Paul%20Ricard%20Driving%20Center.png',
+  './circuit-outlines/Anneau%20du%20Rhin.png',
+  './circuit-outlines/Chenevieres.png',
+  './circuit-outlines/La%20Ferte-Gaucher.png',
+  './circuit-outlines/Monteblanco.png',
   './circuit-outlines/Zolder.png'
 ];
 // Without these the page can't even start offline (index.html loads them
