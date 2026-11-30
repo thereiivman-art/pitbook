@@ -370,6 +370,49 @@ exports.renameEverywhere = fn.firestore.document('users/{uid}').onUpdate(async (
   console.log('Pseudo « ' + before.name + ' » → « ' + after.name + ' » : ' + n + ' fiche(s) mise(s) à jour.');
 });
 
+
+// ---- Annuaire léger des profils ----
+// directory/s0..s7 : { u: { <uid>: profil sans photo ni champs qui bougent
+// sans cesse } }, lu par l'appli à la place de toute la collection users.
+// directory/meta.live dit à l'appli que l'annuaire est tenu à jour ;
+// meta.complete est posé par l'admin (reconstruction depuis l'écran Admin).
+// userLightOf et dirShardOf : identiques dans app.js.
+const DIR_SHARDS = 8;
+const DIR_SKIP = { photoURL: 1, lastSeen: 1, loginStreak: 1, notifSeenAt: 1, tutorialSeen: 1 };
+function dirShardOf(uid) { let h = 0; for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0; return 's' + (h % DIR_SHARDS); }
+function userLightOf(d) {
+  const o = {};
+  Object.keys(d || {}).forEach((k) => { const v = d[k]; if (DIR_SKIP[k] || (typeof v === 'string' && v.length > 1500)) return; o[k] = v; });
+  if (o.look && typeof o.look === 'object') {
+    const lk = {}; Object.keys(o.look).forEach((k) => { const v = o.look[k]; if (k === 'coverPhoto' || (typeof v === 'string' && v.length > 1500)) return; lk[k] = v; }); o.look = lk;
+  }
+  if (d && typeof d.photoURL === 'string' && d.photoURL) o.hasPhoto = d.photoURL.length;
+  if (d && (d.loginStreak || d.lastSeen)) o.seen = 1;
+  return o;
+}
+// JSON aux clés triées : deux versions égales donnent le même texte.
+function stableJson(v) {
+  if (Array.isArray(v)) return '[' + v.map(stableJson).join(',') + ']';
+  if (v && typeof v === 'object' && !(v instanceof admin.firestore.Timestamp)) return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+exports.syncDirectory = fn.firestore.document('users/{uid}').onWrite(async (change, ctx) => {
+  const uid = ctx.params.uid, ref = db.collection('directory').doc(dirShardOf(uid));
+  const before = change.before.exists ? userLightOf(change.before.data()) : null;
+  const after = change.after.exists ? userLightOf(change.after.data()) : null;
+  // La présence (toutes les 2 min) et la série de connexions ne changent rien ici.
+  if (before && after && stableJson(before) === stableJson(after)) return null;
+  if (after) {
+    await ref.set({ at: Date.now() }, { merge: true });
+    await ref.update(new admin.firestore.FieldPath('u', uid), after);
+  } else {
+    await ref.set({ u: { [uid]: admin.firestore.FieldValue.delete() }, at: Date.now() }, { merge: true });
+  }
+  const meta = db.collection('directory').doc('meta'), m = await meta.get();
+  if (!m.exists || !m.data().live) await meta.set({ live: true, liveAt: Date.now() }, { merge: true });
+  return null;
+});
+
 // ---- Rappel le soir d'un roulage ----
 // Chaque soir à 20 h (Paris) : les inscrits d'un roulage du jour qui n'ont
 // encore saisi aucun chrono ce jour-là reçoivent « Saisis tes chronos ».

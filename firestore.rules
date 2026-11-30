@@ -1279,6 +1279,13 @@ service cloud.firestore {
     match /serviceStatus/{id} {
       allow read: if isAdmin();
     }
+    // Annuaire léger des profils (sans photo), tenu par la fonction
+    // syncDirectory ; l'admin peut le reconstruire depuis l'écran Admin.
+    // Mêmes lecteurs que les profils eux-mêmes.
+    match /directory/{id} {
+      allow read: if verified();
+      allow write: if isAdmin();
+    }
     // Comptes supprimés : copie de secours écrite par les fonctions, gardée
     // 30 jours, lue par l'admin seulement.
     match /deletedAccounts/{id} {

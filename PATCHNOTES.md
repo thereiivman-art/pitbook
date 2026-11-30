@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · profils à la demande
+
+- À l'ouverture, l'appli ne télécharge plus tous les profils avec leurs photos : un annuaire léger donne tous les comptes (pour la loupe, les mentions, les suggestions), et seuls ton profil, ceux de tes amis, abonnements et teams sont lus en entier. La photo ou la page d'un autre pilote se charge quand elle s'affiche.
+
 ## 30 novembre 2026 · admin plus léger
 
 - Le compte admin s'ouvre comme celui d'un pilote : ses roulages, chronos et abonnements seulement. Tout est lu une fois, à l'ouverture de l'écran Admin ou pour fusionner deux pilotes.

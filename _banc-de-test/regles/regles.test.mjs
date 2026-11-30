@@ -41,6 +41,7 @@ beforeEach(async () => {
     await s('teamFeed/f1', { id: 'f1', teamId: 't1', author: 'Lea', authorUid: 'lead', photoURL: 'data:image/jpeg;base64,xx', createdAt: 1 });
     await s('serviceStatus/mail', { okToday: 1 });
     await s('usageStats/chrono', { count: 3 });
+    await s('directory/s0', { u: { rider: { name: 'Rik' } } });
   });
 });
 
@@ -179,4 +180,13 @@ test('avis et suggestions : chacun les siens, l\'admin tout', async () => {
 test('emailOk : posé seulement par un compte à l\'adresse confirmée', async () => {
   await assertFails(updateDoc(doc(ctx('rider', false), 'users/rider'), { emailOk: true }));
   await assertSucceeds(updateDoc(doc(ctx('rider'), 'users/rider'), { emailOk: true }));
+});
+
+// ---- Annuaire des profils ----
+test('annuaire : lu par un compte confirmé, écrit par l\'admin seulement', async () => {
+  await assertFails(getDoc(doc(anon(), 'directory/s0')));
+  await assertFails(getDoc(doc(ctx('rider', false), 'directory/s0')));
+  await assertSucceeds(getDoc(doc(ctx('rider'), 'directory/s0')));
+  await assertFails(setDoc(doc(ctx('rider'), 'directory/s0'), { u: { rider: { name: 'Rik', pro: true } } }));
+  await assertSucceeds(setDoc(doc(ctx(ADMIN), 'directory/meta'), { complete: true }));
 });

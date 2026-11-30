@@ -6035,7 +6035,7 @@
   function renderAdminTab() {
     var asCard = function (h) { return h ? '<div class="card">' + h.replace('margin-top:1.2rem; border-top:1px solid var(--border); padding-top:0.9rem;', '') + '</div>' : ''; };
     if (allSessionsState !== 'done') ensureAllSessions();
-    ensureAllEvents(); ensureAllFollows();
+    ensureAllEvents(); ensureAllFollows(); ensureAllUsers();
     return adminStatusCardHtml() + adminActivityCardHtml() + adminDeletedAccountsHtml() + adminCircuitSuggestionsHtml() + adminReportsCardHtml() + adminBackupCardHtml() + adminTodoCardHtml() + adminMergeCardHtml() + '<div class="card admin-accounts"><h2 class="section-title">' + tr('account_management_label') + '</h2><button type="button" class="primary" id="account-manager-toggle">' + L('Ouvrir la gestion des comptes', 'Open account management') + '</button></div>' +
       renderDataFootprintCard() + renderUsageStatsCard() + renderLangStatsCard() + renderNationalityStatsCard() + asCard(renderOptionalFeaturesSection()) + asCard(renderEventImportCard()) + asCard(renderPasswordResetSection());
   }
@@ -22022,6 +22022,7 @@
     return map;
   }
   function avatarHtml(u, name) {
+    if (u && u.__light && u.hasPhoto) ensureUsers([u.name || name]);
     // L'avatar d'un team n'ouvre jamais une fiche pilote à son nom.
     if (u && u.id && !u.uid && teamById(u.id) === u) return teamAvatarRaw(u, name);
     var initial = escapeHtml((name || '?').trim().charAt(0).toUpperCase() || '?');
@@ -23613,7 +23614,7 @@
   }
   function renderPersonPageRaw() {
     var name = personView && personView.name;
-    ensurePersonEvents(name);
+    ensurePersonEvents(name); ensureUsers([name]);
     var me = currentUserProfile;
     var u = (STATE.usersByName || {})[name] || {};
     var isPilote = !u.role || u.role === 'pilote';
@@ -25444,7 +25445,7 @@
   // n'apparaissent plus.
   function accountConfirmed(n) {
     var u = (STATE.usersByName || {})[n];
-    return !!(u && u.uid && (u.emailOk || u.loginStreak || u.lastSeen));
+    return !!(u && u.uid && (u.emailOk || u.loginStreak || u.lastSeen || u.seen));
   }
   // ---- Ajoute des amis : suggestions façon Instagram, repliables ----
   function friendSuggestions(me, max) {
@@ -35381,7 +35382,7 @@
     if (!sessionSubKey || sessionSubKey === 'ALL') return;
     clearTimeout(sessionResubTimer);
     sessionResubTimer = setTimeout(function () { subscribeSessions(false); }, 300);
-    scheduleEventResub();
+    scheduleEventResub(); scheduleUserResub();
   }
   // Tout lire une fois (podium « Tous les membres »).
   function ensureAllSessions() {
@@ -35391,6 +35392,136 @@
       sessionParts.all = snap.docs.map(function (d) { return d.data(); });
       allSessionsState = 'done'; applySessionParts();
     }).catch(function () { allSessionsState = ''; });
+  }
+
+  // ---- Profils : un annuaire léger (directory/s0..s7, tenu par la fonction
+  // syncDirectory) donne tous les comptes sans leur photo ni ce qui bouge
+  // sans cesse. Les profils complets ne sont lus en direct que pour moi, mes
+  // amis, mes abonnements et mes teams ; les autres à la demande (photo
+  // affichée, page du pilote, écran Admin). Tant que l'annuaire n'est pas
+  // prêt (fonction pas déployée, règles pas publiées), on lit tout, comme avant.
+  // userLightOf : identique dans functions/index.js.
+  var DIR_SHARDS = 8;
+  var DIR_SKIP = { photoURL: 1, lastSeen: 1, loginStreak: 1, notifSeenAt: 1, tutorialSeen: 1 };
+  function dirShardOf(uid) { var h = 0; for (var i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0; return 's' + (h % DIR_SHARDS); }
+  function userLightOf(d) {
+    var o = {};
+    Object.keys(d || {}).forEach(function (k) { var v = d[k]; if (DIR_SKIP[k] || (typeof v === 'string' && v.length > 1500)) return; o[k] = v; });
+    if (o.look && typeof o.look === 'object') {
+      var lk = {}; Object.keys(o.look).forEach(function (k) { var v = o.look[k]; if (k === 'coverPhoto' || (typeof v === 'string' && v.length > 1500)) return; lk[k] = v; }); o.look = lk;
+    }
+    if (d && typeof d.photoURL === 'string' && d.photoURL) o.hasPhoto = d.photoURL.length;
+    if (d && (d.loginStreak || d.lastSeen)) o.seen = 1;
+    return o;
+  }
+  window.__pitbookUserLight = userLightOf; // banc de test : simule la fonction
+  var dirLight = null, usersFullMode = false, userParts = {}, userSubs = [], userSubKey = '', userResubTimer = null, userSubGen = 0;
+  var usersAsked = {}, userQueue = {}, userQueueTimer = null, userQueueN = 0, allUsersState = '', dirMeta = null, dirRebuilt = false;
+  function dirNeedsRebuild() { return isAdmin() && !dirRebuilt && (!dirMeta || !dirMeta.complete || Date.now() - (dirMeta.builtAt || 0) > 7 * 864e5); }
+  function applyUsers() {
+    var usersByName = {}, bikeMap = {};
+    if (dirLight) Object.keys(dirLight).forEach(function (uid) { var x = dirLight[uid]; if (x && x.name) usersByName[x.name] = Object.assign({ uid: uid, __light: 1 }, x); });
+    Object.keys(userParts).forEach(function (k) { (userParts[k] || []).forEach(function (x) { if (x && x.name) usersByName[x.name] = x; }); });
+    Object.keys(usersByName).forEach(function (n) { var x = usersByName[n]; if (x.bike) bikeMap[n] = x.bike; if (x.look && x.look.coverMedia && !x.look.coverPhoto && userCoverCache[x.uid]) x.look.coverPhoto = userCoverCache[x.uid]; });
+    riderBikeMap = bikeMap;
+    STATE.usersByName = usersByName;
+    markCoreSynced('users');
+    // One-off: every account created before the nationality field is
+    // French -- set it once, from the admin's session.
+    if (isAdmin()) {
+      var natDone = null;
+      try { natDone = localStorage.getItem('cdp-nat-fr-2026'); } catch (e) {}
+      if (!natDone) { try { localStorage.setItem('cdp-nat-fr-2026', '1'); } catch (e) {} setMissingNationalities('FR', true); }
+    }
+    scheduleRender();
+  }
+  function userDocs(snap) { return snap.docs.map(function (d) { return Object.assign({ uid: d.id }, d.data()); }); }
+  function startUsersFull() {
+    if (usersFullMode) return;
+    usersFullMode = true; dirLight = null;
+    userSubs.forEach(function (u) { try { u(); } catch (e) {} }); userSubs = []; userSubKey = 'ALL';
+    unsubscribers.push(db.collection('users').onSnapshot(function (snap) {
+      if (!usersFullMode) return;
+      userParts = { all: userDocs(snap) }; allUsersState = 'done'; applyUsers();
+      if (dirNeedsRebuild()) rebuildDirectory(userParts.all);
+    }, handleSyncError));
+  }
+  function subscribeDirectory() {
+    var first = true;
+    unsubscribers.push(db.collection('directory').onSnapshot(function (snap) {
+      if (usersFullMode) return;
+      var meta = null, light = {};
+      snap.docs.forEach(function (d) { var x = d.data() || {}; if (d.id === 'meta') meta = x; else if (x.u) Object.assign(light, x.u); });
+      dirMeta = meta;
+      if (!meta || !meta.complete || !meta.live) { startUsersFull(); return; }
+      dirLight = light;
+      if (first) { first = false; subscribeUsers(true); }
+      applyUsers();
+    }, function () { dirMeta = null; startUsersFull(); }));
+  }
+  function subscribeUsers(first) {
+    if (usersFullMode || !currentUserProfile) return;
+    var names = sessionsWantedRiders().slice(0, 300);
+    var key = names.join('|');
+    if (!first && key === userSubKey) return;
+    userSubKey = key;
+    userSubs.forEach(function (u) { try { u(); } catch (e) {} }); userSubs = [];
+    var gen = ++userSubGen, keep = {};
+    Object.keys(userParts).forEach(function (k) { if (k.indexOf('o:') === 0) keep[k] = userParts[k]; });
+    userParts = keep;
+    for (var i = 0, n = 0; i < names.length; i += 30, n++) (function (k, chunk) {
+      var u = db.collection('users').where('name', 'in', chunk).onSnapshot(function (snap) {
+        if (gen !== userSubGen) return;
+        userParts[k] = userDocs(snap); applyUsers();
+      }, handleSyncError);
+      userSubs.push(u); unsubscribers.push(u);
+    })('w' + n, names.slice(i, i + 30));
+  }
+  function scheduleUserResub() {
+    if (!userSubKey || usersFullMode) return;
+    clearTimeout(userResubTimer);
+    userResubTimer = setTimeout(function () { subscribeUsers(false); }, 300);
+  }
+  // Profils complets à la demande, groupés (30 par lecture).
+  function ensureUsers(names) {
+    if (usersFullMode || !dirLight || !db) return;
+    (names || []).forEach(function (n) {
+      if (!n || usersAsked[n]) return;
+      var u = (STATE.usersByName || {})[n]; if (!u || !u.__light) return;
+      usersAsked[n] = 1; userQueue[n] = 1;
+    });
+    if (userQueueTimer || !Object.keys(userQueue).length) return;
+    userQueueTimer = setTimeout(function () {
+      userQueueTimer = null;
+      var list = Object.keys(userQueue); userQueue = {};
+      for (var i = 0; i < list.length; i += 30) (function (chunk) {
+        var k = 'o:q' + (++userQueueN);
+        db.collection('users').where('name', 'in', chunk).get().then(function (snap) { userParts[k] = userDocs(snap); applyUsers(); })
+          .catch(function () { chunk.forEach(function (n) { delete usersAsked[n]; }); });
+      })(list.slice(i, i + 30));
+    }, 40);
+  }
+  // Tous les profils, une fois (écran Admin) ; l'admin remet l'annuaire à plat au passage.
+  function ensureAllUsers() {
+    if (allUsersState || !db) return;
+    allUsersState = 'loading';
+    db.collection('users').get().then(function (snap) {
+      allUsersState = 'done';
+      var docs = userDocs(snap);
+      if (!usersFullMode) { userParts['o:all'] = docs; applyUsers(); }
+      if (dirNeedsRebuild()) rebuildDirectory(docs);
+    }).catch(function () { allUsersState = ''; });
+  }
+  function rebuildDirectory(docs) {
+    dirRebuilt = true;
+    var shards = {}; for (var i = 0; i < DIR_SHARDS; i++) shards['s' + i] = {};
+    docs.forEach(function (d) { if (!d.uid || !d.name) return; var x = Object.assign({}, d); delete x.uid; shards[dirShardOf(d.uid)][d.uid] = userLightOf(x); });
+    var big = Object.keys(shards).filter(function (k) { return JSON.stringify(shards[k]).length > 900000; });
+    if (big.length) { showToast(L('Annuaire trop gros, pas reconstruit.', 'Directory too large, not rebuilt.'), 'error'); return; }
+    var batch = db.batch(), at = Date.now();
+    Object.keys(shards).forEach(function (k) { batch.set(db.collection('directory').doc(k), { u: shards[k], at: at }); });
+    batch.set(db.collection('directory').doc('meta'), { complete: true, builtAt: at, count: docs.length }, { merge: true });
+    batch.commit().catch(function () {});
   }
 
   // ---- Roulages : comme les chronos, on ne lit en direct que ceux qui
@@ -35934,34 +36065,8 @@
       STATE.featureVisibility = doc.exists ? doc.data() : {};
       scheduleRender();
     }, handleSyncError));
-    // Powers the chrono form's bike auto-suggest (see refreshChronoFormAux):
-    // a rider's own motorcycle, set once in "Mon profil", instead of
-    // re-typing it every time a chrono is entered.
-    unsubscribers.push(db.collection('users').onSnapshot(function (snap) {
-      var bikeMap = {}, usersByName = {};
-      snap.forEach(function (doc) {
-        var data = doc.data();
-        if (!data.name) return;
-        if (data.bike) bikeMap[data.name] = data.bike;
-        // uid (the doc's own id) isn't part of data() -- carried along
-        // here so a rename's teamMembers migration (see saveProfile) can
-        // tag the new doc with an unforgeable owner, not just a name that
-        // itself just changed.
-        usersByName[data.name] = Object.assign({ uid: doc.id }, data);
-      });
-      riderBikeMap = bikeMap;
-      Object.keys(usersByName).forEach(function (n) { var x = usersByName[n]; if (x.look && x.look.coverMedia && !x.look.coverPhoto && userCoverCache[x.uid]) x.look.coverPhoto = userCoverCache[x.uid]; });
-      STATE.usersByName = usersByName;
-      markCoreSynced('users');
-      // One-off: every account created before the nationality field is
-      // French -- set it once, from the admin's session.
-      if (isAdmin()) {
-        var natDone = null;
-        try { natDone = localStorage.getItem('cdp-nat-fr-2026'); } catch (e) {}
-        if (!natDone) { try { localStorage.setItem('cdp-nat-fr-2026', '1'); } catch (e) {} setMissingNationalities('FR', true); }
-      }
-      scheduleRender();
-    }, handleSyncError));
+    // Profils : annuaire + profils complets ciblés (voir subscribeDirectory).
+    subscribeDirectory();
     // Social/amis: two live queries (Firestore can't OR across fields in
     // one query) merged into one list -- every request either sent or
     // received by this pilote, pending or accepted. Un-friending, declining
@@ -36508,6 +36613,7 @@
     coreSyncPending = null;
     clearTimeout(sessionResubTimer); sessionSubs = []; sessionSubKey = ''; myFollowsLoaded = false; allFollowsLoaded = false; sessionParts = {}; allSessionsState = ''; sessionDatesAsked = {};
     clearTimeout(eventResubTimer); eventSubs = []; eventSubKey = ''; eventParts = {}; eventOnceAsked = {}; forgottenEvents = {}; allFollowsState = ''; seedAllLive = false;
+    clearTimeout(userResubTimer); dirLight = null; dirMeta = null; dirRebuilt = false; usersFullMode = false; userParts = {}; userSubs = []; userSubKey = ''; usersAsked = {}; userQueue = {}; allUsersState = '';
     unsubscribers.forEach(function (unsub) { unsub(); });
     unsubscribers = [];
     if (myTeamMembershipsUnsub) { myTeamMembershipsUnsub(); myTeamMembershipsUnsub = null; }

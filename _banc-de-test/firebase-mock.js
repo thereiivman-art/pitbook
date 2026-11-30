@@ -10,7 +10,25 @@
   var listeners = [];
   var muted = false, pending = null;
   function notify() { if (muted) return; if (pending) return; pending = setTimeout(function () { pending = null; listeners.forEach(function (l) { try { l(); } catch (e) { console.error(e); } }); }, 0); }
+  // Annuaire des profils (directory) : la fonction syncDirectory est simulée
+  // ici, recalculé depuis users à chaque lecture. #nodir=1 : pas d'annuaire.
+  function directoryData() {
+    if (/nodir=1/.test(location.hash) || !window.__pitbookUserLight) return {};
+    var out = { meta: { complete: true, live: true } }, users = DATA.users || {};
+    for (var i = 0; i < 8; i++) out['s' + i] = { u: {} };
+    Object.keys(users).forEach(function (uid) {
+      var h = 0; for (var j = 0; j < uid.length; j++) h = (h * 31 + uid.charCodeAt(j)) >>> 0;
+      if (users[uid] && users[uid].name) out['s' + (h % 8)].u[uid] = window.__pitbookUserLight(clone(users[uid]));
+    });
+    return out;
+  }
   function querySnap(coll, filters, lim) {
+    if (coll === 'directory') {
+      var dd = directoryData();
+      var dk = Object.keys(dd).map(function (id) { return { id: id, exists: true, data: function () { return clone(dd[id]); }, metadata: { hasPendingWrites: false } }; });
+      var rd0 = (window.__mockReads = window.__mockReads || {}); rd0.directory = rd0.directory || {}; dk.forEach(function (x) { rd0.directory[x.id] = (rd0.directory[x.id] || 0) + 1; });
+      return { docs: dk, size: dk.length, empty: !dk.length, forEach: function (f) { dk.forEach(f); }, docChanges: function () { return []; } };
+    }
     var all = DATA[coll] || {};
     var docs = Object.keys(all).filter(function (id) {
       return filters.every(function (f) {
