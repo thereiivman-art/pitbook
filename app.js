@@ -35438,7 +35438,7 @@
     eventSubs.forEach(function (u) { try { u(); } catch (e) {} });
     eventSubs = [];
     var gen = ++eventSubGen;
-    if (first) { eventOnceAsked = {}; eventParts = {}; }
+    if (first) { eventOnceAsked = {}; eventParts = {}; seedAllLive = false; }
     var keep = {}; Object.keys(eventParts).forEach(function (k) { if (k.indexOf('o:') === 0) keep[k] = eventParts[k]; });
     eventParts = keep;
     var col = db.collection('events');
@@ -35488,7 +35488,8 @@
     }).catch(function () { eventOnceAsked[key] = ''; });
   }
   // Tous les roulages, une fois : écrans admin, scripts d'initialisation.
-  function eventsComplete() { return eventSubKey === 'ALL' || eventOnceAsked.all === 'done'; }
+  var seedAllLive = false;
+  function eventsComplete() { return eventSubKey === 'ALL' || eventOnceAsked.all === 'done' || (seedAllLive && !!eventParts['o:seedall']); }
   function ensureAllEvents(then) { ensureEventsOnce('all', function (c) { return c; }, then); }
   // Quelques roulages précis, par identifiant, une fois.
   function ensureEventIds(key, ids, then) {
@@ -35514,9 +35515,16 @@
     if (!pending) return;
     var go = function () { applyEventSeedsOnce(); applyMt95Billetweb2027Once(); attachMt95OrphansOnce(); seedBcnCoOrgOnce(); seedNico2027Once(); seedMagny2027Once(); seedBcnBriefingOnce(); };
     if (eventsComplete()) { go(); return; }
+    if (seedAllLive || !eventSubKey) return;
     var today = dateKey(new Date()), dayKey = 'cdp-admin-seed-full-' + (myUid() || '');
     try { if (localStorage.getItem(dayKey) === today) return; localStorage.setItem(dayKey, today); } catch (e) { return; }
-    ensureAllEvents(go);
+    // Liste complète en direct pour cette session seulement.
+    seedAllLive = true;
+    unsubscribers.push(db.collection('events').onSnapshot(function (snap) {
+      if (!seedAllLive) return;
+      eventParts['o:seedall'] = snap.docs.map(function (d) { return d.data(); });
+      applyEventParts();
+    }, handleSyncError));
   }
   function ensureUpcomingEvents() {
     var from = dateKey(new Date(Date.now() - 7 * 864e5));
@@ -36499,7 +36507,7 @@
   function stopSync() {
     coreSyncPending = null;
     clearTimeout(sessionResubTimer); sessionSubs = []; sessionSubKey = ''; myFollowsLoaded = false; allFollowsLoaded = false; sessionParts = {}; allSessionsState = ''; sessionDatesAsked = {};
-    clearTimeout(eventResubTimer); eventSubs = []; eventSubKey = ''; eventParts = {}; eventOnceAsked = {}; forgottenEvents = {}; allFollowsState = '';
+    clearTimeout(eventResubTimer); eventSubs = []; eventSubKey = ''; eventParts = {}; eventOnceAsked = {}; forgottenEvents = {}; allFollowsState = ''; seedAllLive = false;
     unsubscribers.forEach(function (unsub) { unsub(); });
     unsubscribers = [];
     if (myTeamMembershipsUnsub) { myTeamMembershipsUnsub(); myTeamMembershipsUnsub = null; }
