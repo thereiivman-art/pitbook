@@ -18,12 +18,15 @@
         if (f[1] === '==') return v === f[2];
         if (f[1] === 'in') return f[2].indexOf(v) !== -1;
         if (f[1] === 'array-contains') return Array.isArray(v) && v.indexOf(f[2]) !== -1;
+        if (f[1] === 'array-contains-any') return Array.isArray(v) && v.some(function (x) { return f[2].indexOf(x) !== -1; });
         if (f[1] === '>=') return v >= f[2];
         if (f[1] === '<=') return v <= f[2];
         return true;
       });
     }).map(function (id) { return docSnap(coll, id); });
     if (lim) docs = docs.slice(0, lim);
+    // Documents lus, par collection (mesure du chargement ciblé).
+    var rd = (window.__mockReads = window.__mockReads || {}); rd[coll] = rd[coll] || {}; docs.forEach(function (x) { rd[coll][x.id] = (rd[coll][x.id] || 0) + 1; });
     return { docs: docs, size: docs.length, empty: !docs.length, forEach: function (f) { docs.forEach(f); }, docChanges: function () { return docs.map(function (d) { return { type: 'added', doc: d }; }); } };
   }
   function query(coll, filters, lim) {

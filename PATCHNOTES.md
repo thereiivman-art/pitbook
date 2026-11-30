@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · ouverture plus légère
+
+- À l'ouverture, l'appli ne lit plus tous les roulages : seulement les tiens, ceux de tes teams et teams suivies, et ceux de tes amis et abonnements. Les autres arrivent quand tu en as besoin (loupe, Découvrir, page d'un circuit, d'un team ou d'un pilote, lien direct). Moins de lectures, prêt pour l'arrivée des teams et championnats.
+
 ## 30 novembre 2026 · loupe fixe
 
 - La loupe s'ouvre en haut, toujours à la même hauteur : le champ et les filtres ne bougent plus quand on change de filtre ou qu'il y a peu de résultats ; seuls les résultats défilent, les filtres restent visibles.

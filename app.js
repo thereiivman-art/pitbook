@@ -9413,6 +9413,7 @@
     return u ? '<a class="lap-video-link" data-yt="1" href="' + escapeHtml(u) + '" target="_blank" rel="noopener" title="' + escapeHtml(L('Un tour de piste en vidéo', 'A lap of the track on video')) + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' + L('Vidéo', 'Video') + '</a>' : '';
   }
   function renderCircuitTab() {
+    ensureCircuitEvents(selectedCircuit);
     var circuits = allCircuits();
     if (!circuits.length) {
       return '<div class="card"><div class="empty-state">' + (coreDataLoading() ? tr('loading') : tr('circuit_none_yet')) + '</div></div>';
@@ -10821,7 +10822,7 @@
   // opens this same page.
   function openEventPage(id) {
     var ev = eventsList().filter(function (e) { return e.id === id; })[0];
-    if (!ev) return;
+    if (!ev) { ensureEventById(id, function () { if (eventsList().some(function (e) { return e.id === id; })) openEventPage(id); }); return; }
     selectEvent(id);
     var today = dateKey(new Date());
     var day = (today >= ev.dateStart && today <= (ev.dateEnd || ev.dateStart)) ? today : ev.dateStart;
@@ -13964,6 +13965,7 @@
     }).sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : a.dateStart > b.dateStart ? 1 : 0; });
   }
   function renderPublicTrackdays() {
+    ensureUpcomingEvents();
     var me = currentUserProfile && currentUserProfile.name, fold = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
     var all = publicTrackdays(), q = fold(outingSearch).split(/\s+/).filter(Boolean);
     var list = all.filter(function (ev) {
@@ -17586,6 +17588,7 @@
     // isMyEventForList, which is what now keeps it out of "À venir"
     // instead). Only actually leading the Team, or already being on the
     // roster, takes an event off this list.
+    ensureUpcomingEvents();
     var candidates = (STATE.events || []).filter(function (ev) {
       if (!ev.teamId || isLeaderOfTeam(ev.teamId)) return false;
       if (!trackdayCatOk(disciplineOf(ev))) return false; // Moto, Voiture ou les deux (par défaut ce que je roule)
@@ -18045,6 +18048,7 @@
   // Manche « roulage » d'un championnat : classement au meilleur tour des inscrits sur ces dates.
   function rouManchesOf(key) {
     var dc = declaredChamps()[key]; if (!dc) return [];
+    (dc.c.eventIds || []).forEach(function (id) { if (!(STATE.events || []).some(function (e) { return e.id === id; })) ensureEventById(id); });
     return (dc.c.eventIds || []).map(function (id) { return eventsList().filter(function (e) { return e.id === id; })[0]; }).filter(Boolean)
       .sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : 1; });
   }
@@ -18126,6 +18130,7 @@
         : (engaged ? '<span class="race-engaged">' + L('Engagé', 'Entered') + '</span>' : '<span class="help-text">' + plural((ev.riders || []).length, L('engagé', 'entry'), L('engagés', 'entries')) + '</span>')) + '</span></button>';
   }
   function renderCoursesTab() {
+    ensureRaceEvents();
     if (raceOpenId && raceById(raceOpenId)) return renderRacePage(raceById(raceOpenId));
     raceOpenId = null;
     var today = dateKey(new Date()), all = racesVisible().sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : 1; });
@@ -22447,6 +22452,7 @@
     });
   }
   function renderTeamShowcase(t, l, isMember) {
+    if (t) ensureTeamEvents(t.id);
     var html = '', today = dateKey(new Date()), evs = teamEvents(t);
     var followers = ((STATE.teamFollowersByTeam || {})[t.id] || []).length;
     var memberCount = (membersOfTeam(t.id).length || t.memberCount || (myRoleInTeam(t.id) ? 1 : 0));
@@ -23240,6 +23246,7 @@
     return best;
   }
   function renderTeamSeasons(t, l, canShare) {
+    if (t) ensureTeamEvents(t.id);
     var years = teamSeasonYears(t), key = 'team:' + t.id;
     if (!years.length) return '<div class="card"><div class="empty-state">' + L('Pas encore de roulage au calendrier du team.', 'No trackday on the team calendar yet.') + '</div></div>';
     var year = seasonYear[key] && years.indexOf(seasonYear[key]) !== -1 ? seasonYear[key] : years[0];
@@ -23605,6 +23612,7 @@
   }
   function renderPersonPageRaw() {
     var name = personView && personView.name;
+    ensurePersonEvents(name);
     var me = currentUserProfile;
     var u = (STATE.usersByName || {})[name] || {};
     var isPilote = !u.role || u.role === 'pilote';
@@ -24254,6 +24262,7 @@
     closeSearchInline();
   }, true);
   function openGlobalSearch() {
+    ensureUpcomingEvents(); ensureRaceEvents();
     var me = currentUserProfile; if (!me) return;
     gsearchStartFromPage();
     if (isDesktopNav()) { gsearchInline.open = true; renderRoot(); return; }
@@ -35363,6 +35372,7 @@
     if (!sessionSubKey || sessionSubKey === 'ALL') return;
     clearTimeout(sessionResubTimer);
     sessionResubTimer = setTimeout(function () { subscribeSessions(false); }, 300);
+    scheduleEventResub();
   }
   // Tout lire une fois (podium « Tous les membres »).
   function ensureAllSessions() {
@@ -35372,6 +35382,112 @@
       sessionParts.all = snap.docs.map(function (d) { return d.data(); });
       allSessionsState = 'done'; applySessionParts();
     }).catch(function () { allSessionsState = ''; });
+  }
+
+  // ---- Roulages : comme les chronos, on ne lit en direct que ceux qui
+  // servent (les miens, ceux de mes teams et teams suivies, ceux de mes amis
+  // et abonnements, ceux que j'organise). Le reste (à venir pour Découvrir et
+  // la loupe, un circuit, un team, un profil, un lien) est lu une fois, à la
+  // demande. L'admin garde tout en direct.
+  var eventParts = {}, eventSubs = [], eventSubKey = '', eventResubTimer = null, eventSubGen = 0;
+  var eventOnceAsked = {};
+  function eventsTeamsCacheKey() { return 'cdp-ev-teams-' + (myUid() || ''); }
+  function eventsWantedTeams() {
+    var set = {};
+    (STATE.myTeamMemberships || []).forEach(function (m) { if (m && m.teamId) set[m.teamId] = 1; });
+    (STATE.myFollowedTeams || []).forEach(function (id) { if (id) set[id] = 1; });
+    if (!myFollowsLoaded) { try { (JSON.parse(localStorage.getItem(eventsTeamsCacheKey()) || '[]') || []).forEach(function (id) { if (typeof id === 'string') set[id] = 1; }); } catch (e) {} }
+    var out = Object.keys(set).sort();
+    if (myFollowsLoaded) { try { localStorage.setItem(eventsTeamsCacheKey(), JSON.stringify(out.slice(0, 300))); } catch (e) {} }
+    return out;
+  }
+  function eventsAfterSync() {
+    if (isAdmin()) { applyEventSeedsOnce(); applyMt95Billetweb2027Once(); attachMt95OrphansOnce(); seedCarTeamsOnce(); seedChampionshipsOnce(); seedBcnCoOrgOnce(); fixLfgDisciplineOnce(); seedNico2027Once(); seedMagny2027Once(); seedBcnBriefingOnce(); }
+    scheduleSessionResub();
+    maybeNotifyEndedEvents();
+    markCoreSynced('events');
+    try { maybeNotifyFriendActivity(); } catch (e) {}
+    scheduleRender();
+  }
+  function applyEventParts() {
+    var byId = {}, order = [];
+    var keys = Object.keys(eventParts);
+    // Lus une fois d'abord, puis le direct, plus frais, par-dessus.
+    keys.filter(function (k) { return k.indexOf('o:') === 0; }).concat(keys.filter(function (k) { return k.indexOf('o:') !== 0; })).forEach(function (k) {
+      (eventParts[k] || []).forEach(function (x) { if (!x || !x.id) return; if (!byId[x.id]) order.push(x.id); byId[x.id] = x; });
+    });
+    STATE.events = order.map(function (id) { return byId[id]; });
+    eventsAfterSync();
+  }
+  function subscribeEvents(first) {
+    var full = !currentUserProfile || isAdmin();
+    var riders = full ? [] : sessionsWantedRiders(), teams = full ? [] : eventsWantedTeams();
+    if (!full && (riders.length > 300 || teams.length > 300)) full = true;
+    var key = full ? 'ALL' : riders.join('|') + '#' + teams.join('|');
+    if (!first && key === eventSubKey) return;
+    eventSubKey = key;
+    eventSubs.forEach(function (u) { try { u(); } catch (e) {} });
+    eventSubs = [];
+    var gen = ++eventSubGen;
+    if (first) { eventOnceAsked = {}; eventParts = {}; }
+    var keep = {}; Object.keys(eventParts).forEach(function (k) { if (k.indexOf('o:') === 0) keep[k] = eventParts[k]; });
+    eventParts = keep;
+    var col = db.collection('events');
+    var add = function (k, q) {
+      var u = q.onSnapshot(function (snap) {
+        if (gen !== eventSubGen) return;
+        eventParts[k] = snap.docs.map(function (d) { return d.data(); });
+        applyEventParts();
+      }, handleSyncError);
+      eventSubs.push(u); unsubscribers.push(u);
+    };
+    if (full) {
+      add('all', col);
+      return;
+    }
+    var me = currentUserProfile.name, others = riders.filter(function (n) { return n !== me; });
+    add('me', col.where('riders', 'array-contains', me));
+    add('org', col.where('organizer', '==', me));
+    for (var i = 0, n = 0; i < others.length; i += 30, n++) add('f' + n, col.where('riders', 'array-contains-any', others.slice(i, i + 30)));
+    for (var j = 0, m = 0; j < teams.length; j += 30, m++) {
+      add('t' + m, col.where('teamId', 'in', teams.slice(j, j + 30)));
+      add('c' + m, col.where('coTeamIds', 'array-contains-any', teams.slice(j, j + 30)));
+    }
+  }
+  function scheduleEventResub() {
+    if (!eventSubKey || eventSubKey === 'ALL') return;
+    clearTimeout(eventResubTimer);
+    eventResubTimer = setTimeout(function () { subscribeEvents(false); }, 300);
+  }
+  // Lecture unique, gardée pour la session : clé, requête, puis (option) suite.
+  function ensureEventsOnce(key, makeQuery, then) {
+    if (!db || eventSubKey === 'ALL' || !eventSubKey) { if (then) then(); return; }
+    if (eventOnceAsked[key]) { if (then && eventOnceAsked[key] === 'done') then(); return; }
+    eventOnceAsked[key] = 'loading';
+    makeQuery(db.collection('events')).get().then(function (snap) {
+      eventOnceAsked[key] = 'done';
+      eventParts['o:' + key] = (snap.docs || []).map(function (d) { return d.data ? d.data() : null; }).filter(Boolean);
+      applyEventParts();
+      if (then) then();
+    }).catch(function () { eventOnceAsked[key] = ''; });
+  }
+  function ensureUpcomingEvents() {
+    var from = dateKey(new Date(Date.now() - 7 * 864e5));
+    ensureEventsOnce('up', function (c) { return c.where('dateStart', '>=', from); });
+  }
+  function ensureRaceEvents() { ensureEventsOnce('races', function (c) { return c.where('kind', '==', 'course'); }); }
+  function ensureCircuitEvents(name) { if (name) ensureEventsOnce('cir:' + name, function (c) { return c.where('circuit', '==', name); }); }
+  function ensureTeamEvents(id) { if (id) ensureEventsOnce('team:' + id, function (c) { return c.where('teamId', '==', id); }); }
+  function ensurePersonEvents(name) { if (name) ensureEventsOnce('p:' + name, function (c) { return c.where('riders', 'array-contains', name); }); }
+  function ensureEventById(id, then) {
+    if (!id || !db) return;
+    if (eventSubKey === 'ALL' || !eventSubKey) return;
+    if (eventOnceAsked['id:' + id]) return;
+    eventOnceAsked['id:' + id] = 'loading';
+    db.collection('events').doc(id).get().then(function (d) {
+      eventOnceAsked['id:' + id] = 'done';
+      if (d && d.exists) { eventParts['o:id:' + id] = [d.data()]; applyEventParts(); if (then) then(); }
+    }).catch(function () { eventOnceAsked['id:' + id] = ''; });
   }
   // Un roulage où je n'étais pas : les chronos de ce jour-là, une fois.
   function ensureSessionsForDate(date) {
@@ -35720,15 +35836,7 @@
     mySetups = null; // reload this account's private setups
     coreSyncPending = new Set(CORE_SYNC_KEYS);
     subscribeSessions(true);
-    unsubscribers.push(db.collection('events').onSnapshot(function (snap) {
-      STATE.events = snap.docs.map(function (d) { return d.data(); });
-      if (isAdmin()) { applyEventSeedsOnce(); applyMt95Billetweb2027Once(); attachMt95OrphansOnce(); seedCarTeamsOnce(); seedChampionshipsOnce(); seedBcnCoOrgOnce(); fixLfgDisciplineOnce(); seedNico2027Once(); seedMagny2027Once(); seedBcnBriefingOnce(); }
-      scheduleSessionResub();
-      maybeNotifyEndedEvents();
-      markCoreSynced('events');
-      try { maybeNotifyFriendActivity(); } catch (e) {}
-      scheduleRender();
-    }, handleSyncError));
+    subscribeEvents(true);
     unsubscribers.push(db.collection('circuits').onSnapshot(function (snap) {
       var map = {};
       snap.docs.forEach(function (d) {
