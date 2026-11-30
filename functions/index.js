@@ -396,7 +396,16 @@ function stableJson(v) {
   if (v && typeof v === 'object' && !(v instanceof admin.firestore.Timestamp)) return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}';
   return JSON.stringify(v === undefined ? null : v);
 }
+// meta.live : posé dès le premier passage (même sans changement), une fois par instance.
+let dirLiveSet = false;
+async function markDirLive() {
+  if (dirLiveSet) return;
+  const meta = db.collection('directory').doc('meta'), m = await meta.get();
+  if (!m.exists || !m.data().live) await meta.set({ live: true, liveAt: Date.now() }, { merge: true });
+  dirLiveSet = true;
+}
 exports.syncDirectory = fn.firestore.document('users/{uid}').onWrite(async (change, ctx) => {
+  await markDirLive();
   const uid = ctx.params.uid, ref = db.collection('directory').doc(dirShardOf(uid));
   const before = change.before.exists ? userLightOf(change.before.data()) : null;
   const after = change.after.exists ? userLightOf(change.after.data()) : null;
@@ -408,8 +417,6 @@ exports.syncDirectory = fn.firestore.document('users/{uid}').onWrite(async (chan
   } else {
     await ref.set({ u: { [uid]: admin.firestore.FieldValue.delete() }, at: Date.now() }, { merge: true });
   }
-  const meta = db.collection('directory').doc('meta'), m = await meta.get();
-  if (!m.exists || !m.data().live) await meta.set({ live: true, liveAt: Date.now() }, { merge: true });
   return null;
 });
 
