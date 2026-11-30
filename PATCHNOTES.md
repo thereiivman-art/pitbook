@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · loupe fixe
+
+- La loupe s'ouvre en haut, toujours à la même hauteur : le champ et les filtres ne bougent plus quand on change de filtre ou qu'il y a peu de résultats ; seuls les résultats défilent, les filtres restent visibles.
+
 ## 30 novembre 2026 · loupe plus claire
 
 - La loupe ne passe plus sous la barre d'état du téléphone (heure, réseau).

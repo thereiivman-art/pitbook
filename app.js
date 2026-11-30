@@ -24219,6 +24219,7 @@
   function gsearchFill(box, qText, onPick) {
     var r = gsearchBuild(qText);
     box.innerHTML = r.html;
+    var qIn = document.getElementById('gsearch-q'); if (qIn) qIn.placeholder = gsearchPlaceholder();
     box.querySelectorAll('[data-gs-type]').forEach(function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); }); b.addEventListener('click', function () { gsearchOpts.type = b.getAttribute('data-gs-type'); gsearchFill(box, qText, onPick); }); });
     box.querySelectorAll('[data-gs-adv]').forEach(function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); }); b.addEventListener('click', function () { gsearchOpts.adv = !gsearchOpts.adv; gsearchFill(box, qText, onPick); }); });
     box.querySelectorAll('[data-gs-sort]').forEach(function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); }); b.addEventListener('click', function () { gsearchOpts.sort = gsearchOpts.sort === 'asc' ? 'desc' : 'asc'; gsearchFill(box, qText, onPick); }); });

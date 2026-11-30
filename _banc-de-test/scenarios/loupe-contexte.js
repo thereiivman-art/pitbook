@@ -14,6 +14,11 @@ const { chromium, BASE } = require('../lib');
   await open(); const c = await state(); console.log('depuis Courses:', c);
   if (!/^course \| Courses \| \d+/i.test(c) || /\| 0$/.test(c)) fail('filtre Courses, liste sans taper');
   await p.screenshot({ path: __dirname + '/../.sortie/loupe-courses.png' });
+  // Le champ reste à la même place quel que soit le filtre (fenêtre de hauteur fixe).
+  const top = () => p.evaluate(() => Math.round(document.getElementById('gsearch-q').getBoundingClientRect().top));
+  const t0 = await top(); const tops = [];
+  for (const f of ['all', 'person', 'photo', 'event', 'course']) { await p.click('[data-gs-type="' + f + '"]'); await p.waitForTimeout(200); tops.push(await top()); }
+  console.log('champ fixe:', t0, tops.join(',')); if (tops.some(x => Math.abs(x - t0) > 1)) fail('le champ bouge avec les filtres');
   await p.fill('#gsearch-q', 'Nogaro'); await p.waitForTimeout(300);
   const n = await p.$$eval('.gsearch-row', e => e.map(x => x.innerText.replace(/\n+/g, ' ')).join(' ; ')); console.log('Nogaro:', n); if (!/Nogaro/i.test(n)) fail('course trouvée');
   await p.click('.gsearch-row'); await p.waitForTimeout(500);

@@ -6383,3 +6383,10 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .gsearch-bar .gsearch-filters button { flex: 0 0 auto; white-space: nowrap; padding: 0.35rem 0.8rem; }
 .gsearch-bar .gsearch-sort { flex: 0 0 auto; width: 2.2rem; height: 2.2rem; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-muted); cursor: pointer; }
 .gsearch-results .gsearch-title { margin-top: 0.4rem; }
+/* Loupe fixe : collée en haut (sous la zone sûre), hauteur constante ; le champ et les
+   filtres ne bougent plus, seuls les résultats défilent. */
+.mini-sheet-overlay:has(.gsearch-sheet) { align-items: flex-start; }
+.mini-sheet.gsearch-sheet { height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 2rem); margin-bottom: 0; }
+.gsearch-sheet .gsearch-results { flex: 1 1 auto; min-height: 0; }
+.gsearch-results > .gsearch-bar { position: sticky; top: 0; z-index: 2; background: var(--surface); margin-top: 0; padding: 0.15rem 0 0.4rem; }
+@media (min-width: 960px) { .mini-sheet.gsearch-sheet { height: min(720px, calc(100dvh - 4rem)); } .mini-sheet-overlay:has(.gsearch-sheet) { padding-top: 2rem; } }
