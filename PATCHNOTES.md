@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 30 novembre 2026 · championnats de France 2027
+
+- Courses › Championnats : 7 championnats de France 2027 de vitesse et d'endurance sur circuit, avec leurs 33 manches (calendrier prévisionnel FFM du 9 novembre 2026) : Superbike (FSBK), Coupes de France Promosport, Endurance, Endurance 25 Power, Classic vitesse et endurance, Vitesse Féminin, PMR Bridgestone Cup. Chaque manche indique le moto-club organisateur.
+
 ## 30 novembre 2026 · dates des organisateurs étrangers
 
 - 84 roulages 2027 de 11 organisateurs étrangers (Trackdays.be, Lux Racing Club, Promax, Inter Track, Bikers' Days…) importés dans leurs teams, avec prix, groupes et lien d'inscription.

@@ -35673,6 +35673,7 @@
     try { autoImportFr27Once(); } catch (e) {}
     try { seedTeamListOnce(INT_MOTO_TEAMS, INT_MOTO_TEAMS_KEY, L('Teams moto étrangers créés', 'Foreign moto teams created')); } catch (e) {}
     try { autoImportInt27Once(); } catch (e) {}
+    try { seedFfm27RacesOnce(); } catch (e) {}
     ensureEventIds('seedids', CAR_EVENTS.concat(CHAMP_RACES).map(function (e) { return e.id; }), function () { seedCarTeamsOnce(); seedChampionshipsOnce(); });
     var pending = [EVENT_SEEDS_KEY, MT95_BW_KEY, MT95_ORPHANS_KEY, BCN_COORG_KEY, NICO_2027_KEY, MT95_MAGNY_KEY, BCN_BRIEFING_KEY].some(function (k) { try { return !localStorage.getItem(k); } catch (e) { return false; } });
     if (!pending) return;
@@ -36095,6 +36096,59 @@
       organizer: r[4], practicalInfo: 'Manche ' + (i + 1) + ' sur 6 du Championnat de France Moto4, au sein du FSBK : la catégorie des jeunes pilotes de 13 à 15 ans. Organisation : ' + r[4] + '. ' + FSBK27,
       bookingUrl: 'https://www.fsbk.fr/calendrier/' };
   });
+  // Championnats de France de vitesse et d'endurance sur circuit 2027
+  // (étape 2) : calendrier prévisionnel de la FFM du 9 novembre 2026, sous
+  // réserve de modification. Une course par manche ; les manches « à
+  // confirmer » sans date ne sont pas créées. Moto4 : voir CHAMP_RACES.
+  var FFM27_NOTE = 'Calendrier prévisionnel de la FFM du 9 novembre 2026, sous réserve de modification.';
+  var FFM27_CHAMPS = [
+    ['fsbk', 'Championnat de France Superbike (FSBK)', ['Q', 'C1', 'C2'], 'https://www.fsbk.fr/calendrier/', [
+      ['2027-03-18', '2027-03-21', 'Le Mans', 'ASM ACO'], ['2027-04-30', '2027-05-02', 'Lédenon', 'MC Lédenon'], ['2027-05-28', '2027-05-30', 'Nogaro', 'ASM Armagnac Bigorre'],
+      ['2027-07-30', '2027-08-01', 'Pau-Arnos', 'MC Pau Arnos'], ['2027-08-27', '2027-08-29', 'Anneau du Rhin', 'MC Anneau du Rhin'], ['2027-09-30', '2027-10-03', 'Magny Cours', 'MC Nevers et de la Nièvre']]],
+    ['promo', 'Coupes de France Promosport', ['Q', 'C1', 'C2'], 'https://www.ffmoto.org/', [
+      ['2027-04-24', '2027-04-25', 'Nogaro', 'ASM Armagnac Bigorre'], ['2027-06-19', '2027-06-20', 'Carole', 'MC Motors Events'], ['2027-07-10', '2027-07-11', 'Pau-Arnos', 'MC Pau Arnos'],
+      ['2027-08-21', '2027-08-22', 'Lédenon', 'MC Lédenon'], ['2027-09-30', '2027-10-03', 'Magny Cours', 'MC Nevers et de la Nièvre']]],
+    ['fem', 'Championnat de France Vitesse Féminin', ['Q', 'C1', 'C2'], 'https://www.ffmoto.org/', [
+      ['2027-04-24', '2027-04-25', 'Nogaro', 'ASM Armagnac Bigorre'], ['2027-07-10', '2027-07-11', 'Pau-Arnos', 'MC Pau Arnos'], ['2027-10-02', '2027-10-03', 'Magny Cours', 'MC Nevers et de la Nièvre']]],
+    ['endu', 'Championnat de France d\'Endurance', ['Essais', 'Course'], 'https://www.ffmoto.org/', [
+      ['2027-04-03', '2027-04-04', 'Magny Cours', 'Endurance Events'], ['2027-07-31', '2027-08-01', 'Paul Ricard', 'Endurance Events'],
+      ['2027-09-11', '2027-09-12', 'Le Vigeant', 'Endurance Events'], ['2027-10-09', '2027-10-10', 'Dijon-Prenois', 'Endurance Events']]],
+    ['endu25', 'Championnat de France Endurance 25 Power', ['Essais', 'Course'], 'https://www.ffmoto.org/', [
+      ['2027-03-27', '2027-03-28', 'Vaison Piste', 'Moto Sport 71'], ['2027-04-17', '2027-04-18', 'Pers', 'LMAURA'], ['2027-05-08', '2027-05-09', 'Marcillat-en-Combraille', 'AMRP'],
+      ['2027-06-05', '2027-06-06', 'Le Creusot', 'Racing Mob Creusotin'], ['2027-07-10', '2027-07-11', 'Paray-sous-Briailles', 'MCSP'], ['2027-09-11', '2027-09-12', 'Escource', 'MC Motor Landes']]],
+    ['classic', 'Championnat de France Classic vitesse et endurance', ['Q', 'C1', 'C2'], 'https://www.ffmoto.org/', [
+      ['2027-04-24', '2027-04-25', 'Croix-en-Ternois', 'ASM de Croix-en-Ternois'], ['2027-05-22', '2027-05-23', 'Carole', 'MC Motors Events'], ['2027-07-03', '2027-07-04', 'Alès', 'MC Pôle Mécanique'],
+      ['2027-08-28', '2027-08-29', 'Pau-Arnos', 'MC Pau Arnos'], ['2027-09-11', '2027-09-12', 'Lédenon', 'MC Lédenon']]],
+    ['pmr', 'Championnat de France PMR Bridgestone Cup', ['Q', 'C1', 'C2'], 'https://www.ffmoto.org/', [
+      ['2027-04-24', '2027-04-25', 'Nogaro', 'ASM Armagnac Bigorre'], ['2027-06-19', '2027-06-20', 'Carole', 'MC Motors Events'], ['2027-07-10', '2027-07-11', 'Pau-Arnos', 'MC Pau Arnos'],
+      ['2027-08-21', '2027-08-22', 'Lédenon', 'MC Lédenon']]]
+  ];
+  var FFM27_RACES = [];
+  FFM27_CHAMPS.forEach(function (c) {
+    c[4].forEach(function (r, i) {
+      FFM27_RACES.push({ id: 'ffm27-' + c[0] + '-' + (i + 1), kind: 'course', championship: c[1], category: '', circuit: r[2], dateStart: r[0], dateEnd: r[1],
+        raceSessions: c[2], eventVisibility: 'ouvert', riders: [], results: {}, note: 'Manche ' + (i + 1) + ' · FFM', organizer: r[3], bookingUrl: c[3],
+        practicalInfo: 'Manche ' + (i + 1) + ' sur ' + c[4].length + ' du ' + c[1] + '. Organisation : ' + r[3] + '. ' + FFM27_NOTE });
+    });
+  });
+  var FFM27_RACES_KEY = 'cdp-seed-ffm27-races-2026-11-30';
+  var ffm27Busy = false;
+  // Crée les manches manquantes (lues une par une : une manche déjà là n'est pas touchée).
+  function seedFfm27RacesOnce() {
+    try { if (localStorage.getItem(FFM27_RACES_KEY)) return; } catch (e) { return; }
+    if (ffm27Busy || !isAdmin()) return;
+    ffm27Busy = true;
+    var made = 0, chain = Promise.resolve();
+    FFM27_RACES.forEach(function (r) {
+      var ref = db.collection('events').doc(r.id);
+      chain = chain.then(function () { return ref.get(); }).then(function (snap) { if (snap.exists) return; made++; return ref.set(Object.assign({ createdAt: Date.now() }, r)); });
+    });
+    chain.then(function () {
+      ffm27Busy = false;
+      try { localStorage.setItem(FFM27_RACES_KEY, '1'); } catch (e) {}
+      if (made) { showToast(L('Championnats 2027 : manches créées : ', '2027 championships: rounds created: ') + made, 'success'); scheduleRender(); }
+    }).catch(function (err) { ffm27Busy = false; showToast(L('Championnats 2027 : échec · ', '2027 championships failed · ') + ((err && (err.code || err.message)) || ''), 'error'); });
+  }
   var champSeedBusy = false;
   function seedChampionshipsOnce() {
     if (champSeedBusy || (eventOnceAsked.seedids !== 'done' && !eventsComplete())) return;
