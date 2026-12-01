@@ -28718,10 +28718,10 @@
       '<button type="button" class="back-chevron" data-action="team-tile-close" aria-label="' + escapeHtml(tr('back_to_teams').replace(/^←\s*/, '')) + '">‹</button>' + avatarHtml(team, team.name) +
       '<span style="flex:1;">' + escapeHtml(team.name) + teamBadgesHtml(team) + '</span>' +
       (!isLeader && !isMember && isAdherentOf(team.id) ? adherentChipHtml() : '<span class="friend-role-badge">' + (isLeader ? tr('team_leader_label') : (isMember ? tr('member_label') : tr('follower_label'))) + '</span>') + '%%TEAM_GEAR%%</div>';
-    var teamLikeCount = teamLikeCount(team);
+    var nTeamLikes = teamLikeCount(team);
     var teamFollowCount = ((STATE.teamFollowersByTeam || {})[team.id] || []).length;
     // Counters only once there is something to count.
-    if (teamLikeCount || teamFollowCount) html += '<div class="team-stats-row">' + (teamLikeCount ? '<span>' + teamLikeCount + (teamLikeCount > 1 ? tr('likes_suffix') : tr('like_suffix')) + '</span>' : '') +
+    if (nTeamLikes || teamFollowCount) html += '<div class="team-stats-row">' + (nTeamLikes ? '<span>' + nTeamLikes + (nTeamLikes > 1 ? tr('likes_suffix') : tr('like_suffix')) + '</span>' : '') +
       (teamFollowCount ? '<span>' + teamFollowCount + (teamFollowCount > 1 ? tr('follows_suffix') : tr('follow_suffix')) + '</span>' : '') + '</div>';
     // A wide logo (e.g. "Mototeam95") shown full-width, uncropped -- the
     // round avatar above is for badges everywhere else, this is the one
