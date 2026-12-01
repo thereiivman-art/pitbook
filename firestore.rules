@@ -1355,6 +1355,18 @@ service cloud.firestore {
       allow read: if verified();
       allow write: if isAdmin();
     }
+    // Catalogue compact (teams, Team Leaders, circuits, roulages publics par
+    // mois) et records validés par circuit : tenus par les fonctions
+    // (syncCatalog*, syncRecords), reconstruits par l'admin. Les roulages
+    // du catalogue sont tous publics (aud 'pub').
+    match /catalog/{id} {
+      allow read: if verified();
+      allow write: if isAdmin();
+    }
+    match /records/{id} {
+      allow read: if verified();
+      allow write: if isAdmin();
+    }
     // Comptes supprimés : copie de secours écrite par les fonctions, gardée
     // 30 jours, lue par l'admin seulement.
     match /deletedAccounts/{id} {

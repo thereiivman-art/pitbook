@@ -564,3 +564,93 @@ exports.eveReminder = functions.region('europe-west1').runWith({ memory: '256MB'
     const n = await eveReminders(parisDay());
     console.log('Rappels de la veille : ' + n);
   });
+
+// ---- Catalogue compact et records (lecture légère à grande échelle) ----
+// catalog/teams { t: { id: team léger }, l: { teamId: [Team Leaders] } },
+// catalog/circuits { c: { docId: circuit léger } }, catalog/ev-AAAA-MM
+// { e: { id: roulage public léger } } : quelques documents au lieu de
+// centaines lus à chaque ouverture. records/<circuit>__<moto|auto>
+// { circuit, discipline, b: { pilote: { rider, best, date } } } : meilleur
+// tour validé de chaque pilote par circuit (podium « Tous les membres »).
+// L'admin reconstruit tout depuis l'appli (catalog/meta.complete) ; ces
+// fonctions tiennent à jour (meta.live). Mêmes calculs que dans app.js.
+const FP = admin.firestore.FieldPath;
+const EV_HEAVY = ['horairesByDate', 'pitlaneByDate', 'groupSets', 'raceFormats', 'results', 'riderGroups', 'riderBikeNumbers', 'personalMediaLinks', 'reactions', 'riderRoles', 'practicalInfo', 'specialActivities', 'rentalMotos', 'rentalEquipement', 'horairesPhotoURL', 'briefing', 'bets'];
+function lightOf(d, drop) {
+  const o = {};
+  Object.keys(d || {}).forEach((k) => { const v = d[k]; if ((drop && drop.indexOf(k) !== -1) || (typeof v === 'string' && v.length > 1500)) return; o[k] = v; });
+  if (o.look && typeof o.look === 'object') { const lk = {}; Object.keys(o.look).forEach((k) => { const v = o.look[k]; if (k === 'coverPhoto' || (typeof v === 'string' && v.length > 1500)) return; lk[k] = v; }); o.look = lk; }
+  return o;
+}
+let catLiveSet = false;
+async function markCatalogLive() {
+  if (catLiveSet) return;
+  for (const c of ['catalog', 'records']) {
+    const meta = db.collection(c).doc('meta'), m = await meta.get();
+    if (!m.exists || !m.data().live) await meta.set({ live: true, liveAt: Date.now() }, { merge: true });
+  }
+  catLiveSet = true;
+}
+async function setOrDelete(ref, field, key, value) {
+  if (value) { await ref.set({ at: Date.now() }, { merge: true }); await ref.update(new FP(field, key), value); }
+  else await ref.set({ [field]: { [key]: admin.firestore.FieldValue.delete() }, at: Date.now() }, { merge: true });
+}
+exports.syncCatalogTeams = fn.firestore.document('teams/{id}').onWrite(async (change, ctx) => {
+  await markCatalogLive();
+  const b = change.before.exists ? lightOf(change.before.data()) : null, a = change.after.exists ? lightOf(change.after.data()) : null;
+  if (b && a && stableJson(b) === stableJson(a)) return null;
+  await setOrDelete(db.collection('catalog').doc('teams'), 't', ctx.params.id, a);
+  return null;
+});
+exports.syncCatalogLeaders = fn.firestore.document('teamMembers/{id}').onWrite(async (change) => {
+  const b = change.before.exists ? change.before.data() : {}, a = change.after.exists ? change.after.data() : {};
+  if ((b.role === 'leader') === (a.role === 'leader') && (b.role !== 'leader' || b.name === a.name)) return null;
+  const teamId = a.teamId || b.teamId; if (!teamId) return null;
+  await markCatalogLive();
+  const q = await db.collection('teamMembers').where('teamId', '==', teamId).where('role', '==', 'leader').get();
+  const names = q.docs.map((d) => d.data().name).filter(Boolean).sort();
+  await setOrDelete(db.collection('catalog').doc('teams'), 'l', teamId, names.length ? names : null);
+  return null;
+});
+exports.syncCatalogCircuits = fn.firestore.document('circuits/{id}').onWrite(async (change, ctx) => {
+  await markCatalogLive();
+  const b = change.before.exists ? lightOf(change.before.data()) : null, a = change.after.exists ? lightOf(change.after.data()) : null;
+  if (b && a && stableJson(b) === stableJson(a)) return null;
+  await setOrDelete(db.collection('catalog').doc('circuits'), 'c', ctx.params.id, a);
+  return null;
+});
+const evMonthOf = (e) => (e && e.aud === 'pub' && /^\d{4}-\d{2}/.test(e.dateStart || '') ? String(e.dateStart).slice(0, 7) : null);
+exports.syncCatalogEvents = fn.firestore.document('events/{id}').onWrite(async (change, ctx) => {
+  await markCatalogLive();
+  const b = change.before.exists ? change.before.data() : null, a = change.after.exists ? change.after.data() : null;
+  const bm = evMonthOf(b), am = evMonthOf(a), lb = bm ? lightOf(b, EV_HEAVY) : null, la = am ? lightOf(a, EV_HEAVY) : null;
+  if (bm === am && stableJson(lb) === stableJson(la)) return null;
+  if (bm && bm !== am) await setOrDelete(db.collection('catalog').doc('ev-' + bm), 'e', ctx.params.id, null);
+  if (am) await setOrDelete(db.collection('catalog').doc('ev-' + am), 'e', ctx.params.id, la);
+  return null;
+});
+function circuitKeyRaw(c) {
+  return String(c || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/\b(circuit|circuito|autodromo|autodrome|international|internazionale|world|ring|de|del|di|du|the|la|le)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+const recDisc = (s) => ((s && s.discipline) || 'moto') === 'auto' ? 'auto' : 'moto';
+const recKeyOf = (circuit, disc) => (circuitKeyRaw(circuit).replace(/ /g, '-') || 'x') + '__' + disc;
+const recOk = (s) => s && s.rider && s.circuit && s.certifiedBy && Array.isArray(s.laps) && s.laps.length;
+exports.syncRecords = fn.firestore.document('sessions/{id}').onWrite(async (change) => {
+  const b = change.before.exists ? change.before.data() : null, a = change.after.exists ? change.after.data() : null;
+  if (!recOk(b) && !recOk(a)) return null;
+  await markCatalogLive();
+  const todo = {};
+  [b, a].forEach((s) => { if (recOk(s)) todo[s.rider + '\u0000' + recKeyOf(s.circuit, recDisc(s))] = { rider: s.rider, circuit: s.circuit, disc: recDisc(s) }; });
+  for (const k of Object.keys(todo)) {
+    const t = todo[k], key = recKeyOf(t.circuit, t.disc);
+    const q = await db.collection('sessions').where('rider', '==', t.rider).get();
+    let best = null;
+    q.docs.forEach((d) => { const s = d.data(); if (!recOk(s) || recDisc(s) !== t.disc || recKeyOf(s.circuit, t.disc) !== key) return; const m = Math.min.apply(null, s.laps); if (!best || m < best.best) best = { rider: t.rider, best: m, date: s.date || '' }; });
+    const ref = db.collection('records').doc(key);
+    if (best) { await ref.set({ circuit: t.circuit, discipline: t.disc, at: Date.now() }, { merge: true }); await ref.update(new FP('b', t.rider), best); }
+    else await ref.set({ b: { [t.rider]: admin.firestore.FieldValue.delete() }, at: Date.now() }, { merge: true });
+  }
+  return null;
+});

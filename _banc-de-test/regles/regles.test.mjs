@@ -364,3 +364,12 @@ test('requêtes ciblées : commentaires et réactions des messages affichés, ch
   await assertSucceeds(getDocs(query(collection(ctx('rider'), 'postReactions'), where('postId', 'in', ['p9', 'p8']))));
   await assertSucceeds(getDocs(query(collection(ctx('rider'), 'sessions'), where('rider', 'in', ['Mo', 'Oto']), where('date', '>=', '2025-12-02'))));
 });
+test('catalogue et records : lus par un compte confirmé, écrits par l\'admin seulement', async () => {
+  await env.withSecurityRulesDisabled(async (c) => { const db = c.firestore(); await setDoc(doc(db, 'catalog/teams'), { t: {}, l: {} }); await setDoc(doc(db, 'records/carole__moto'), { b: {} }); });
+  await assertSucceeds(getDoc(doc(ctx('rider'), 'catalog/teams')));
+  await assertSucceeds(getDocs(collection(ctx('rider'), 'records')));
+  await assertFails(getDoc(doc(ctx('rider', false), 'catalog/teams')));
+  await assertFails(setDoc(doc(ctx('rider'), 'catalog/teams'), { t: { x: { name: 'Faux' } } }));
+  await assertFails(setDoc(doc(ctx('rider'), 'records/carole__moto'), { b: { Rik: { best: 1 } } }));
+  await assertSucceeds(setDoc(doc(ctx(ADMIN), 'catalog/meta'), { complete: true }));
+});

@@ -2,7 +2,23 @@
 (function () {
   var DATA = window.__MOCK_DATA || {};
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+  // #cat=1 : catalogue et records déjà construits et tenus à jour (fonctions
+  // syncCatalog*/syncRecords simulées à la première lecture).
+  var catBuilt = false;
+  function ensureCat() {
+    if (catBuilt || !/cat=1/.test(location.hash)) return; catBuilt = true;
+    fillAud('events'); fillAud('teams');
+    var t = {}, l = {}, c = {}, ev = {}, rec = {};
+    Object.keys(DATA.teams || {}).forEach(function (id) { t[id] = clone(DATA.teams[id]); });
+    Object.keys(DATA.teamMembers || {}).forEach(function (id) { var m = DATA.teamMembers[id]; if (m && m.role === 'leader' && m.teamId) (l[m.teamId] = l[m.teamId] || []).push(m.name); });
+    Object.keys(DATA.circuits || {}).forEach(function (id) { c[id] = clone(DATA.circuits[id]); });
+    Object.keys(DATA.events || {}).forEach(function (id) { var e = DATA.events[id]; if (!e || e.aud !== 'pub' || !e.dateStart) return; var k = 'ev-' + e.dateStart.slice(0, 7); (ev[k] = ev[k] || { e: {} }).e[id] = clone(e); });
+    Object.keys(DATA.sessions || {}).forEach(function (id) { var x = DATA.sessions[id]; if (!x || !x.certifiedBy || !x.laps || !x.laps.length) return; var disc = x.discipline === 'auto' ? 'auto' : 'moto', k = String(x.circuit).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '__' + disc, m = Math.min.apply(null, x.laps); var R = rec[k] = rec[k] || { circuit: x.circuit, discipline: disc, b: {} }; if (!R.b[x.rider] || m < R.b[x.rider].best) R.b[x.rider] = { rider: x.rider, best: m, date: x.date }; });
+    DATA.catalog = Object.assign({ meta: { complete: true, live: true, builtAt: Date.now() }, teams: { t: t, l: l }, circuits: { c: c } }, ev);
+    DATA.records = Object.assign({ meta: { complete: true, live: true, builtAt: Date.now() } }, rec);
+  }
   function docSnap(coll, id) {
+    ensureCat();
     var d = (DATA[coll] || {})[id];
     // metadata.hasPendingWrites : un doc marqué __pending simule un chrono pas encore envoyé.
     return { id: id, exists: !!d, data: function () { var c = clone(d); if (c) delete c.__pending; return c; }, metadata: { hasPendingWrites: !!(d && d.__pending) }, ref: docRef(coll, id), get: function (k) { return d && d[k]; } };
@@ -43,6 +59,7 @@
       var rd0 = (window.__mockReads = window.__mockReads || {}); rd0.directory = rd0.directory || {}; dk.forEach(function (x) { rd0.directory[x.id] = (rd0.directory[x.id] || 0) + 1; });
       return { docs: dk, size: dk.length, empty: !dk.length, forEach: function (f) { dk.forEach(f); }, docChanges: function () { return []; } };
     }
+    ensureCat();
     var all = DATA[coll] || {};
     fillAud(coll);
     var docs = Object.keys(all).filter(function (id) {
@@ -84,7 +101,7 @@
   function docRef(coll, id) {
     return {
       id: id, path: coll + '/' + id,
-      get: function () { return Promise.resolve(docSnap(coll, id)); },
+      get: function () { var g = (window.__mockDocGets = window.__mockDocGets || {}); g[coll + '/' + id] = (g[coll + '/' + id] || 0) + 1; return Promise.resolve(docSnap(coll, id)); },
       set: function (data, opt) { DATA[coll] = DATA[coll] || {}; var before = DATA[coll][id] || {}, d = incs(clone(data), opt && (opt.merge || opt.mergeFields) ? before : {}); DATA[coll][id] = opt && (opt.merge || opt.mergeFields) ? Object.assign({}, before, d) : d; notify(); return Promise.resolve(); },
       update: function (data) {
         DATA[coll] = DATA[coll] || {};

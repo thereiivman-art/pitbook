@@ -9492,7 +9492,7 @@
     return u ? '<a class="lap-video-link" data-yt="1" href="' + escapeHtml(u) + '" target="_blank" rel="noopener" title="' + escapeHtml(L('Un tour de piste en vidéo', 'A lap of the track on video')) + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' + L('Vidéo', 'Video') + '</a>' : '';
   }
   function renderCircuitTab() {
-    ensureCircuitEvents(selectedCircuit); ensureOlderSessions();
+    ensureCircuitEvents(selectedCircuit); ensureOlderSessions(); ensureCircuitDoc(selectedCircuit);
     var circuits = allCircuits();
     if (!circuits.length) {
       return '<div class="card"><div class="empty-state">' + (coreDataLoading() ? tr('loading') : tr('circuit_none_yet')) + '</div></div>';
@@ -10776,8 +10776,16 @@
     return mine ? 'potes' : 'tous';
   }
   function globalPodiumRows(circuit) {
-    ensureAllSessions();
     var car = isCarMode(), best = {};
+    ensureRecords();
+    if (recState === 'loading') return [];
+    if (recState === 'on') {
+      var rk = recKeyOf(circuit, car ? 'auto' : 'moto'), seen = {};
+      Object.keys(recDocs).forEach(function (id) { if (id !== rk && circuitKey((recDocs[id] || {}).circuit) !== circuitKey(circuit)) return; if (((recDocs[id] || {}).discipline || 'moto') !== (car ? 'auto' : 'moto')) return;
+        var b = (recDocs[id] || {}).b || {}; Object.keys(b).forEach(function (r) { var x = b[r]; if (!seen[r] || x.best < seen[r].best) seen[r] = { rider: r, best: x.best, date: x.date, certified: true }; }); });
+      return Object.keys(seen).map(function (k) { return seen[k]; }).sort(function (a, b) { return a.best - b.best; });
+    }
+    ensureAllSessions();
     (STATE.sessions || []).forEach(function (x) {
       if (!x.certifiedBy || !x.laps || !x.laps.length || !sameCircuit(x.circuit, circuit)) return;
       if (((x.discipline || 'moto') === 'auto') !== car) return;
@@ -10791,9 +10799,11 @@
     return ok ? '<span class="verif-badge ok" title="' + escapeHtml(L('Validé', 'Verified')) + '">✓</span>' : '<span class="verif-badge wait" title="' + escapeHtml(L('Validation en attente', 'Awaiting verification')) + '">~</span>';
   }
   function renderGlobalPodiums() {
-    ensureAllSessions();
+    ensureRecords();
+    if (recState === 'loading' || !recState) return '<div class="card help-text">' + tr('loading') + '</div>';
     var by = {};
-    (STATE.sessions || []).forEach(function (x) { if (x.certifiedBy && x.laps && x.laps.length) by[circuitKey(x.circuit)] = by[circuitKey(x.circuit)] || x.circuit; });
+    if (recState === 'on') Object.keys(recDocs).forEach(function (id) { var r = recDocs[id] || {}; if (r.circuit && Object.keys(r.b || {}).length) by[circuitKey(r.circuit)] = by[circuitKey(r.circuit)] || r.circuit; });
+    else { ensureAllSessions(); (STATE.sessions || []).forEach(function (x) { if (x.certifiedBy && x.laps && x.laps.length) by[circuitKey(x.circuit)] = by[circuitKey(x.circuit)] || x.circuit; }); }
     var circuits = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.localeCompare(b); });
     if (!circuits.length) return '<div class="card help-text">' + L('Pas encore de chrono vérifié par un organisateur.', 'No lap time verified by an organiser yet.') + '</div>';
     return circuits.map(function (c) { return globalPodiumRows(c).length ? renderFriendsPodium(c, true) : ''; }).join('');
@@ -10899,6 +10909,7 @@
   // sessions du jour.
   var outingView = null; // { circuit, date, eventId }
   function openOuting(circuit, date, eventId) {
+    if (eventId) { var lev = eventsList().filter(function (e) { return e.id === eventId; })[0]; if (lev && lev._light) ensureEventById(eventId); }
     var from = activeView === 'outing' && outingView ? outingView.from : activeView;
     outingView = { circuit: circuit, date: date, eventId: eventId || null, from: from || 'carnet' };
     // A roulage still to come opens on its infos; a past one on its chronos.
@@ -35862,7 +35873,7 @@
     var keys = Object.keys(eventParts);
     // Lus une fois d'abord, puis le direct, plus frais, par-dessus.
     keys.filter(function (k) { return k.indexOf('o:') === 0; }).concat(keys.filter(function (k) { return k.indexOf('o:') !== 0; })).forEach(function (k) {
-      (eventParts[k] || []).forEach(function (x) { if (!x || !x.id || forgottenEvents[x.id]) return; if (!byId[x.id]) order.push(x.id); byId[x.id] = x; });
+      (eventParts[k] || []).forEach(function (x) { if (!x || !x.id || forgottenEvents[x.id]) return; if (!byId[x.id]) order.push(x.id); if (!(x._light && byId[x.id] && !byId[x.id]._light)) byId[x.id] = x; });
     });
     STATE.events = order.map(function (id) { return byId[id]; });
     eventsAfterSync();
@@ -36055,9 +36066,59 @@
       try { localStorage.setItem(LIKECOUNT_KEY, '1'); } catch (e) {}
     }).catch(function () { likeCountBusy = false; });
   }
+  // Catalogue et records reconstruits par l'admin : la 1re fois, puis chaque
+  // semaine (les fonctions les tiennent à jour entre-temps). Une lecture de
+  // tous les roulages et chronos, au plus une fois par jour et par appareil.
+  var catRebuildBusy = false;
+  function rebuildCatalogIfNeeded() {
+    if (catRebuildBusy || !isAdmin() || !(STATE.teams || []).length || !db) return;
+    var today = dateKey(new Date()), done = function () { try { localStorage.setItem('cdp-cat-rebuild', today); } catch (e) {} };
+    try { if (localStorage.getItem('cdp-cat-rebuild') === today) return; } catch (e) { return; }
+    catRebuildBusy = true;
+    Promise.all([db.collection('catalog').get(), db.collection('records').get()]).then(function (r) {
+      var meta = null, recMeta = null, oldCat = [], oldRec = [];
+      r[0].docs.forEach(function (d) { if (d.id === 'meta') meta = d.data(); else oldCat.push(d.id); });
+      r[1].docs.forEach(function (d) { if (d.id === 'meta') recMeta = d.data(); else oldRec.push(d.id); });
+      var fresh = function (m) { return m && m.complete && Date.now() - (m.builtAt || 0) < 7 * 864e5; };
+      if (fresh(meta) && fresh(recMeta)) { done(); return null; }
+      return Promise.all([db.collection('events').where('aud', '==', 'pub').get(), db.collection('sessions').get()]).then(function (q) {
+        var docs = {}, at = Date.now();
+        var t = {}, l = {}, c = {};
+        (STATE.teams || []).forEach(function (x) { if (x && x.id) t[x.id] = lightOfDoc(x); });
+        (STATE.allTeamLeaders || []).forEach(function (m) { if (m && m.teamId && m.name) (l[m.teamId] = l[m.teamId] || []).push(m.name); });
+        Object.keys(l).forEach(function (k) { l[k].sort(); });
+        Object.keys(STATE.circuits || {}).forEach(function (n) { var x = STATE.circuits[n]; if (x && !x._light) c[safeDocId(n)] = lightOfDoc(Object.assign({}, x, { name: n })); });
+        docs['catalog/teams'] = { t: t, l: l, at: at };
+        docs['catalog/circuits'] = { c: c, at: at };
+        q[0].docs.forEach(function (d) { var e = d.data(); if (!/^\d{4}-\d{2}/.test(e.dateStart || '')) return; var k = 'catalog/ev-' + e.dateStart.slice(0, 7); (docs[k] = docs[k] || { e: {}, at: at }).e[d.id] = lightOfDoc(e, EV_HEAVY); });
+        q[1].docs.forEach(function (d) {
+          var x = d.data(); if (!x.rider || !x.circuit || !x.certifiedBy || !x.laps || !x.laps.length) return;
+          var disc = (x.discipline || 'moto') === 'auto' ? 'auto' : 'moto', k = 'records/' + recKeyOf(x.circuit, disc), m = Math.min.apply(null, x.laps);
+          var R = docs[k] = docs[k] || { circuit: x.circuit, discipline: disc, b: {}, at: at };
+          if (!R.b[x.rider] || m < R.b[x.rider].best) R.b[x.rider] = { rider: x.rider, best: m, date: x.date || '' };
+        });
+        var big = Object.keys(docs).filter(function (k) { return JSON.stringify(docs[k]).length > 900000; });
+        if (big.length) { showToast(L('Catalogue trop gros, pas reconstruit : ', 'Catalog too large, not rebuilt: ') + big.join(', '), 'error'); return null; }
+        var ops = [];
+        Object.keys(docs).forEach(function (k) { var p = k.split('/'); ops.push(function (b) { b.set(db.collection(p[0]).doc(p[1]), docs[k]); }); });
+        oldCat.forEach(function (id) { if (!docs['catalog/' + id]) ops.push(function (b) { b.delete(db.collection('catalog').doc(id)); }); });
+        oldRec.forEach(function (id) { if (!docs['records/' + id]) ops.push(function (b) { b.delete(db.collection('records').doc(id)); }); });
+        ops.push(function (b) { b.set(db.collection('catalog').doc('meta'), { complete: true, builtAt: at }, { merge: true }); });
+        ops.push(function (b) { b.set(db.collection('records').doc('meta'), { complete: true, builtAt: at }, { merge: true }); });
+        var chain = Promise.resolve();
+        for (var i = 0; i < ops.length; i += 100) (function (part) { chain = chain.then(function () { var b = db.batch(); part.forEach(function (f) { f(b); }); return b.commit(); }); })(ops.slice(i, i + 100));
+        return chain.then(done);
+      });
+    }).then(function () { catRebuildBusy = false; }).catch(function (err) {
+      catRebuildBusy = false;
+      // Règles pas encore publiées : on réessaiera plus tard, sans message.
+      if (!err || err.code !== 'permission-denied') showToast(L('Catalogue : échec · ', 'Catalog: failed · ') + ((err && (err.code || err.message)) || ''), 'error');
+    });
+  }
   function runAdminSeeds() {
     if (!isAdmin() || !currentUserProfile) return;
     try { subscribeTeamClaims(); } catch (e) {}
+    try { rebuildCatalogIfNeeded(); } catch (e) {}
     try { fixTeamLikeCountsOnce(); } catch (e) {}
     try { fixAccessFieldsOnce(); } catch (e) {}
     try { fixAdherentPostPhotosOnce(); } catch (e) {}
@@ -36090,10 +36151,14 @@
   }
   function ensureUpcomingEvents() {
     var from = dateKey(new Date(Date.now() - 7 * 864e5));
+    if (catalogOn()) { loadCatalogEvents('up', catalogEventMonths(from, 19), function (e) { return (e.dateEnd || e.dateStart) >= from; }); return; }
     // Index composite (aud, dateStart) : sans lui, tous les roulages publics.
     ensureEventsOnce('up', function (c) { return pubEvents(c).where('dateStart', '>=', from); }, null, function (c) { return pubEvents(c); });
   }
-  function ensureRaceEvents() { ensureEventsOnce('races', function (c) { return pubEvents(c.where('kind', '==', 'course')); }); }
+  function ensureRaceEvents() {
+    if (catalogOn()) { loadCatalogEvents('races', catalogEventMonths('2025-01-01', 48), function (e) { return e.kind === 'course'; }); return; }
+    ensureEventsOnce('races', function (c) { return pubEvents(c.where('kind', '==', 'course')); });
+  }
   function ensureCircuitEvents(name) { if (name) ensureEventsOnce('cir:' + name, function (c) { return pubEvents(c.where('circuit', '==', name)); }); }
   // Un team : tout pour ses membres, sinon selon mon accès (comme les règles).
   function ensureTeamEvents(id) {
@@ -36811,6 +36876,119 @@
     if (eventsList().some(function (e) { return (e.riders || []).indexOf(me.name) !== -1; })) countUsageOnce('firstRide', 'first_ride');
     if (u.emailVerified && !me.emailOk) { me.emailOk = true; db.collection('users').doc(myUid()).update({ emailOk: true }).catch(function () {}); }
   }
+  // ---- Catalogue compact (functions/index.js : syncCatalog*, syncRecords) ----
+  // catalog/teams (teams légers + Team Leaders), catalog/circuits (circuits
+  // légers), catalog/ev-AAAA-MM (roulages publics du mois) : 2 documents au
+  // lieu de centaines à chaque ouverture. Les versions légères portent
+  // _light : jamais réécrites en entier (seuls les champs changés partent),
+  // la version complète se lit à l'ouverture de leur page. Tant que le
+  // catalogue n'est pas prêt (fonctions pas déployées, pas reconstruit) :
+  // lecture complète, comme avant. L'admin garde la lecture complète.
+  var catMode = '', catTeams = {}, catLeaders = {}, catOverlay = {}, catOverlaySubs = {};
+  function catalogOn() { return catMode === 'on'; }
+  function lightOfDoc(d, drop) {
+    var o = {};
+    Object.keys(d || {}).forEach(function (k) { var v = d[k]; if ((drop && drop.indexOf(k) !== -1) || (typeof v === 'string' && v.length > 1500)) return; o[k] = v; });
+    if (o.look && typeof o.look === 'object') { var lk = {}; Object.keys(o.look).forEach(function (k) { var v = o.look[k]; if (k === 'coverPhoto' || (typeof v === 'string' && v.length > 1500)) return; lk[k] = v; }); o.look = lk; }
+    return o;
+  }
+  var EV_HEAVY = ['horairesByDate', 'pitlaneByDate', 'groupSets', 'raceFormats', 'results', 'riderGroups', 'riderBikeNumbers', 'personalMediaLinks', 'reactions', 'riderRoles', 'practicalInfo', 'specialActivities', 'rentalMotos', 'rentalEquipement', 'horairesPhotoURL', 'briefing', 'bets'];
+  function applyCatalogTeams() {
+    var byId = {};
+    Object.keys(catTeams).forEach(function (id) { byId[id] = Object.assign({ id: id }, catTeams[id]); });
+    Object.keys(catOverlay).forEach(function (id) { if (catOverlay[id]) byId[id] = catOverlay[id]; else delete byId[id]; });
+    STATE.teams = Object.keys(byId).map(function (id) { return byId[id]; });
+    STATE.teams.forEach(function (t) { if (t.look && t.look.coverMedia && !t.look.coverPhoto && teamCoverCache[t.id]) t.look.coverPhoto = teamCoverCache[t.id]; });
+    STATE.allTeamLeaders = [];
+    Object.keys(catLeaders).forEach(function (tid) { (catLeaders[tid] || []).forEach(function (n) { STATE.allTeamLeaders.push({ teamId: tid, name: n, role: 'leader' }); }); });
+    scheduleRender();
+  }
+  // Mes teams en direct (document complet, modifications instantanées).
+  function refreshCatalogOverlay() {
+    if (!catalogOn()) return;
+    var want = {}; (STATE.myTeamMemberships || []).slice(0, 30).forEach(function (m) { if (m && m.teamId) want[m.teamId] = 1; });
+    Object.keys(catOverlaySubs).forEach(function (id) { if (!want[id]) { try { catOverlaySubs[id](); } catch (e) {} delete catOverlaySubs[id]; delete catOverlay[id]; } });
+    Object.keys(want).forEach(function (id) {
+      if (catOverlaySubs[id]) return;
+      var u = db.collection('teams').doc(id).onSnapshot(function (d) { catOverlay[id] = d.exists ? d.data() : null; applyCatalogTeams(); }, function (err) { if (!softDenied(err)) handleSyncError(err); });
+      catOverlaySubs[id] = u; unsubscribers.push(u);
+    });
+  }
+  function subscribeFullCatalog() {
+    catMode = 'off';
+    unsubscribers.push(db.collection('circuits').onSnapshot(function (snap) {
+      var map = {};
+      snap.docs.forEach(function (d) { var data = d.data(); map[data.name] = data; });
+      STATE.circuits = map;
+      markCoreSynced('circuits');
+      scheduleRender();
+    }, handleSyncError));
+    unsubscribers.push(db.collection('teams').onSnapshot(function (snap) {
+      STATE.teams = snap.docs.map(function (d) { return d.data(); });
+      STATE.teams.forEach(function (t) { if (t.look && t.look.coverMedia && !t.look.coverPhoto && teamCoverCache[t.id]) t.look.coverPhoto = teamCoverCache[t.id]; });
+      scheduleRender();
+    }, handleSyncError));
+    unsubscribers.push(db.collection('teamMembers').where('role', '==', 'leader').onSnapshot(function (snap) {
+      STATE.allTeamLeaders = snap.docs.map(function (d) { return d.data(); });
+      scheduleRender();
+    }, handleSyncError));
+  }
+  function subscribeCatalog() {
+    catMode = ''; catTeams = {}; catLeaders = {}; catOverlay = {}; catOverlaySubs = {};
+    if (isAdmin()) { subscribeFullCatalog(); return; }
+    db.collection('catalog').doc('meta').get().then(function (m) {
+      var meta = m.exists ? m.data() : null;
+      if (!meta || !meta.complete || !meta.live) { subscribeFullCatalog(); return; }
+      catMode = 'on';
+      unsubscribers.push(db.collection('catalog').doc('teams').onSnapshot(function (d) {
+        var x = d.exists ? d.data() : {}; catTeams = x.t || {}; catLeaders = x.l || {}; applyCatalogTeams();
+      }, function () { subscribeFullCatalog(); }));
+      unsubscribers.push(db.collection('catalog').doc('circuits').onSnapshot(function (d) {
+        var x = d.exists ? d.data() : {}, map = {};
+        Object.keys(x.c || {}).forEach(function (id) { var c = x.c[id]; if (c && c.name) map[c.name] = Object.assign({ _light: true }, c, (STATE.circuits || {})[c.name] && !(STATE.circuits || {})[c.name]._light ? STATE.circuits[c.name] : {}); });
+        STATE.circuits = map; markCoreSynced('circuits'); scheduleRender();
+      }, function () { subscribeFullCatalog(); }));
+      refreshCatalogOverlay();
+    }).catch(function () { subscribeFullCatalog(); });
+  }
+  // Fiche complète d'un circuit (plan importé, dessins…), à son ouverture.
+  var circuitDocAsked = {};
+  function ensureCircuitDoc(name) {
+    var c = name && (STATE.circuits || {})[name];
+    if (!c || !c._light || circuitDocAsked[name] || !db) return;
+    circuitDocAsked[name] = 1;
+    db.collection('circuits').doc(safeDocId(name)).get().then(function (d) {
+      if (d.exists) { STATE.circuits[name] = d.data(); scheduleRender(); }
+    }).catch(function () { circuitDocAsked[name] = 0; });
+  }
+  // Roulages publics depuis le catalogue (mois from..to), versions légères.
+  function catalogEventMonths(fromKey, n) {
+    var out = [], d = new Date(fromKey.slice(0, 7) + '-15T12:00:00');
+    for (var i = 0; i < n; i++) { out.push(dateKey(d).slice(0, 7)); d.setMonth(d.getMonth() + 1); }
+    return out;
+  }
+  function loadCatalogEvents(key, months, keep, then) {
+    if (eventOnceAsked[key]) return;
+    eventOnceAsked[key] = 'loading';
+    Promise.all(months.map(function (mk) { return db.collection('catalog').doc('ev-' + mk).get().catch(function () { return null; }); })).then(function (docs) {
+      var list = [];
+      docs.forEach(function (d) { var e = d && d.exists ? (d.data().e || {}) : {}; Object.keys(e).forEach(function (id) { var x = Object.assign({ id: id, _light: true }, e[id]); if (!keep || keep(x)) list.push(x); }); });
+      eventOnceAsked[key] = 'done'; eventParts['o:' + key] = list; applyEventParts(); if (then) then();
+    });
+  }
+  // Records validés par circuit (podium « Tous les membres »).
+  var recState = '', recDocs = null;
+  function recKeyOf(circuit, disc) { return (circuitKeyRaw(circuit).replace(/ /g, '-') || 'x') + '__' + disc; }
+  function ensureRecords() {
+    if (recState || !db) return;
+    recState = 'loading';
+    db.collection('records').get().then(function (snap) {
+      var meta = null, docs = {};
+      snap.docs.forEach(function (d) { if (d.id === 'meta') meta = d.data(); else docs[d.id] = d.data(); });
+      if (!meta || !meta.complete || !meta.live) { recState = 'off'; scheduleRender(); return; }
+      recDocs = docs; recState = 'on'; scheduleRender();
+    }).catch(function () { recState = 'off'; scheduleRender(); });
+  }
   function startSync() {
     try { countActiveMonth(); } catch (e) {}
     setTimeout(function () { try { stampAccountCreation(); } catch (e) {} }, 4000);
@@ -36822,16 +37000,7 @@
     coreSyncPending = new Set(CORE_SYNC_KEYS);
     subscribeSessions(true);
     subscribeEvents(true);
-    unsubscribers.push(db.collection('circuits').onSnapshot(function (snap) {
-      var map = {};
-      snap.docs.forEach(function (d) {
-        var data = d.data();
-        map[data.name] = data;
-      });
-      STATE.circuits = map;
-      markCoreSynced('circuits');
-      scheduleRender();
-    }, handleSyncError));
+    subscribeCatalog();
     // Liste des pilotes (riders) : complète pour l'admin (gestion des
     // pilotes) ; pour les autres, seulement sa propre fiche (renommage).
     // Les pilotes connus viennent sinon de l'annuaire (knownRiderNames).
@@ -37059,20 +37228,13 @@
     // the feed are then scoped to just the team(s) this account is
     // actually in (refreshTeamDetailSync, re-subscribed whenever that set
     // changes) rather than syncing every team's roster for everyone.
-    unsubscribers.push(db.collection('teams').onSnapshot(function (snap) {
-      STATE.teams = snap.docs.map(function (d) { return d.data(); });
-      STATE.teams.forEach(function (t) { if (t.look && t.look.coverMedia && !t.look.coverPhoto && teamCoverCache[t.id]) t.look.coverPhoto = teamCoverCache[t.id]; });
-      scheduleRender();
-    }, handleSyncError));
+    // Teams, Team Leaders, circuits : voir subscribeCatalog.
     // Every Team Leader in the app, not just this account's own Teams --
     // cheap to sync in full like teams/teamLikes above (one small doc per
     // leadership, not per member), needed so isProTeamLeaderName() can
     // recognize a Team PRO's Team Leader anywhere their pseudo shows up,
     // even in a Team this account isn't itself a part of.
-    unsubscribers.push(db.collection('teamMembers').where('role', '==', 'leader').onSnapshot(function (snap) {
-      STATE.allTeamLeaders = snap.docs.map(function (d) { return d.data(); });
-      scheduleRender();
-    }, handleSyncError));
+    // (catalogue : catalog/teams.l)
     // Retours d'expérience (Profil -> Suggestion) -- read is admin-only
     // per firestore.rules, so this listener is only ever attached for the
     // admin account to avoid a permission-denied on every other account.
@@ -37206,6 +37368,7 @@
     if (!currentUserProfile) return;
     myTeamMembershipsUnsub = db.collection('teamMembers').where('name', '==', currentUserProfile.name).onSnapshot(function (snap) {
       STATE.myTeamMemberships = snap.docs.map(function (d) { return d.data(); });
+      refreshCatalogOverlay();
       listenLedTeamDms();
       // Opportunistic backfill: a membership doc created before uid was
       // tracked has none yet -- add it now, while the name still matches
@@ -37592,6 +37755,14 @@
         // Audience recalculée à la création et quand le team ou la
         // visibilité change ; sinon gardée telle quelle (les règles
         // n'acceptent d'un inscrit que ses propres champs).
+        if (coll === 'events' && doc._light) {
+          // Version légère (catalogue) : seuls les champs changés partent.
+          var pb = prevById[id] || {}, patch = {};
+          Object.keys(doc).forEach(function (k) { if (k !== '_light' && JSON.stringify(doc[k]) !== JSON.stringify(pb[k])) patch[k] = doc[k]; });
+          if (patch.teamId !== undefined || patch.eventVisibility !== undefined) patch.aud = eventAudOf(doc);
+          if (Object.keys(patch).length) { batch.update(db.collection(coll).doc(id), patch); n++; }
+          return;
+        }
         if (coll === 'events') {
           var before = prevById[id];
           if (!before || before.teamId !== doc.teamId || before.eventVisibility !== doc.eventVisibility) doc = withEventAud(doc);
@@ -37617,6 +37788,12 @@
       var prevEntry = (prevMap || {})[name];
       var nextEntry = nextMap[name];
       if (JSON.stringify(nextEntry) !== JSON.stringify(prevEntry)) {
+        if (nextEntry && nextEntry._light) {
+          // Version légère (catalogue) : seuls les champs changés partent.
+          var patch = {}; Object.keys(nextEntry).forEach(function (k) { if (k !== '_light' && JSON.stringify(nextEntry[k]) !== JSON.stringify((prevEntry || {})[k])) patch[k] = nextEntry[k]; });
+          if (Object.keys(patch).length) { batch.set(db.collection('circuits').doc(safeDocId(name)), Object.assign(patch, { name: name }), { merge: true }); n++; }
+          return;
+        }
         var doc = Object.assign({}, nextEntry, { name: name });
         batch.set(db.collection('circuits').doc(safeDocId(name)), doc);
         n++;

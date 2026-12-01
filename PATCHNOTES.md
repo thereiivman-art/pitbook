@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 2 décembre 2026 · prêt pour des milliers de pilotes
+
+- Teams, Team Leaders, circuits et roulages publics à venir arrivent sous forme de catalogue compact (quelques documents tenus à jour automatiquement) au lieu d'être relus un par un à chaque ouverture. Un roulage ou un circuit se charge en entier quand on ouvre sa page.
+- Podium « Tous les membres » : il lit les records validés de chaque circuit au lieu de tous les chronos de tout Pitbook.
+
 ## 2 décembre 2026 · chronos et social plus légers
 
 - Chronos : à l'ouverture, ceux de tes amis, abonnements et coéquipiers des 12 derniers mois seulement (les tiens : tous). Leur historique complet se charge en ouvrant leur page, et l'historique plus ancien de ton réseau en ouvrant Circuits ou Stats, pour des records toujours justes.
