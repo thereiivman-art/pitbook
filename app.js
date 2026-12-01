@@ -3724,7 +3724,7 @@
     ['Anneau du Rhin', 'FR', 3.53], ['Chenevières', 'FR', 3.37], ['La Ferté-Gaucher', 'FR', 3.32],
     ['Marcillat-en-Combraille', 'FR', 1.02], ['Paray-sous-Briailles', 'FR', 1.48], ['Pers', 'FR', 1.09], ['Escource', 'FR', 1.36],
     ['Barcelone', 'ES', 4.657], ['Jerez', 'ES', 4.428], ['Valence', 'ES', 4.005], ['Aragón', 'ES', 5.077], ['Navarra', 'ES', 3.933],
-    ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Andalucía', 'ES', 4.02], ['Monteblanco', 'ES', 3.84], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null],
+    ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Andalucía', 'ES', 4.02], ['Monteblanco', 'ES', 3.84], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null], ['Sevilla', 'ES', null], ['Almería II', 'ES', null], ['Fuente Álamo', 'ES', null], ['Aspar Circuit', 'ES', null],
     ['Portimão', 'PT', 4.592], ['Estoril', 'PT', 4.182],
     ['Mugello', 'IT', 5.245], ['Misano', 'IT', 4.226], ['Imola', 'IT', 4.909], ['Vallelunga', 'IT', 4.085], ['Cremona', 'IT', 3.768], ['Varano', 'IT', 2.35],
     ['Spa-Francorchamps', 'BE', 7.004], ['Zolder', 'BE', 4.011], ['Mettet', 'BE', 2.28],
@@ -35709,6 +35709,8 @@
     try { autoImportFr27Once(); } catch (e) {}
     try { seedTeamListOnce(INT_MOTO_TEAMS, INT_MOTO_TEAMS_KEY, L('Teams moto étrangers créés', 'Foreign moto teams created')); } catch (e) {}
     try { autoImportInt27Once(); } catch (e) {}
+    try { seedTeamListOnce(ES_IT_MOTO_TEAMS, ES_IT_MOTO_TEAMS_KEY, L('Teams moto Espagne et Italie créés', 'Spain and Italy moto teams created')); } catch (e) {}
+    try { autoImportEsIt27Once(); } catch (e) {}
     try { seedFfm27RacesOnce(); } catch (e) {}
     try { seedRaceListOnce(INTL27_RACES, INTL27_RACES_KEY, L('Championnats étrangers 2027 : manches créées : ', 'Foreign 2027 championships: rounds created: ')); } catch (e) {}
     try { seedRaceListOnce(CIV27_RACES, CIV27_RACES_KEY, L('CIV 2027 : manches créées : ', 'CIV 2027: rounds created: ')); } catch (e) {}
@@ -36059,6 +36061,53 @@
     var t = INT_MOTO_TEAMS.filter(function (c) { return c.id === id; })[0] || {};
     EVENT_IMPORT_PRESETS['int27_' + id] = { label: t.name + ' 2027', text: EVENT_IMPORT_INT27[id], team: { test: function (n) { return normTeamName(n) === normTeamName(t.name); } }, newTeam: t.name, vis: 'public', description: t.description || '' };
   });
+  // Organisateurs espagnols et italiens (todocircuito.com et sites des
+  // organisateurs, relevés le 1er décembre 2026), validés par Xav.
+  var ES_IT_MOTO_TEAMS = [
+    ['allsquad', 'AllSquad', 'ES', 'https://allsquad.es/', 'Organisateur espagnol. Roulages et endurances à petit prix, à Calafat et Andalucía.'],
+    ['track-demons', 'Track Demons', 'ES', 'https://www.trackdemons.com/es', 'Organisateur catalan. Roulages et stages moto en Catalogne.'],
+    ['racing100', 'Racing100', 'ES', 'https://www.racing100.com/', 'Organisateur espagnol, plus de 20 ans. Roulages sur les circuits d\'Espagne, dont Aragón.'],
+    ['vialmotor', 'Vialmotor', 'ES', 'https://www.vialmotor.com/', 'Organisateur espagnol. Roulages et stages à Navarra et Valence.'],
+    ['tandas-privadas', 'Tandas Privadas', 'ES', 'https://www.tandasprivadas.com/', 'Organisateur espagnol. Roulages privés sur plusieurs circuits d\'Espagne.'],
+    ['riderspirit', 'RiderSpirit', 'ES', 'https://www.riderspirit.es', 'Organisateur espagnol. Roulages et stages à Cartagena, Jerez et à l\'Aspar Circuit.'],
+    ['easyrace', 'Easyrace', 'ES', 'https://www.easyrace.net', 'Organisateur espagnol. Roulages et stages à Albacete.'],
+    ['adn-zero', 'ADN Zero', 'ES', 'https://www.teamadnzero.com', 'Organisateur espagnol. Roulages et courses au Jarama.'],
+    ['speedracer-team', 'SpeedRACERteam', 'ES', 'https://www.speedracerteam.com', 'Organisateur espagnol. Roulages au Jarama.'],
+    ['gully-racing', 'Gully Racing', 'ES', 'https://www.gullyracing.com', 'Organisateur espagnol. Roulages à Valence.'],
+    ['sp-racing', 'SP Racing', 'ES', 'https://www.spracing.es', 'Organisateur espagnol de roulages moto.'],
+    ['motorbike-racing', 'Motorbike Racing', 'ES', 'https://www.motorbikeracing.es', 'Organisateur espagnol de roulages moto, en Catalogne.'],
+    ['factoria-rr', 'Factoria RR', 'ES', 'https://www.factoriarr.com', 'Organisateur espagnol de roulages moto, en Catalogne.'],
+    ['phantomr', 'PhantomR Track Day', 'ES', 'https://www.phantomr.com', 'Organisateur espagnol de roulages moto, en Catalogne.'],
+    ['box23', 'Box23', 'ES', 'https://www.box23.fr', 'Roulages moto en Catalogne.'],
+    ['pistard-racing-team', 'Pistard Racing Team', 'IT', 'https://www.pistard-racing.it/', 'Organisateur italien. Roulages officiels du circuit de Vallelunga.'],
+    ['racing-factory', 'Racing Factory', 'IT', 'https://www.racingfactory.it/', 'Organisateur italien. Roulages et courses à Misano, Cremona, Varano, Magione, et en Espagne : Séville, Cartagena, Almería.'],
+    ['primainpista', 'PrimainPista', 'IT', 'https://www.primainpista.it/', 'Organisateur italien pour débutants et amateurs. Roulages au Tazio Nuvolari, à Cremona et Pomposa, 20 à 25 motos par session.'],
+    ['portami-in-pista', 'Portami in Pista', 'IT', 'https://www.portamiinpista.it/', 'Organisateur italien. Roulages en groupes de niveau sur les circuits d\'Italie.'],
+    ['team-speed-one', 'Team Speed One', 'IT', 'https://speedone.it/', 'Organisateur italien. Roulages sur les circuits d\'Italie, et en Espagne l\'hiver.'],
+    ['sh-service', 'SH Service', 'IT', 'https://www.sh-service.it/', 'Organisateur italien. Roulages et académie à Magione et Varano.'],
+    ['luca-pedersoli-riding-school', 'Luca Pedersoli Riding School', 'IT', 'https://www.ridingschool.it/', 'École de pilotage italienne. Stages et journées exclusives à Modena et au Tazio Nuvolari.'],
+    ['promo-racing', 'Promo Racing', 'IT', 'https://www.promoracing.it/', 'Organisateur italien. Roulages et Winter GP Tour à Portimão et Jerez.']
+  ].map(function (r) { return { id: r[0], name: r[1], country: r[2], website: r[3], description: r[4], discipline: 'moto' }; });
+  var ES_IT_MOTO_TEAMS_KEY = 'cdp-seed-es-it-moto-teams-2026-12-01', ESIT27_IMPORT_KEY = 'cdp-import-esit27-2026-12-01';
+  // Calendriers relevés sur todocircuito.com (jours consécutifs sur un même
+  // circuit regroupés) et sur le site de Promo Racing.
+  var EVENT_IMPORT_ESIT27 = {
+    "motor-extremo": "2026-12-04 | 2026-12-05 | Sevilla | piste ouverte · roulage | https://www.motorextremo.es/\n2026-12-11 | 2026-12-13 | Almería | piste ouverte · roulage et stage · roulage | https://www.motorextremo.es/\n2026-12-19 | 2026-12-20 | Jerez | roulage et stage | https://www.motorextremo.es/\n2027-01-30 | 2027-01-31 | Almería | roulage et stage | https://www.motorextremo.es/\n2027-02-19 | 2027-02-21 | Almería II | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-03-06 | 2027-03-07 | Aragón | roulage | https://www.motorextremo.es/\n2027-03-13 | 2027-03-14 | Almería II | roulage et stage | https://www.motorextremo.es/\n2027-03-19 | 2027-03-21 | Almería | piste ouverte · roulage et stage · roulage | https://www.motorextremo.es/\n2027-03-25 | 2027-03-28 | Jerez | roulage · roulage et stage | https://www.motorextremo.es/\n2027-04-02 | 2027-04-04 | Almería | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-04-09 | 2027-04-11 | Sevilla | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-04-17 | 2027-04-18 | Almería | roulage et stage | https://www.motorextremo.es/\n2027-04-24 | 2027-04-25 | Almería II | roulage et stage | https://www.motorextremo.es/\n2027-04-30 | 2027-05-02 | Sevilla | roulage · roulage et stage | https://www.motorextremo.es/\n2027-05-07 | 2027-05-09 | Almería | piste ouverte · roulage | https://www.motorextremo.es/\n2027-05-14 | 2027-05-16 | Almería | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-05-21 | 2027-05-23 | Almería | roulage · roulage et stage | https://www.motorextremo.es/\n2027-05-29 | 2027-05-30 | Cartagena | stage · roulage | https://www.motorextremo.es/\n2027-06-04 | 2027-06-06 | Aragón | roulage · roulage et stage | https://www.motorextremo.es/\n2027-06-04 | 2027-06-06 | Almería | roulage | https://www.motorextremo.es/\n2027-06-11 | 2027-06-13 | Almería | piste ouverte · roulage et stage · roulage | https://www.motorextremo.es/\n2027-06-19 | 2027-06-20 | Almería II | roulage et stage | https://www.motorextremo.es/\n2027-07-03 | 2027-07-04 | Portimão | roulage et stage | https://www.motorextremo.es/\n2027-07-10 | 2027-07-11 | Almería | roulage · roulage et stage | https://www.motorextremo.es/\n2027-07-17 | 2027-07-17 | Jarama | roulage et stage | https://www.motorextremo.es/\n2027-08-14 | 2027-08-15 | Portimão | roulage et stage | https://www.motorextremo.es/\n2027-08-21 | 2027-08-22 | Almería | roulage | https://www.motorextremo.es/\n2027-08-28 | 2027-08-29 | Barcelone | roulage | https://www.motorextremo.es/\n2027-08-28 | 2027-08-29 | Jerez | roulage et stage | https://www.motorextremo.es/\n2027-09-03 | 2027-09-05 | Almería | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-09-11 | 2027-09-12 | Cartagena | stage · roulage | https://www.motorextremo.es/\n2027-09-18 | 2027-09-19 | Almería II | roulage et stage | https://www.motorextremo.es/\n2027-09-24 | 2027-09-26 | Almería | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-09-24 | 2027-09-26 | Sevilla | piste ouverte · roulage et stage · roulage | https://www.motorextremo.es/\n2027-10-09 | 2027-10-12 | Aragón | roulage et stage · roulage | https://www.motorextremo.es/\n2027-10-16 | 2027-10-17 | Almería II | roulage et stage | https://www.motorextremo.es/\n2027-10-23 | 2027-10-24 | Cartagena | roulage et stage | https://www.motorextremo.es/\n2027-10-29 | 2027-10-30 | Sevilla | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-11-05 | 2027-11-07 | Sevilla | roulage · roulage et stage | https://www.motorextremo.es/\n2027-11-13 | 2027-11-14 | Almería II | roulage et stage | https://www.motorextremo.es/\n2027-11-19 | 2027-11-21 | Almería | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-11-27 | 2027-11-28 | Cartagena | roulage et stage · roulage | https://www.motorextremo.es/\n2027-12-03 | 2027-12-05 | Sevilla | piste ouverte · roulage · roulage et stage | https://www.motorextremo.es/\n2027-12-10 | 2027-12-12 | Almería | piste ouverte · roulage et stage | https://www.motorextremo.es/\n2027-12-18 | 2027-12-19 | Jerez | roulage et stage | https://www.motorextremo.es/",
+    "motorraid": "2027-01-11 | 2027-01-16 | Cartagena | roulage | https://mrr.bike/\n2027-02-01 | 2027-02-03 | Almería | roulage | https://mrr.bike/\n2027-02-05 | 2027-02-07 | Fuente Álamo | roulage | https://mrr.bike/\n2027-03-08 | 2027-03-10 | Jerez | roulage | https://mrr.bike/\n2027-03-18 | 2027-03-20 | Aragón | roulage | https://mrr.bike/\n2027-03-22 | 2027-03-23 | Alcarràs | roulage | https://mrr.bike/",
+    "riderspirit": "2026-12-12 | 2026-12-13 | Aspar Circuit | roulage et stage | https://www.riderspirit.es\n2026-12-18 | 2026-12-20 | Cartagena | roulage · roulage et stage | https://www.riderspirit.es",
+    "promo-racing": "2027-02-08 | 2027-02-10 | Portimão | roulage | https://www.promoracing.it/\n2027-03-19 | 2027-03-21 | Jerez | roulage | https://www.promoracing.it/"
+  };
+  // Motor Extremo et MotoRRaid sont déjà là (teams étrangers) : leurs
+  // roulages arrivent avec ceux des nouveaux.
+  function autoImportEsIt27Once() {
+    var all = INT_MOTO_TEAMS.concat(ES_IT_MOTO_TEAMS);
+    var jobs = Object.keys(EVENT_IMPORT_ESIT27).map(function (id) { var n = (all.filter(function (c) { return c.id === id; })[0] || {}).name; return { name: n, team: function () { return teamByNormName(n); }, text: EVENT_IMPORT_ESIT27[id] }; });
+    autoImportCalendarsOnce(ESIT27_IMPORT_KEY, ES_IT_MOTO_TEAMS_KEY, jobs, L('Roulages Espagne et Italie importés', 'Spain and Italy trackdays imported'));
+  }
+  Object.keys(EVENT_IMPORT_ESIT27).forEach(function (id) {
+    var t = INT_MOTO_TEAMS.concat(ES_IT_MOTO_TEAMS).filter(function (c) { return c.id === id; })[0] || {};
+    EVENT_IMPORT_PRESETS['esit27_' + id] = { label: t.name + ' 2027', text: EVENT_IMPORT_ESIT27[id], team: { test: function (n) { return normTeamName(n) === normTeamName(t.name); } }, newTeam: t.name, vis: 'public', description: t.description || '' };
+  });
   // Teams que l'admin gère en attendant leur organisateur (imports) : hors
   // de « Mes teams » et de sa page, visibles dans Découvrir comme les autres.
   // Il en reste Team Leader : ouvertes depuis Découvrir, sa fiche de gestion.
@@ -36066,7 +36115,7 @@
   function isHeldTeam(t) {
     if (!t) return false;
     if (t.heldForOrganizer) return true;
-    if (!HELD_TEAM_NAMES) { HELD_TEAM_NAMES = {}; FR_MOTO_TEAMS.concat(INT_MOTO_TEAMS, CAR_TEAMS).map(function (c) { return c.name; }).concat(['Eybis', 'Rehm Race Days', 'Riding Sensation']).forEach(function (n) { HELD_TEAM_NAMES[normTeamName(n)] = 1; }); }
+    if (!HELD_TEAM_NAMES) { HELD_TEAM_NAMES = {}; FR_MOTO_TEAMS.concat(INT_MOTO_TEAMS, ES_IT_MOTO_TEAMS, CAR_TEAMS).map(function (c) { return c.name; }).concat(['Eybis', 'Rehm Race Days', 'Riding Sensation']).forEach(function (n) { HELD_TEAM_NAMES[normTeamName(n)] = 1; }); }
     return !!HELD_TEAM_NAMES[normTeamName(t.name)];
   }
   function adminAccountName() {

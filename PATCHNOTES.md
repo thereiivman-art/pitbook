@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 1er décembre 2026 · organisateurs d'Espagne et d'Italie
+
+- 23 nouveaux organisateurs de roulages dans Teams › Découvrir. Espagne : AllSquad, Track Demons, Racing100, Vialmotor, Tandas Privadas, RiderSpirit, Easyrace, ADN Zero, SpeedRACERteam, Gully Racing, SP Racing, Motorbike Racing, Factoria RR, PhantomR Track Day et Box23. Italie : Pistard Racing Team, Racing Factory, PrimainPista, Portami in Pista, Team Speed One, SH Service, Luca Pedersoli Riding School et Promo Racing.
+- Leurs roulages déjà annoncés pour décembre 2026 et 2027 sont importés : 45 pour Motor Extremo, 6 pour MotoRRaid, 2 pour RiderSpirit et 2 pour Promo Racing (Portimão et Jerez).
+- 4 nouveaux circuits espagnols : Sevilla, Almería II, Fuente Álamo et l'Aspar Circuit.
+
 ## 1er décembre 2026 · tracés britanniques
 
 - 5 nouveaux tracés tirés d'OpenStreetMap pour les circuits du BSB : Oulton Park, Knockhill, Snetterton, Thruxton et Cadwell Park.

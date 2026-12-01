@@ -27,10 +27,11 @@ const { chromium, BASE, openAdmin } = require('../lib');
   if (r.dup) fail('Piste Libre doublée');
   if (r.lock !== '1') fail('verrou posé');
   // Teams étrangers (Benelux, Suisse, Autriche, Allemagne, Espagne, Italie, Pologne, Andorre, Royaume-Uni).
-  await p.waitForFunction(() => localStorage.getItem('cdp-seed-int-moto-teams-2026-11-30') === '1', null, { timeout: 20000 }).catch(() => {});
+  await p.waitForFunction(() => localStorage.getItem('cdp-seed-int-moto-teams-2026-11-30') === '1' && localStorage.getItem('cdp-seed-es-it-moto-teams-2026-12-01') === '1', null, { timeout: 30000 }).catch(() => {});
   const intl = await p.evaluate(() => { const t = Object.values(window.__MOCK_DATA.teams).filter(x => x.country && x.country !== 'FR'); const by = {}; t.forEach(x => { by[x.country] = (by[x.country] || 0) + 1; }); return { n: t.length, by, pro: t.every(x => x.teamPro && x.heldForOrganizer && /^https?:/.test(x.website || '')) }; });
   console.log('teams étrangers:', intl.n, JSON.stringify(intl.by), '| PRO + site:', intl.pro);
-  if (intl.n !== 26 || !intl.pro) fail('26 teams étrangers');
+  if (intl.n !== 49 || !intl.pro) fail('49 teams étrangers (26 + 23 Espagne et Italie)');
+  if (intl.by.ES !== 16 || intl.by.IT !== 10) fail('Espagne 16, Italie 10');
   // Mes teams : sans les teams gérés pour un organisateur ; Découvrir : avec.
   await p.click('.bottom-nav-btn:nth-child(1)'); await p.waitForTimeout(300);
   await p.click('.subnav-btn[data-view="team"]'); await p.waitForTimeout(500);
@@ -57,6 +58,11 @@ const { chromium, BASE, openAdmin } = require('../lib');
   await p.waitForFunction(() => localStorage.getItem('cdp-import-int27-2026-11-30') === '1', null, { timeout: 30000 }).catch(() => {});
   const ii = await p.evaluate(() => { const e = Object.values(window.__MOCK_DATA.events); return { tb: e.filter(x => x.teamId === 'trackdays-be').length, lux: e.filter(x => x.teamId === 'lux-racing-club').length, lock: localStorage.getItem('cdp-import-int27-2026-11-30') }; });
   console.log('import étranger:', JSON.stringify(ii)); if (ii.lock !== '1' || ii.tb !== 19 || ii.lux !== 15) fail('dates des teams étrangers');
+  // Espagne et Italie : teams nouveaux et déjà là (Motor Extremo, MotoRRaid).
+  await p.waitForFunction(() => localStorage.getItem('cdp-import-esit27-2026-12-01') === '1', null, { timeout: 30000 }).catch(() => {});
+  const es = await p.evaluate(() => { const e = Object.values(window.__MOCK_DATA.events), n = id => e.filter(x => x.teamId === id).length; return { me: n('motor-extremo'), mrr: n('motorraid'), rs: n('riderspirit'), pr: n('promo-racing'), sev: e.some(x => x.teamId === 'motor-extremo' && x.circuit === 'Sevilla'), lock: localStorage.getItem('cdp-import-esit27-2026-12-01') }; });
+  console.log('import Espagne et Italie:', JSON.stringify(es));
+  if (es.lock !== '1' || es.me !== 45 || es.mrr !== 6 || es.rs !== 2 || es.pr !== 2 || !es.sev) fail('dates Espagne et Italie');
   // L'outil d'import les voit déjà là.
   await openAdmin(p); await p.waitForTimeout(500);
   await p.selectOption('#evimp-preset', 'fr27_h2s-moto'); await p.waitForTimeout(300);
