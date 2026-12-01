@@ -952,6 +952,13 @@ service cloud.firestore {
         (request.resource.data.from == myName()
           && (request.resource.data.kind == 'member' || request.resource.data.kind == 'adherent')
           && request.resource.data.status == 'pending')
+        // « Réclamer » un team géré par l'admin pour son organisateur :
+        // court message pour l'admin, qui valide (ou refuse) à la main.
+        || (request.resource.data.from == myName() && request.resource.data.kind == 'claim'
+          && request.resource.data.status == 'pending'
+          && request.resource.data.get('uid', '') == request.auth.uid
+          && exists(/databases/$(database)/documents/teams/$(request.resource.data.teamId))
+          && (request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 300))
         // Id = teamId_from, so a rename needs a new id -- same
         // migratedFromId+uid recreate shape as teamMembers.
         || (request.resource.data.get('uid', null) == request.auth.uid

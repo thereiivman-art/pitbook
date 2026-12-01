@@ -2376,6 +2376,44 @@
       showToast(req.from + tr('joined_suffix') + ((teamById(req.teamId) || {}).name || req.teamName) + '.', 'success');
     }).catch(teamOpError);
   }
+  // « Réclamer » : l'organisateur d'un team que l'admin gère pour lui
+  // demande à le reprendre. L'admin vérifie (message, contact) puis valide.
+  function teamClaimDocId(teamId, name) { return teamId + '_claim_' + (name || '').replace(/\//g, '_'); }
+  function requestClaimTeam(teamId, note) {
+    var me = currentUserProfile, team = teamById(teamId);
+    if (!me || !team) return;
+    db.collection('teamJoinRequests').doc(teamClaimDocId(teamId, me.name)).set({
+      teamId: teamId, teamName: team.name, from: me.name, kind: 'claim', status: 'pending', uid: myUid(),
+      note: (note || '').trim().slice(0, 300), createdAt: Date.now()
+    }).then(function () {
+      showToast(L('Demande envoyée : on vérifie, puis tu deviens Team Leader de ', 'Request sent: once checked, you become Team Leader of ') + team.name + '.', 'success');
+    }).catch(teamOpError);
+  }
+  function openTeamClaimSheet(teamId) {
+    var team = teamById(teamId); if (!team) return;
+    var ov = openMiniSheet('<h2 class="section-title">' + escapeHtml(team.name) + '</h2>' +
+      '<textarea id="claim-note" rows="3" maxlength="300" placeholder="' + escapeHtml(L('Ton rôle et un contact', 'Your role and a contact')) + '"></textarea>' +
+      '<div class="mini-sheet-choices"><button type="button" class="primary" data-claim-send>' + L('Envoyer', 'Send') + '</button></div>');
+    ov.querySelector('[data-claim-send]').addEventListener('click', function () {
+      var note = ov.querySelector('#claim-note').value;
+      ov.remove(); requestClaimTeam(teamId, note);
+    });
+  }
+  // Admin : le demandeur devient Team Leader, l'admin quitte le team.
+  function acceptTeamClaim(req) {
+    var me = currentUserProfile;
+    if (!isAdmin() || !me || !req) return;
+    var tid = req.teamId, name = (teamById(tid) || {}).name || req.teamName;
+    db.collection('teamMembers').doc(teamMemberDocId(tid, req.from)).set({ teamId: tid, name: req.from, role: 'leader', joinedAt: Date.now(), uid: req.uid || null }, { merge: true }).then(function () {
+      return db.collection('teams').doc(tid).set({ heldForOrganizer: false }, { merge: true });
+    }).then(function () {
+      return req.from === me.name ? null : db.collection('teamMembers').doc(teamMemberDocId(tid, me.name)).delete();
+    }).then(function () {
+      return db.collection('teamJoinRequests').doc(req.id).delete();
+    }).then(function () {
+      showToast(req.from + L(' est Team Leader de ', ' is Team Leader of ') + name + '.', 'success');
+    }).catch(teamOpError);
+  }
   // Same delete either way -- declining a request received or cancelling
   // one sent.
   function removeTeamJoinRequest(id) {
@@ -6224,6 +6262,13 @@
   function renderTeamJoinRequestRow(r) {
     var u = (STATE.usersByName || {})[r.from] || {};
     var teamName = (teamById(r.teamId) || {}).name || r.teamName;
+    if (r.kind === 'claim') return '<div class="team-join-request-row">' +
+      '<div class="friend-row-main">' + avatarHtml(u, r.from) + personNameHtml(r.from) + badgesHtml(u) + '</div>' +
+      '<div class="help-text">' + L('réclame ', 'claims ') + '<strong>' + escapeHtml(teamName) + '</strong>' + (r.note ? ' · ' + escapeHtml(r.note) : '') + '</div>' +
+      '<div class="team-join-request-actions">' +
+      '<button type="button" class="primary" data-action="team-claim-accept" data-id="' + escapeHtml(r.id) + '">' + L('Valider', 'Approve') + '</button>' +
+      '<button type="button" class="ghost danger" data-action="team-join-request-remove" data-id="' + escapeHtml(r.id) + '">' + L('Refuser', 'Decline') + '</button>' +
+      '</div></div>';
     return '<div class="team-join-request-row">' +
       '<div class="friend-row-main">' + avatarHtml(u, r.from) + personNameHtml(r.from) + badgesHtml(u) + '</div>' +
       '<div class="help-text">souhaite rejoindre <strong>' + escapeHtml(teamName) + '</strong></div>' +
@@ -6841,7 +6886,7 @@
     var friendReqs = (STATE.friendRequests || []).filter(function (r) { return r.status === 'pending' && r.to === me.name; });
     var teamInvs = (STATE.teamInvites || []).filter(function (r) { return r.status === 'pending' && r.to === me.name; });
     var coachReqs = (STATE.coachRequests || []).filter(function (r) { return r.status === 'pending' && (r.from === me.name || r.to === me.name) && coachRequestAwaitingMe(r, me); });
-    var teamJoinReqs = (STATE.teamJoinRequests || []).filter(function (r) { return r.status === 'pending' && isLeaderOfTeam(r.teamId); });
+    var teamJoinReqs = (STATE.teamJoinRequests || []).filter(function (r) { return r.status === 'pending' && (r.kind === 'claim' ? isAdmin() && r.from !== me.name : isLeaderOfTeam(r.teamId)); });
     var eventJoinReqs = (STATE.eventJoinRequests || []).filter(function (r) { return r.status === 'pending' && teamById(r.teamId) && isLeaderOfTeam(r.teamId); });
     var adherentReqs = pendingAdherentRequests();
     var rows = '';
@@ -29581,9 +29626,15 @@
       : '<button type="button" class="ghost" data-action="follow-team" data-team="' + escapeHtml(t.id) + '">' + L('Suivre', 'Follow') + '</button>';
     // Membre ou responsable : les mêmes boutons, grisés (déjà dans le team).
     if (isMember) h += '<button type="button" class="ghost" disabled title="' + escapeHtml(L('Tu fais partie du team', 'You\'re in the team')) + '">' + L('Suivre', 'Follow') + '</button><button type="button" class="ghost" disabled title="' + escapeHtml(L('Tu fais partie du team', 'You\'re in the team')) + '">' + L('Rejoindre', 'Join') + '</button>';
+    var myClaim = (STATE.teamJoinRequests || []).filter(function (r) { return r.teamId === t.id && r.from === me.name && r.kind === 'claim'; })[0];
+    if (myRequest && myRequest.kind === 'claim') myRequest = (STATE.teamJoinRequests || []).filter(function (r) { return r.teamId === t.id && r.from === me.name && r.kind !== 'claim'; })[0];
     if (!isMember && !isLeaderOfTeam(t.id)) h += myRequest
       ? '<button type="button" class="ghost" disabled>' + L('Demande envoyée', 'Request sent') + '</button>'
       : '<button type="button" class="ghost" data-action="team-join-request" data-team="' + escapeHtml(t.id) + '">' + L('Rejoindre', 'Join') + '</button>';
+    // Team géré par l'admin pour son organisateur : celui-ci le réclame.
+    if (!isAdmin() && !isLeaderOfTeam(t.id) && isHeldTeam(t)) h += myClaim
+      ? '<button type="button" class="ghost" disabled>' + L('Réclamé', 'Claimed') + '</button>'
+      : '<button type="button" class="ghost" data-action="team-claim" data-team="' + escapeHtml(t.id) + '">' + L('Réclamer', 'Claim') + '</button>';
     h += '<button type="button" class="team-icon-btn" data-action="share-team" data-team="' + escapeHtml(t.id) + '" aria-label="' + escapeHtml(L('Partager', 'Share')) + '" title="' + escapeHtml(L('Partager', 'Share')) + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg></button>';
     return '<div class="outing-actions team-actions">' + h + '</div>';
   }
@@ -33461,6 +33512,12 @@
     document.querySelectorAll('[data-action="team-join-request-remove"]').forEach(function (btn) {
       btn.addEventListener('click', function () { removeTeamJoinRequest(btn.getAttribute('data-id')); });
     });
+    document.querySelectorAll('[data-action="team-claim"]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openTeamClaimSheet(btn.getAttribute('data-team')); });
+    });
+    document.querySelectorAll('[data-action="team-claim-accept"]').forEach(function (btn) {
+      btn.addEventListener('click', function () { acceptTeamClaim((STATE.teamJoinRequests || []).filter(function (r) { return r.id === btn.getAttribute('data-id'); })[0]); });
+    });
     document.querySelectorAll('[data-action="event-join-ouvert"]').forEach(function (btn) {
       btn.addEventListener('click', function () { selfJoinOuvertEvent(btn.getAttribute('data-id')); });
     });
@@ -35818,6 +35875,7 @@
   }
   function runAdminSeeds() {
     if (!isAdmin() || !currentUserProfile) return;
+    try { subscribeTeamClaims(); } catch (e) {}
     try { fixAccessFieldsOnce(); } catch (e) {}
     try { fixAdherentPostPhotosOnce(); } catch (e) {}
     try { fixLfgDisciplineOnce(); } catch (e) {}
@@ -36241,6 +36299,7 @@
   var HELD_TEAM_NAMES = null;
   function isHeldTeam(t) {
     if (!t) return false;
+    if (t.heldForOrganizer === false) return false; // repris par son organisateur
     if (t.heldForOrganizer) return true;
     if (!HELD_TEAM_NAMES) { HELD_TEAM_NAMES = {}; FR_MOTO_TEAMS.concat(INT_MOTO_TEAMS, ES_IT_MOTO_TEAMS, CAR_TEAMS).map(function (c) { return c.name; }).concat(['Eybis', 'Rehm Race Days', 'Riding Sensation']).forEach(function (n) { HELD_TEAM_NAMES[normTeamName(n)] = 1; }); }
     return !!HELD_TEAM_NAMES[normTeamName(t.name)];
@@ -36914,10 +36973,25 @@
   // incoming ones for every team I lead (synced in refreshTeamDetailSync
   // below), merged into one STATE.teamJoinRequests list.
   var myTeamJoinRequestsOut = [], teamJoinRequestsIn = [];
+  // Réclamations de teams, pour l'admin (tous teams confondus : il en gère
+  // plus que ceux qu'écoute refreshTeamDetailSync).
+  var teamClaimsIn = [], teamClaimsSub = false;
+  function subscribeTeamClaims() {
+    if (teamClaimsSub || !isAdmin() || !db) return;
+    teamClaimsSub = true;
+    unsubscribers.push(db.collection('teamJoinRequests').where('kind', '==', 'claim').onSnapshot(function (snap) {
+      teamClaimsIn = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      notifyOnNewIds('team-claims', teamClaimsIn, function (r) { return r.id; }, function (r) {
+        sendAppNotification(r.from + L(' réclame ', ' claims ') + (r.teamName || ''));
+      });
+      mergeTeamJoinRequests();
+    }, function (err) { if (!softDenied(err)) handleSyncError(err); }));
+  }
   function mergeTeamJoinRequests() {
     var byId = {};
     myTeamJoinRequestsOut.forEach(function (r) { byId[r.id] = r; });
     teamJoinRequestsIn.forEach(function (r) { byId[r.id] = r; });
+    teamClaimsIn.forEach(function (r) { byId[r.id] = r; });
     STATE.teamJoinRequests = Object.keys(byId).map(function (id) { return byId[id]; });
     scheduleRender();
   }

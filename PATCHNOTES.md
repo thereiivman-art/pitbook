@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 1er décembre 2026 · Réclamer un team
+
+- Sur la fiche d'un team créé par Pitbook pour son organisateur, un bouton « Réclamer » : l'organisateur envoie un court message (son rôle, un contact). Une fois sa demande validée, il devient Team Leader de son team et gère lui-même ses roulages.
+
 ## 1er décembre 2026 · annonces et photos des roulages réservés
 
 - Les annonces d'un roulage (briefing, horaires…) ne sont lisibles que par les membres du team et les inscrits du roulage, et la photo des horaires que par ceux qui voient le roulage.

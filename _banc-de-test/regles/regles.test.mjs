@@ -322,3 +322,20 @@ test('annonces et photo des horaires : seulement pour ceux qui voient le roulage
   await assertSucceeds(updateDoc(doc(ctx(ADMIN), 'teamFeed/fadh'), { photoURL: 'data:image/jpeg;base64,yy', photoMedia: deleteField() }));
   await assertFails(updateDoc(doc(ctx('lead'), 'teamFeed/fadh'), { photoURL: 'data:image/jpeg;base64,zz' }));
 });
+test('réclamer un team : demande à son nom, lue par l\'admin, validée par lui', async () => {
+  await reserved();
+  const req = (d) => Object.assign({ teamId: 'tp', teamName: 'Team Pro', from: 'Oto', kind: 'claim', status: 'pending', uid: 'other', note: 'Je suis le gérant', createdAt: 1 }, d);
+  await assertSucceeds(setDoc(doc(ctx('other'), 'teamJoinRequests/tp_claim_Oto'), req({})));
+  await assertFails(setDoc(doc(ctx('other'), 'teamJoinRequests/tp_claim_Rik'), req({ from: 'Rik', uid: 'rider' })));
+  await assertFails(setDoc(doc(ctx('other'), 'teamJoinRequests/tp_claim_Oto2'), req({ note: 'x'.repeat(301) })));
+  await assertFails(setDoc(doc(ctx('other'), 'teamJoinRequests/zz_claim_Oto'), req({ teamId: 'zz' })));
+  await assertSucceeds(getDocs(query(collection(ctx(ADMIN), 'teamJoinRequests'), where('kind', '==', 'claim'))));
+  await assertFails(getDocs(query(collection(ctx('rider'), 'teamJoinRequests'), where('kind', '==', 'claim'))));
+  // Validation : nouveau Team Leader, team repris, l'admin s'en va.
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'teamMembers/tp_Xav'), { teamId: 'tp', name: 'Xav', role: 'leader', uid: ADMIN }); });
+  const a = ctx(ADMIN);
+  await assertSucceeds(setDoc(doc(a, 'teamMembers/tp_Oto'), { teamId: 'tp', name: 'Oto', role: 'leader', joinedAt: 1, uid: 'other' }, { merge: true }));
+  await assertSucceeds(setDoc(doc(a, 'teams/tp'), { heldForOrganizer: false }, { merge: true }));
+  await assertSucceeds(deleteDoc(doc(a, 'teamMembers/tp_Xav')));
+  await assertSucceeds(deleteDoc(doc(a, 'teamJoinRequests/tp_claim_Oto')));
+});
