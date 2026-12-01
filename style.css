@@ -6395,3 +6395,15 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .courses-filters { flex-wrap: nowrap; overflow-x: auto; margin: 0.55rem 0 0.15rem; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .courses-filters::-webkit-scrollbar { display: none; }
 .courses-filters button { flex: 0 0 auto; white-space: nowrap; }
+
+/* Barre de recherche + bouton Filtres (Roulages › Tous, Teams › Découvrir) */
+.search-with-filters { align-items: center; }
+.search-filter-btn { position: relative; flex: 0 0 auto; width: 2.4rem; height: 2.4rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); border-radius: 999px; cursor: pointer; }
+.search-filter-btn.open, .search-filter-btn.on { border-color: var(--text); color: var(--text); }
+.search-filter-count { position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 1.1rem; text-align: center; }
+.search-filter-panel { margin: -0.2rem 0 0.8rem; padding: 0.55rem 0 0.65rem; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.5rem; }
+.sf-row { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.sf-label { flex: 0 0 5.2rem; font-family: 'Barlow Condensed', var(--font-display, sans-serif); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; font-size: 0.85rem; color: var(--text-muted); }
+.sf-row .td-cat { margin: 0; }
+.sf-row .sf-chips { margin: 0; min-width: 0; flex: 1 1 auto; }
+.sf-row .td-cat button { padding: 0.3rem 0.75rem; font-size: 0.82rem; }

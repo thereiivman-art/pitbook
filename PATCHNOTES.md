@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 2 décembre 2026 · recherche et filtres rangés
+
+- Roulages › Tous : une barre de recherche simple et un bouton Filtres au bout ; Catégorie et Pays se rangent dans un panneau qui se déplie dessous. Le bouton indique combien de filtres sont actifs.
+- Teams › Découvrir : la même barre (nom, pays, présentation) avec les mêmes filtres rangés.
+
 ## 1er décembre 2026 · protection anti-robots réparée
 
 - La vérification « c'est bien l'appli Pitbook » (Firebase App Check) utilisait une clé qui ne correspondait pas à celle déclarée dans Firebase : toutes les vérifications échouaient, sans gêne visible. L'appli utilise désormais la bonne clé, ce qui permettra d'activer le blocage des requêtes qui ne viennent pas de Pitbook.

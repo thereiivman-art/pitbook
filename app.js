@@ -14043,6 +14043,39 @@
     var b = e.target.closest && e.target.closest('[data-td-country]'); if (!b) return;
     pillState.tdcountry = b.getAttribute('data-td-country'); scheduleRender();
   });
+  // Barre de recherche simple + bouton Filtres (nombre de filtres actifs) qui
+  // déplie dessous un panneau rangé : une ligne par filtre (libellé, puces).
+  var searchFiltersOpen = {}, teamSearch = '';
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-team-country]'); if (!b) return;
+    pillState.teamcountry = b.getAttribute('data-team-country'); scheduleRender();
+  });
+  var FILTER_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+  function searchBarHtml(key, inputId, value, placeholder, rows, active) {
+    var open = !!searchFiltersOpen[key];
+    var panel = (rows || []).filter(function (r) { return r && r[1]; });
+    return '<div class="outing-search search-with-filters"><input type="search" id="' + inputId + '" value="' + escapeHtml(value || '') + '" placeholder="' + escapeHtml(placeholder) + '" autocomplete="off">' +
+      (panel.length ? '<button type="button" class="search-filter-btn' + (open ? ' open' : '') + (active ? ' on' : '') + '" data-search-filters="' + key + '" aria-expanded="' + open + '" aria-label="' + escapeHtml(L('Filtres', 'Filters')) + '" title="' + escapeHtml(L('Filtres', 'Filters')) + '">' + FILTER_ICON + (active ? '<span class="search-filter-count">' + active + '</span>' : '') + '</button>' : '') + '</div>' +
+      (open && panel.length ? '<div class="search-filter-panel">' + panel.map(function (r) { return '<div class="sf-row"><span class="sf-label">' + escapeHtml(r[0]) + '</span>' + r[1] + '</div>'; }).join('') + '</div>' : '');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-search-filters]'); if (!b) return;
+    var k = b.getAttribute('data-search-filters'); searchFiltersOpen[k] = !searchFiltersOpen[k]; scheduleRender();
+  });
+  // Catégorie par défaut (profil) : un autre choix compte comme filtre actif.
+  function trackdayCatsChanged() {
+    if (!tdCatPick) return false;
+    var c = tdCatPick, d = currentUserProfile && currentUserProfile.rideBoth ? { moto: true, auto: true } : { moto: myDiscipline() !== 'auto', auto: myDiscipline() === 'auto' };
+    return c.moto !== d.moto || c.auto !== d.auto;
+  }
+  // Puces de pays (Tous + chaque pays avec son nombre), pour un filtre.
+  function countryChipsHtml(attr, byC, total, pc) {
+    var countries = Object.keys(byC).sort(function (a, b) { return byC[b] - byC[a] || countryName(a).localeCompare(countryName(b)); });
+    if (countries.length < 2) return '';
+    return '<div class="gsearch-filters courses-filters sf-chips" role="tablist">' + [['', L('Tous', 'All'), total]].concat(countries.map(function (c) { return [c, countryName(c), byC[c]]; })).map(function (f) {
+      return '<button type="button" role="tab" ' + attr + '="' + escapeHtml(f[0]) + '" class="' + (f[0] === pc ? 'on' : '') + '" aria-selected="' + (f[0] === pc) + '">' + escapeHtml(f[1]) + ' ' + f[2] + '</button>';
+    }).join('') + '</div>';
+  }
   function publicTrackdays() {
     var today = dateKey(new Date());
     return (STATE.events || []).filter(function (ev) {
@@ -14057,17 +14090,15 @@
     // Pays : ceux des roulages listés, du plus fourni au moins fourni.
     var cOf = function (ev) { return (circuitInfo(ev.circuit) || {}).country || ''; }, byC = {};
     all.forEach(function (ev) { var c = cOf(ev); if (c) byC[c] = (byC[c] || 0) + 1; });
-    var countries = Object.keys(byC).sort(function (a, b) { return byC[b] - byC[a] || countryName(a).localeCompare(countryName(b)); });
     var pc = pillState.tdcountry && byC[pillState.tdcountry] ? pillState.tdcountry : '';
-    var countryHtml = countries.length > 1 ? '<div class="gsearch-filters courses-filters td-countries" role="tablist">' + [['', L('Tous', 'All'), all.length]].concat(countries.map(function (c) { return [c, countryName(c), byC[c]]; })).map(function (f) {
-      return '<button type="button" role="tab" data-td-country="' + escapeHtml(f[0]) + '" class="' + (f[0] === pc ? 'on' : '') + '" aria-selected="' + (f[0] === pc) + '">' + escapeHtml(f[1]) + ' ' + f[2] + '</button>';
-    }).join('') + '</div>' : '';
+    var countryHtml = countryChipsHtml('data-td-country', byC, all.length, pc);
     var list = all.filter(function (ev) {
       if (pc && cOf(ev) !== pc) return false;
       var t = teamById(ev.teamId), hay = fold(ev.circuit + ' ' + (t ? t.name : '') + ' ' + ev.dateStart + ' ' + formatEventRange(ev, true) + ' ' + new Date(ev.dateStart + 'T12:00:00').toLocaleDateString(currentLang() === 'en' ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' }));
       return q.every(function (w) { return hay.indexOf(w) !== -1; });
     });
-    var html = '<div class="card outings-card"><div class="outing-search"><input type="search" id="outing-search" value="' + escapeHtml(outingSearch) + '" placeholder="' + escapeHtml(L('Circuit, team, mois…', 'Circuit, team, month…')) + '" autocomplete="off"></div>' + trackdayCatChipsHtml() + countryHtml;
+    var html = '<div class="card outings-card">' + searchBarHtml('roulages', 'outing-search', outingSearch, L('Circuit, team, mois…', 'Circuit, team, month…'),
+      [[L('Catégorie', 'Category'), trackdayCatChipsHtml()], [L('Pays', 'Country'), countryHtml]], (pc ? 1 : 0) + (trackdayCatsChanged() ? 1 : 0));
     if (!list.length) return html + '<div class="help-text" style="padding:0.4rem 0;">' + (all.length ? L('Aucun roulage ne correspond.', 'No trackday matches.') : L('Aucun roulage public pour l\'instant.', 'No public trackday yet.')) + '</div></div>';
     var lastMonth = '';
     list.forEach(function (ev) {
@@ -29734,8 +29765,19 @@
     var cats = trackdayCats();
     var followedTeamIds = (STATE.myFollowedTeams || []).filter(function (id) { return myTeamIds.indexOf(id) === -1 && teamById(id) && teamCatOk(teamById(id)); });
     var discoverable = discoverableTeams(me, myTeamIds).filter(teamCatOk);
-    if (!discoverable.length && !followedTeamIds.length) return '<div class="card">' + trackdayCatChipsHtml() + '<div class="empty-state">' + (cats.moto && cats.auto ? L('Aucun team à découvrir pour l\'instant.', 'No team to discover yet.') : cats.auto ? L('Aucun team voiture à découvrir pour l\'instant.', 'No car team to discover yet.') : L('Aucun team moto à découvrir pour l\'instant.', 'No bike team to discover yet.')) + '</div></div>';
-    var body = trackdayCatChipsHtml();
+    // Recherche (nom, pays, présentation) et filtres rangés (catégorie, pays).
+    var fold = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }, q = fold(teamSearch).split(/\s+/).filter(Boolean);
+    var byC = {}; discoverable.forEach(function (t) { if (t.country) byC[t.country] = (byC[t.country] || 0) + 1; });
+    var tc = pillState.teamcountry && byC[pillState.teamcountry] ? pillState.teamcountry : '';
+    var match = function (t) { if (tc && t.country !== tc) return false; var hay = fold(t.name + ' ' + countryName(t.country || '') + ' ' + (t.description || '')); return q.every(function (w) { return hay.indexOf(w) !== -1; }); };
+    var bar = searchBarHtml('teams', 'team-search', teamSearch, L('Nom, pays, circuit…', 'Name, country, circuit…'),
+      [[L('Catégorie', 'Category'), trackdayCatChipsHtml()], [L('Pays', 'Country'), countryChipsHtml('data-team-country', byC, discoverable.length, tc)]], (tc ? 1 : 0) + (trackdayCatsChanged() ? 1 : 0));
+    var allCount = discoverable.length;
+    discoverable = discoverable.filter(match);
+    followedTeamIds = followedTeamIds.filter(function (id) { return match(teamById(id)); });
+    if (allCount && !discoverable.length && !followedTeamIds.length) return '<div class="card">' + bar + '<div class="empty-state">' + L('Aucun team ne correspond.', 'No team matches.') + '</div></div>';
+    if (!discoverable.length && !followedTeamIds.length) return '<div class="card">' + bar + '<div class="empty-state">' + (cats.moto && cats.auto ? L('Aucun team à découvrir pour l\'instant.', 'No team to discover yet.') : cats.auto ? L('Aucun team voiture à découvrir pour l\'instant.', 'No car team to discover yet.') : L('Aucun team moto à découvrir pour l\'instant.', 'No bike team to discover yet.')) + '</div></div>';
+    var body = bar;
     if (followedTeamIds.length) {
       body += '<div class="team-section-title">Teams suivis</div><div class="team-tile-grid">';
       body += followedTeamIds.map(function (id) {
@@ -31729,6 +31771,12 @@
     document.querySelectorAll('[data-outing-group]').forEach(function (b) { b.addEventListener('click', function () {
       var k = b.getAttribute('data-outing-group'); outingGroupOpen[k] = b.getAttribute('aria-expanded') !== 'true'; renderRoot();
     }); });
+    var tsIn = document.getElementById('team-search');
+    if (tsIn) tsIn.addEventListener('input', function () {
+      teamSearch = tsIn.value; var pos = tsIn.selectionStart;
+      renderRoot();
+      var again = document.getElementById('team-search'); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) {} }
+    });
     var osIn = document.getElementById('outing-search');
     if (osIn) osIn.addEventListener('input', function () {
       outingSearch = osIn.value; var pos = osIn.selectionStart;
