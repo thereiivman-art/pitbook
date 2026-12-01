@@ -54,6 +54,8 @@
         if (f[1] === 'array-contains-any') return Array.isArray(v) && v.some(function (x) { return f[2].indexOf(x) !== -1; });
         if (f[1] === '>=') return v >= f[2];
         if (f[1] === '<=') return v <= f[2];
+        if (f[1] === '<') return v < f[2];
+        if (f[1] === '>') return v > f[2];
         return true;
       });
     }).map(function (id) { return docSnap(coll, id); });

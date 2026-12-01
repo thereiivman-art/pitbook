@@ -8026,6 +8026,7 @@
   }
 
   function renderStatsTab() {
+    ensureOlderSessions();
     var me = currentUserProfile;
     var html = '';
     var isNonRider = !!(me && (me.role === 'accompagnant' || me.role === 'organisateur'));
@@ -9491,7 +9492,7 @@
     return u ? '<a class="lap-video-link" data-yt="1" href="' + escapeHtml(u) + '" target="_blank" rel="noopener" title="' + escapeHtml(L('Un tour de piste en vidéo', 'A lap of the track on video')) + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' + L('Vidéo', 'Video') + '</a>' : '';
   }
   function renderCircuitTab() {
-    ensureCircuitEvents(selectedCircuit);
+    ensureCircuitEvents(selectedCircuit); ensureOlderSessions();
     var circuits = allCircuits();
     if (!circuits.length) {
       return '<div class="card"><div class="empty-state">' + (coreDataLoading() ? tr('loading') : tr('circuit_none_yet')) + '</div></div>';
@@ -23802,7 +23803,7 @@
   }
   function renderPersonPageRaw() {
     var name = personView && personView.name;
-    ensurePersonEvents(name); ensureUsers([name]);
+    ensurePersonEvents(name); ensureUsers([name]); ensureRiderHistory(name);
     var me = currentUserProfile;
     var u = (STATE.usersByName || {})[name] || {};
     var isPilote = !u.role || u.role === 'pilote';
@@ -24188,7 +24189,46 @@
   }
   // Réactions sur un élément du fil qui n'est pas un document (roulage,
   // récap, photos) : une ligne par personne dans postReactions.
+  // Réactions d'éléments affichés, lues par lots de 30 (une fois par session).
+  var reactAsked = {}, reactQueue = {}, reactTimer = null;
+  function wantReactions(key) {
+    if (!key || reactAsked[key] || !db || !currentUserProfile) return;
+    reactAsked[key] = 1; reactQueue[key] = 1;
+    clearTimeout(reactTimer); reactTimer = setTimeout(function () {
+      var keys = Object.keys(reactQueue); reactQueue = {};
+      for (var i = 0; i < keys.length; i += 30) (function (c) {
+        db.collection('postReactions').where('postId', 'in', c).get().then(function (snap) {
+          var got = snap.docs.map(function (d) { return d.data(); });
+          STATE.postReactions = (STATE.postReactions || []).filter(function (r) { return c.indexOf(r.postId) === -1; }).concat(got);
+          scheduleRender();
+        }).catch(function () { c.forEach(function (k) { reactAsked[k] = 0; }); });
+      })(keys.slice(i, i + 30));
+    }, 300);
+  }
+  // Commentaires : les 100 plus récents en direct (notifications), et ceux
+  // d'un message affiché plus ancien, lus à la demande par lots de 30.
+  var liveComments = [], extraComments = {}, commentsAsked = {}, commentQueue = {}, commentTimer = null;
+  function mergedComments() {
+    var seen = {}, out = [];
+    liveComments.concat(Object.keys(extraComments).map(function (k) { return extraComments[k]; })).forEach(function (c) { if (c && c.id && !seen[c.id]) { seen[c.id] = 1; out.push(c); } });
+    return out;
+  }
+  function wantComments(postId) {
+    if (!postId || commentsAsked[postId] || !db || !myUid() || isAdmin()) return;
+    commentsAsked[postId] = 1; commentQueue[postId] = 1;
+    clearTimeout(commentTimer); commentTimer = setTimeout(function () {
+      var ids = Object.keys(commentQueue); commentQueue = {};
+      for (var i = 0; i < ids.length; i += 30) (function (c) {
+        var col = db.collection('postComments');
+        Promise.all([col.where('public', '==', true).where('postId', 'in', c).get(), col.where('visibleTo', 'array-contains', myUid()).where('postId', 'in', c).get()]).then(function (r) {
+          r.forEach(function (snap) { snap.docs.forEach(function (d) { extraComments[d.id] = Object.assign({ id: d.id }, d.data()); }); });
+          STATE.postComments = mergedComments(); scheduleRender();
+        }).catch(function () { c.forEach(function (k) { commentsAsked[k] = 0; }); });
+      })(ids.slice(i, i + 30));
+    }, 300);
+  }
   function itemReactions(key) {
+    wantReactions(key);
     var out = {};
     (STATE.postReactions || []).forEach(function (r) { if (r.postId === key && r.emoji) out[r.author] = r.emoji; });
     return out;
@@ -26183,6 +26223,7 @@
   }
   function renderPostComments(p) {
     if (!commentsOpen[p.id]) return '';
+    wantComments(p.id);
     var all = (STATE.postComments || []).filter(function (c) { return c.postId === p.id; }).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
     var ids = all.map(function (c) { return c.id; });
     // Une réponse dont le commentaire a disparu remonte au premier niveau.
@@ -26227,7 +26268,7 @@
     var wp = (STATE.wallPosts || []).filter(function (p) { return p.id === postId; })[0];
     if (wp && wp.audience === 'friends') doc.visibleTo = (wp.visibleTo || []).concat(wp.authorUid ? [wp.authorUid] : []).filter(function (u, i, a) { return u && a.indexOf(u) === i; });
     else doc.public = true;
-    STATE.postComments = [doc].concat(STATE.postComments || []);
+    extraComments[doc.id] = doc; STATE.postComments = [doc].concat(STATE.postComments || []);
     awardPneus(1, true);
     commentsOpen[postId] = true; commentsAll[postId] = true;
     renderRoot();
@@ -27108,7 +27149,7 @@
     var bar = renderReactionBar(reactions || itemReactions(key), reactAction || 'react-item', key);
     return '<div class="feed-entry-foot social-row">' + bar + commentToggleHtml(key) + (snap === false ? '' : repostButtonHtml(key, ownerName)) + (extraHtml || '') + '</div>' + renderPostComments({ id: key });
   }
-  function commentCount(key) { return (STATE.postComments || []).filter(function (c) { return c.postId === key; }).length; }
+  function commentCount(key) { wantComments(key); return (STATE.postComments || []).filter(function (c) { return c.postId === key; }).length; }
   function commentToggleHtml(key) {
     var n = commentCount(key), open = !!commentsOpen[key];
     return '<button type="button" class="ghost comment-btn' + (open ? ' active' : '') + '" aria-label="' + escapeHtml(L('Commenter', 'Comment')) + '" title="' + escapeHtml(L('Commenter', 'Comment')) + '" data-action="comments-toggle" data-id="' + escapeHtml(key) + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.4A8 8 0 1 1 21 12z"/></svg> ' +
@@ -35576,24 +35617,40 @@
       applySessionParts();
     };
   }
+  // Chronos des autres (amis, suivis, coéquipiers) : en direct, les 12
+  // derniers mois seulement (index rider + date) ; leur historique plus
+  // ancien à la demande (page d'un pilote, Circuits, Stats). Les miens :
+  // tout. Sans l'index (pas encore créé) : tout, comme avant.
+  var SESSIONS_RECENT_DAYS = 365, sessionsNoDateIdx = false;
+  function sessionsSince() { return dateKey(new Date(Date.now() - SESSIONS_RECENT_DAYS * 864e5)); }
+  function sessionsIdxMissing(err) {
+    if (!err || err.code !== 'failed-precondition' || sessionsNoDateIdx) return false;
+    sessionsNoDateIdx = true; sessionSubKey = ''; scheduleSessionResub(); return true;
+  }
   function subscribeSessions(first) {
     var full = !currentUserProfile;
     var riders = full ? [] : sessionsWantedRiders(), dates = full ? [] : sessionsWantedDates();
-    if (!full && riders.length > 300) full = true; // très gros réseau : plus simple de tout lire
-    var key = full ? 'ALL' : riders.join('|') + '#' + dates.join('|');
+    if (!full && riders.length > 300) { if (isAdmin()) full = true; else riders = riders.slice(0, 300); } // très gros réseau : l'admin lit tout
+    var since = sessionsNoDateIdx ? '' : sessionsSince();
+    var key = full ? 'ALL' : riders.join('|') + '#' + dates.join('|') + '#' + since;
     if (!first && key === sessionSubKey) return;
     sessionSubKey = key;
     sessionSubs.forEach(function (u) { try { u(); } catch (e) {} });
     sessionSubs = [];
     var keep = {}; if (sessionParts.all && allSessionsState === 'done') keep.all = sessionParts.all;
-    Object.keys(sessionParts).forEach(function (k) { if (k.indexOf('d:') === 0) keep[k] = sessionParts[k]; });
+    Object.keys(sessionParts).forEach(function (k) { if (k.indexOf('d:') === 0 || k.indexOf('h:') === 0) keep[k] = sessionParts[k]; });
     sessionParts = keep;
     var add = function (k, q) { var u = q.onSnapshot({ includeMetadataChanges: true }, onSessionSnap(k), handleSessionSyncError); sessionSubs.push(u); unsubscribers.push(u); };
     if (full) { add('all', db.collection('sessions')); allSessionsState = 'done'; return; }
     // Me d'abord (r0), pour que le compteur hors ligne suive mes chronos.
     var me = currentUserProfile.name, others = riders.filter(function (n) { return n !== me; });
     var chunks = [[me]]; for (var i = 0; i < others.length; i += 30) chunks.push(others.slice(i, i + 30));
-    chunks.forEach(function (c, n) { add('r' + n, c.length === 1 ? db.collection('sessions').where('rider', '==', c[0]) : db.collection('sessions').where('rider', 'in', c)); });
+    chunks.forEach(function (c, n) {
+      var q = c.length === 1 ? db.collection('sessions').where('rider', '==', c[0]) : db.collection('sessions').where('rider', 'in', c);
+      if (n > 0 && since) q = q.where('date', '>=', since);
+      var k = 'r' + n, u = q.onSnapshot({ includeMetadataChanges: true }, onSessionSnap(k), function (err) { if (!sessionsIdxMissing(err)) handleSessionSyncError(err); });
+      sessionSubs.push(u); unsubscribers.push(u);
+    });
     if (dates.length) add('dates', db.collection('sessions').where('date', 'in', dates));
   }
   function handleSessionSyncError(err) { try { handleSyncError(err); } catch (e) {} }
@@ -35602,6 +35659,29 @@
     clearTimeout(sessionResubTimer);
     sessionResubTimer = setTimeout(function () { subscribeSessions(false); }, 300);
     scheduleEventResub(); scheduleUserResub();
+  }
+  // Historique complet d'un pilote (sa page), une fois.
+  var sessionHistAsked = {};
+  function ensureRiderHistory(name) {
+    if (!name || !db || sessionHistAsked[name] || allSessionsState === 'done' || sessionSubKey === 'ALL') return;
+    if (currentUserProfile && name === currentUserProfile.name) return; // déjà tout
+    sessionHistAsked[name] = 1;
+    db.collection('sessions').where('rider', '==', name).get().then(function (snap) {
+      sessionParts['h:' + name] = snap.docs.map(function (d) { return d.data(); }); applySessionParts();
+    }).catch(function () {});
+  }
+  // Historique ancien (avant 12 mois) de tout mon réseau, une fois par
+  // session : records et podiums entre potes (Circuits, Stats).
+  var olderSessionsAsked = false;
+  function ensureOlderSessions() {
+    if (olderSessionsAsked || !db || !currentUserProfile || sessionsNoDateIdx || allSessionsState === 'done' || sessionSubKey === 'ALL') return;
+    olderSessionsAsked = true;
+    var me = currentUserProfile.name, since = sessionsSince(), others = sessionsWantedRiders().filter(function (n) { return n !== me; }).slice(0, 300);
+    for (var i = 0, n = 0; i < others.length; i += 30, n++) (function (c, k) {
+      db.collection('sessions').where('rider', 'in', c).where('date', '<', since).get().then(function (snap) {
+        sessionParts['h:old' + k] = snap.docs.map(function (d) { return d.data(); }); applySessionParts();
+      }).catch(function () {});
+    })(others.slice(i, i + 30), n);
   }
   // Tout lire une fois (podium « Tous les membres »).
   function ensureAllSessions() {
@@ -36897,7 +36977,7 @@
       });
     };
     listenLedTeamDms();
-    subscribeMerged('wallPosts', 90, [
+    subscribeMerged('wallPosts', 40, [
       function (c) { return c.where('audience', 'in', ['all', 'followers']); },
       function (c) { return c.where('visibleTo', 'array-contains', myUid()); },
       function (c) { return c.where('authorUid', '==', myUid()); }
@@ -36928,16 +37008,16 @@
       unsubscribers.push(db.collection('follows').where('followee', '==', meN).onSnapshot(function (snap) { setFollowsChunk('me-in', snap.docs); gotIn = true; ready(); }, handleSyncError));
     }
     audienceSynced = false; // l'audience ne se charge qu'à son ouverture (voir ensureAudienceSync)
-    unsubscribers.push(db.collection('postReactions').orderBy('createdAt', 'desc').limit(250).onSnapshot(function (snap) {
-      STATE.postReactions = snap.docs.map(function (d) { return d.data(); });
-      scheduleRender();
-    }, handleSyncError));
-    subscribeMerged('postComments', 300, [
+    // Réactions des éléments du fil : lues pour ceux qui s'affichent
+    // (wantReactions), plus les 250 dernières de tout Pitbook à chaque ouverture.
+    STATE.postReactions = []; reactAsked = {};
+    subscribeMerged('postComments', 100, [
       function (c) { return c.where('public', '==', true); },
       function (c) { return c.where('visibleTo', 'array-contains', myUid()); },
       function (c) { return c.where('authorUid', '==', myUid()); }
     ], function (list) {
-      STATE.postComments = list;
+      liveComments = list;
+      STATE.postComments = mergedComments();
       backfillPrivacy();
       scheduleRender();
     });

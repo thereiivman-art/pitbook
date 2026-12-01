@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 2 décembre 2026 · chronos et social plus légers
+
+- Chronos : à l'ouverture, ceux de tes amis, abonnements et coéquipiers des 12 derniers mois seulement (les tiens : tous). Leur historique complet se charge en ouvrant leur page, et l'historique plus ancien de ton réseau en ouvrant Circuits ou Stats, pour des records toujours justes.
+- Social : 40 messages par lot au lieu de 90 (« Voir plus » pour la suite) ; les réactions et commentaires se chargent pour les messages affichés, au lieu des centaines de derniers de tout Pitbook à chaque ouverture.
+
 ## 2 décembre 2026 · ouverture plus légère
 
 - L'appli ne relit plus, à chaque ouverture, la liste de tous les pilotes ni tous les « J'aime » des teams : chacun charge les siens, et le nombre de J'aime est porté par le team. Moins de données chargées, un coût qui ne grimpe plus avec le carré du nombre d'inscrits.

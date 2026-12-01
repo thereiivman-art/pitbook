@@ -349,3 +349,18 @@ test('J\'aime d\'un team : compteur +1 / -1, jamais négatif', async () => {
   await assertSucceeds(getDocs(query(collection(ctx('other'), 'teamLikes'), where('name', '==', 'Oto'))));
   await assertSucceeds(getDocs(query(collection(ctx('other'), 'riders'), where('name', '==', 'Oto'))));
 });
+test('requêtes ciblées : commentaires et réactions des messages affichés, chronos récents', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore(), s = (p, d) => setDoc(doc(db, p), d);
+    await s('postComments/c1', { id: 'c1', postId: 'p9', author: 'Mo', authorUid: 'memb', text: 'top', createdAt: 1, public: true });
+    await s('postComments/c2', { id: 'c2', postId: 'p9', author: 'Mo', authorUid: 'memb', text: 'entre amis', createdAt: 2, visibleTo: ['rider'] });
+    await s('postReactions/memb__p9', { postId: 'p9', author: 'Mo', authorUid: 'memb', emoji: '🔥', createdAt: 1 });
+    await s('sessions/s1', { id: 's1', rider: 'Mo', date: '2026-10-01', circuit: 'Carole', laps: [61] });
+  });
+  const pc = collection(ctx('rider'), 'postComments');
+  await assertSucceeds(getDocs(query(pc, where('public', '==', true), where('postId', 'in', ['p9', 'p8']))));
+  await assertSucceeds(getDocs(query(pc, where('visibleTo', 'array-contains', 'rider'), where('postId', 'in', ['p9', 'p8']))));
+  await assertFails(getDocs(query(pc, where('postId', 'in', ['p9']))));
+  await assertSucceeds(getDocs(query(collection(ctx('rider'), 'postReactions'), where('postId', 'in', ['p9', 'p8']))));
+  await assertSucceeds(getDocs(query(collection(ctx('rider'), 'sessions'), where('rider', 'in', ['Mo', 'Oto']), where('date', '>=', '2025-12-02'))));
+});
