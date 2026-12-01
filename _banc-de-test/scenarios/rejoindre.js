@@ -27,7 +27,7 @@ const { chromium, BASE } = require('../lib');
   await p.click('.outing-actions [data-action="join-roulage-link"]'); await p.waitForTimeout(700);
   console.log('après Rejoindre:', JSON.stringify(await p.evaluate(() => firebase.firestore().collection('events').doc('e7').get().then(d => d.data().riders))), '|', await acts());
   // Roulage de team (pas ouvert) : demande au Team Leader
-  await p.evaluate(() => firebase.firestore().collection('events').doc('e8').update({ riders: ['Sam'], teamId: 'tX', eventVisibility: 'public' }));
+  await p.evaluate(() => { const db = firebase.firestore(); db.collection('teams').doc('tX').set({ id: 'tX', name: 'Team X', teamPro: true }, { merge: true }); return db.collection('events').doc('e8').update({ riders: ['Sam'], teamId: 'tX', eventVisibility: 'public', aud: 'pub' }); });
   await p.waitForTimeout(400);
   await open(/Navarra/);
   console.log('pas inscrit (team):', await acts());

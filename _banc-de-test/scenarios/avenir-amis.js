@@ -1,5 +1,6 @@
-// Page d'un ami › À venir : ses roulages, même organisés par un team dont je
-// ne suis pas (réservé aux membres) ; ceux d'un non-ami restent cachés.
+// Page d'un ami › À venir : ses roulages, y compris ceux, publics, d'un Team
+// PRO dont je ne suis pas ; pas ceux réservés aux membres de ce team (règles
+// du 1er décembre 2026) ; ceux d'un non-ami restent cachés.
 const { chromium, BASE } = require('../lib');
 (async () => {
   const lang = process.argv[2] || 'fr';
@@ -7,8 +8,9 @@ const { chromium, BASE } = require('../lib');
   const p = await b.newPage({ viewport: { width: 390, height: 900 } }); p.on('pageerror', e => errs.push(e.message));
   await p.goto(BASE + 'index.html#lang=' + lang); await p.waitForTimeout(1600);
   await p.evaluate(() => { const db = firebase.firestore();
-    db.collection('teams').doc('tx').set({ id: 'tx', name: 'Club Ailleurs', visibility: 'all' });
-    db.collection('events').doc('ex1').set({ id: 'ex1', teamId: 'tx', circuit: 'Lédenon', dateStart: '2027-05-10', dateEnd: '2027-05-10', riders: ['Sam'] });
+    db.collection('teams').doc('tx').set({ id: 'tx', name: 'Club Ailleurs', visibility: 'all', teamPro: true });
+    db.collection('events').doc('ex1').set({ id: 'ex1', teamId: 'tx', circuit: 'Lédenon', dateStart: '2027-05-10', dateEnd: '2027-05-10', riders: ['Sam'], eventVisibility: 'public' });
+    db.collection('events').doc('ex3').set({ id: 'ex3', teamId: 'tx', circuit: 'Nogaro', dateStart: '2027-07-10', dateEnd: '2027-07-10', riders: ['Sam'], eventVisibility: 'membre' });
     db.collection('users').doc('u2').set({ booked: { ex1: true } }, { merge: true });
     db.collection('events').doc('ex2').set({ id: 'ex2', teamId: 'tx', circuit: 'Albi', dateStart: '2027-06-10', dateEnd: '2027-06-10', riders: ['Luca'] });
   });
@@ -25,6 +27,7 @@ const { chromium, BASE } = require('../lib');
   };
   const sam = await upcomingOf('Sam'); console.log('À venir de Sam (ami):', sam.slice(0, 200));
   if (!/Lédenon/.test(sam)) process.exitCode = 1;
+  if (/Nogaro/.test(sam)) { console.log('ÉCHEC roulage réservé aux membres visible'); process.exitCode = 1; }
   // Statut de Sam visible (lecture seule) : Lédenon réservé, le reste prévu.
   const chips = await p.evaluate(() => { const s = [...document.querySelectorAll('[data-mp-sec="bientot"]')].find(x => !x.hidden) || document; return [...s.querySelectorAll('.feed-upcoming-row')].map(r => r.querySelector('strong').innerText.split(' ')[0] + '=' + ((r.querySelector('.book-chip') || {}).innerText || '-') + (r.querySelector('[data-booked-toggle]') ? '(modifiable)' : '')).join(' ; ') + ' | ' + ((s.querySelector('.book-summary') || {}).innerText || '').replace(/\n+/g, ' · '); });
   console.log('statut de Sam:', chips);
