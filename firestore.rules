@@ -81,6 +81,19 @@ service cloud.firestore {
       return followsTeam(teamId)
         && dataOf(/databases/$(database)/documents/follows/$(teamId + '__' + request.auth.uid)).get('tier', 'follower') == 'adherent';
     }
+    // Peut lire ce roulage (mêmes conditions que la lecture d'events) : pour
+    // ce qui lui est rattaché par son identifiant (photo des horaires…).
+    function canReadEvent(eid) {
+      return eid is string && eid != '' && (isAdmin()
+        || dataOf(/databases/$(database)/documents/events/$(eid)).get('aud', '') == 'pub'
+        || myName() in dataOf(/databases/$(database)/documents/events/$(eid)).get('riders', [])
+        || isTeamMember(dataOf(/databases/$(database)/documents/events/$(eid)).get('teamId', ''))
+        || (dataOf(/databases/$(database)/documents/events/$(eid)).get('aud', '') == 'follower'
+            && followsTeam(dataOf(/databases/$(database)/documents/events/$(eid)).get('teamId', '')))
+        || (dataOf(/databases/$(database)/documents/events/$(eid)).get('aud', '') == 'adherent'
+            && adherentOf(dataOf(/databases/$(database)/documents/events/$(eid)).get('teamId', '')))
+        || exists(/databases/$(database)/documents/eventInvites/$(eid + '_' + myName())));
+    }
     // Audience d'un roulage (champ aud, même calcul que eventAudOf dans
     // l'appli) : 'pub' pour tout compte, 'follower', 'adherent' ou 'membre'.
     // Un roulage perso est public ; un Team amateur reste entre membres.
@@ -853,7 +866,8 @@ service cloud.firestore {
           || (dataOf(/databases/$(database)/documents/events/$(eventId)).get('teamId', null) == null
             && myName() in dataOf(/databases/$(database)/documents/events/$(eventId)).get('riders', []))));
       }
-      allow read: if verified();
+      // Ceux qui voient le roulage.
+      allow read: if verified() && canReadEvent(eventId);
       allow create, update: if verified() && canEditEventMedia()
         && request.resource.data.keys().hasOnly(['photo', 'updatedAt'])
         && request.resource.data.photo is string && request.resource.data.photo.size() < 900000
@@ -1029,8 +1043,9 @@ service cloud.firestore {
       // edit its text/link (never a poll's question/options -- votes
       // would no longer match what was asked).
       allow update: if verified() && (
-        // Admin : audience des anciens posts (aud), rien d'autre.
-        (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aud']))
+        // Admin : audience des anciens posts (aud) et photo d'un post
+        // adhérents remise dans le post (photoURL, photoMedia), rien d'autre.
+        (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aud', 'photoURL', 'photoMedia']))
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           && onlyOwnKeyChanged(resource.data.get('reactions', {}), request.resource.data.reactions))
         || (isTeamMember(resource.data.get('teamId', '')) && (
@@ -1376,12 +1391,12 @@ service cloud.firestore {
     }
     // Free-text broadcasts a Team Leader sends to an event's pilotes
     // ("ADMINISTRATION OUVERTE DE 18H A 20H", "BRIEFING DEMAIN A 8H15"...)
-    // -- read is open to any signed-in account like teamFeed/wallPosts
-    // (display-layer filtered to the event's own riders + the leader, not
-    // server-enforced); only that event's owning Team's leader may post,
-    // edit or delete one.
+    // -- lues par les membres du team et les inscrits du roulage (l'appli
+    // les charge par team pour ses membres, par roulage pour ses inscrits) ;
+    // only that event's owning Team's leader may post, edit or delete one.
     match /eventAnnouncements/{id} {
-      allow read: if verified();
+      allow read: if verified() && (isAdmin() || isTeamMember(resource.data.get('teamId', ''))
+        || myName() in dataOf(/databases/$(database)/documents/events/$(resource.data.get('eventId', '-'))).get('riders', []));
       allow create: if verified() && request.resource.data.from == myName()
         && isTeamLeader(request.resource.data.get('teamId', ''));
       allow update: if verified() && (

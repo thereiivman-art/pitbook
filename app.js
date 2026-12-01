@@ -2416,7 +2416,9 @@
     // Photo rangée à part (postMedia), chargée au moment de l'afficher,
     // comme les posts de Social ; sinon dans le post, comme avant.
     var doc = Object.assign({}, post), jobs = [];
-    if (typeof doc.photoURL === 'string' && doc.photoURL.length > MEDIA_MIN_CHARS) {
+    // Post adhérents : la photo reste dans le post (protégé comme lui) ;
+    // postMedia ne sait pas limiter la lecture aux adhérents d'un team.
+    if (post.aud !== 'adherents' && typeof doc.photoURL === 'string' && doc.photoURL.length > MEDIA_MIN_CHARS) {
       postMediaCache[doc.id] = doc.photoURL;
       jobs.push(db.collection('postMedia').doc(doc.id).set({ data: doc.photoURL, createdAt: Date.now(), authorUid: myUid(), audience: 'all', visibleTo: [] }));
       doc.photoMedia = doc.id; delete doc.photoURL;
@@ -20205,7 +20207,7 @@
       ref.get({ source: 'cache' }).then(function (d) { return d.exists ? d : ref.get(); }, function () { return ref.get(); }).then(function (d) {
         eventPhotoLoading[ev.id] = false;
         if (d && d.exists && d.data().photo) { eventPhotoCache[ev.id] = d.data().photo; scheduleRender(); }
-      }).catch(function () { eventPhotoLoading[ev.id] = false; });
+      }).catch(function () { eventPhotoLoading[ev.id] = 'err'; });
     }
     return null;
   }
@@ -24630,7 +24632,7 @@
   var teamPhotosMigrated = {};
   function migrateMyTeamPostPhotos(posts) {
     if (!currentUserProfile) return;
-    (posts || []).filter(function (p) { return p.authorUid === myUid() && !teamPhotosMigrated[p.id] && typeof p.photoURL === 'string' && p.photoURL.length > MEDIA_MIN_CHARS && !p.photoMedia; }).slice(0, 20).forEach(function (p) {
+    (posts || []).filter(function (p) { return p.authorUid === myUid() && p.audience !== 'adherents' && !teamPhotosMigrated[p.id] && typeof p.photoURL === 'string' && p.photoURL.length > MEDIA_MIN_CHARS && !p.photoMedia; }).slice(0, 20).forEach(function (p) {
       teamPhotosMigrated[p.id] = true;
       db.collection('postMedia').doc(p.id).set({ data: p.photoURL, createdAt: p.createdAt || Date.now(), authorUid: myUid(), audience: 'all', visibleTo: [] }).then(function () {
         postMediaCache[p.id] = p.photoURL;
@@ -35626,6 +35628,7 @@
   function pubEvents(c) { return isAdmin() ? c : c.where('aud', '==', 'pub'); }
   function eventsAfterSync() {
     if (isAdmin()) runAdminSeeds();
+    try { refreshRiderAnnouncementsSync(); } catch (e) {}
     scheduleSessionResub();
     maybeNotifyEndedEvents();
     markCoreSynced('events');
@@ -35782,9 +35785,41 @@
       showToast(L('Accès réservés : échec à l\'étape « ', 'Restricted access: failed at step "') + step + L(' » · ', '" · ') + ((err && (err.code || err.message)) || ''), 'error');
     });
   }
+  // Photos des posts adhérents rangées à part (postMedia, lisible par tous) :
+  // remises dans le post, protégé comme lui. Une fois, depuis la session
+  // admin ; refus des règles (pas encore publiées) : réessai plus tard.
+  var ACCESS_FIX2_KEY = 'cdp-access-fix2-2026-12-01', accessFix2Busy = false;
+  function fixAdherentPostPhotosOnce() {
+    try { if (localStorage.getItem(ACCESS_FIX2_KEY)) return; } catch (e) { return; }
+    if (accessFix2Busy || !isAdmin()) return;
+    accessFix2Busy = true;
+    var n = 0;
+    db.collection('teamFeed').where('audience', '==', 'adherents').get().then(function (snap) {
+      var chain = Promise.resolve();
+      snap.docs.forEach(function (d) {
+        var f = d.data(); if (!f.photoMedia) return;
+        chain = chain.then(function () { return db.collection('postMedia').doc(f.photoMedia).get(); }).then(function (m) {
+          if (!m.exists || !m.data().data) return;
+          var b = db.batch();
+          b.update(d.ref, { photoURL: m.data().data, photoMedia: firebase.firestore.FieldValue.delete() });
+          b.delete(m.ref); n++;
+          return b.commit();
+        });
+      });
+      return chain;
+    }).then(function () {
+      accessFix2Busy = false;
+      try { localStorage.setItem(ACCESS_FIX2_KEY, '1'); } catch (e) {}
+      if (n) showToast(L('Photos des posts adhérents protégées : ', 'Members-only post photos protected: ') + n, 'success');
+    }).catch(function (err) {
+      accessFix2Busy = false;
+      if (!err || err.code !== 'permission-denied') showToast(L('Photos des posts adhérents : échec · ', 'Members-only post photos: failed · ') + ((err && (err.code || err.message)) || ''), 'error');
+    });
+  }
   function runAdminSeeds() {
     if (!isAdmin() || !currentUserProfile) return;
     try { fixAccessFieldsOnce(); } catch (e) {}
+    try { fixAdherentPostPhotosOnce(); } catch (e) {}
     try { fixLfgDisciplineOnce(); } catch (e) {}
     try { seedTeamListOnce(FR_MOTO_TEAMS, FR_MOTO_TEAMS_KEY, L('Teams moto France créés', 'French moto teams created')); } catch (e) {}
     try { autoImportFr27Once(); } catch (e) {}
@@ -36962,7 +36997,7 @@
       mergeTeamJoinRequests();
       eventJoinRequestsIn = [];
       mergeEventJoinRequests();
-      STATE.eventAnnouncements = [];
+      announcementParts.team = []; mergeEventAnnouncements();
       teamFeedSynced = true;
       return;
     }
@@ -37054,19 +37089,49 @@
     // Team Leader broadcasts to an event's pilotes ("BRIEFING DEMAIN A
     // 8H15"...) -- same notifyOnNewIds pattern as teamFeed above, scoped
     // to this account's own teams the same way.
-    teamDetailUnsubs.push(db.collection('eventAnnouncements').where('teamId', 'in', teamIds).limit(200).onSnapshot(function (snap) {
-      var posts = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
-        .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-      notifyOnNewIds('event-announcements', posts, function (a) { return a.id; }, function (a) {
-        if (currentUserProfile && a.from === currentUserProfile.name) return;
-        if (notifCategoryAllowed('notifyEventAnnouncements')) {
-          var ev = (STATE.events || []).filter(function (e) { return e.id === a.eventId; })[0];
-          sendAppNotification((ev ? ev.circuit + ' — ' : '') + (a.text || '').slice(0, 150));
-        }
-      });
-      STATE.eventAnnouncements = posts;
-      scheduleRender();
-    }, handleSyncError));
+    // Lues par les membres du team et les inscrits du roulage (règles) :
+    // ici mes teams ; les roulages où je suis inscrit sans être membre
+    // passent par refreshRiderAnnouncementsSync.
+    var memberTeamIds = (STATE.myTeamMemberships || []).map(function (m) { return m.teamId; }).filter(function (id, i, arr) { return id && arr.indexOf(id) === i; }).slice(0, 30);
+    announcementParts.team = [];
+    if (memberTeamIds.length) teamDetailUnsubs.push(db.collection('eventAnnouncements').where('teamId', 'in', memberTeamIds).limit(200).onSnapshot(function (snap) {
+      announcementParts.team = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      mergeEventAnnouncements();
+    }, function (err) { if (softDenied(err)) { announcementParts.team = []; mergeEventAnnouncements(); } else handleSyncError(err); }));
+    else mergeEventAnnouncements();
+  }
+  var announcementParts = { team: [], ev: [] }, riderAnnUnsub = null, riderAnnKey = '';
+  function mergeEventAnnouncements() {
+    var seen = {}, posts = announcementParts.team.concat(announcementParts.ev).filter(function (a) { if (seen[a.id]) return false; seen[a.id] = 1; return true; })
+      .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    notifyOnNewIds('event-announcements', posts, function (a) { return a.id; }, function (a) {
+      if (currentUserProfile && a.from === currentUserProfile.name) return;
+      if (notifCategoryAllowed('notifyEventAnnouncements')) {
+        var ev = (STATE.events || []).filter(function (e) { return e.id === a.eventId; })[0];
+        sendAppNotification((ev ? ev.circuit + ' — ' : '') + (a.text || '').slice(0, 150));
+      }
+    });
+    STATE.eventAnnouncements = posts;
+    scheduleRender();
+  }
+  // Annonces des roulages de team où je suis inscrit sans en être membre
+  // (30 au plus, à venir ou finis depuis moins d'un mois).
+  function refreshRiderAnnouncementsSync() {
+    var me = currentUserProfile; if (!me || !db) return;
+    var mine = (STATE.myTeamMemberships || []).map(function (m) { return m.teamId; }), from = dateKey(new Date(Date.now() - 30 * 864e5));
+    var ids = (STATE.events || []).filter(function (e) { return e.teamId && mine.indexOf(e.teamId) === -1 && (e.riders || []).indexOf(me.name) !== -1 && (e.dateEnd || e.dateStart || '') >= from; })
+      .map(function (e) { return e.id; }).sort().slice(0, 30);
+    var key = ids.join('|');
+    if (key === riderAnnKey) return;
+    riderAnnKey = key;
+    if (riderAnnUnsub) { try { riderAnnUnsub(); } catch (e) {} riderAnnUnsub = null; }
+    announcementParts.ev = [];
+    if (!ids.length) { mergeEventAnnouncements(); return; }
+    riderAnnUnsub = db.collection('eventAnnouncements').where('eventId', 'in', ids).limit(200).onSnapshot(function (snap) {
+      announcementParts.ev = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      mergeEventAnnouncements();
+    }, function (err) { if (softDenied(err)) { announcementParts.ev = []; mergeEventAnnouncements(); } else handleSyncError(err); });
+    unsubscribers.push(riderAnnUnsub);
   }
 
   // Re-subscribed whenever STATE.myFollowedTeams changes (see the follows

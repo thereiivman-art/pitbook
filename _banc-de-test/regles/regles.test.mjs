@@ -297,3 +297,28 @@ test('posts de team : ceux des adhérents restent entre membres et adhérents', 
   await assertFails(updateDoc(doc(ctx('lead'), 'teamFeed/fadh'), { aud: 'all' }));
   await assertSucceeds(updateDoc(doc(ctx(ADMIN), 'teamFeed/f1'), { aud: 'all' }));
 });
+test('annonces et photo des horaires : seulement pour ceux qui voient le roulage', async () => {
+  await reserved();
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore(), s = (p, d) => setDoc(doc(db, p), d);
+    await s('eventAnnouncements/a1', { eventId: 'em', teamId: 'tp', from: 'Lea', text: 'briefing 8h', createdAt: 1 });
+    await s('eventAnnouncements/a2', { eventId: 'er', teamId: 'tp', from: 'Lea', text: 'paddock B', createdAt: 2 });
+    for (const id of ['em', 'er', 'ep']) await s('eventMedia/' + id, { photo: 'data:image/png;base64,xx', updatedAt: 1 });
+  });
+  await canRead('memb', 'eventAnnouncements/a1', true);
+  await canRead('other', 'eventAnnouncements/a2', true); // inscrit
+  await canRead('other', 'eventAnnouncements/a1', false);
+  await canRead('rider', 'eventAnnouncements/a1', false); // abonné, pas inscrit
+  const an = (uid) => collection(ctx(uid), 'eventAnnouncements');
+  await assertSucceeds(getDocs(query(an('memb'), where('teamId', 'in', ['tp', 't1']))));
+  await assertSucceeds(getDocs(query(an('other'), where('eventId', 'in', ['er']))));
+  await assertFails(getDocs(query(an('rider'), where('teamId', 'in', ['tp']))));
+  await assertFails(getDocs(query(an('other'), where('eventId', 'in', ['er', 'em']))));
+  await canRead('rider', 'eventMedia/em', false);
+  await canRead('memb', 'eventMedia/em', true);
+  await canRead('other', 'eventMedia/er', true);
+  await canRead('other', 'eventMedia/ep', true);
+  await canRead('inv', 'eventMedia/em', true);
+  await assertSucceeds(updateDoc(doc(ctx(ADMIN), 'teamFeed/fadh'), { photoURL: 'data:image/jpeg;base64,yy', photoMedia: deleteField() }));
+  await assertFails(updateDoc(doc(ctx('lead'), 'teamFeed/fadh'), { photoURL: 'data:image/jpeg;base64,zz' }));
+});

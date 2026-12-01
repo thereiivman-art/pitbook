@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 1er décembre 2026 · annonces et photos des roulages réservés
+
+- Les annonces d'un roulage (briefing, horaires…) ne sont lisibles que par les membres du team et les inscrits du roulage, et la photo des horaires que par ceux qui voient le roulage.
+- La photo d'un post réservé aux adhérents reste dans le post, protégée comme lui.
+
 ## 1er décembre 2026 · roulages et posts réservés vraiment protégés
 
 - Un roulage réservé aux membres, abonnés ou adhérents d'un team n'est plus lisible que par eux (et ses inscrits, ses invités, l'admin), y compris en dehors de l'appli. Il ne s'ouvre plus parce qu'un ami ou un coéquipier y est inscrit.
