@@ -15,6 +15,8 @@ const { chromium, BASE } = require('../lib');
   await p.waitForTimeout(600);
   await p.click('.bottom-nav-btn:nth-child(1)'); await p.waitForTimeout(400);
   await p.click('.pill-btn[data-pill="tous"]'); await p.waitForTimeout(400);
+  // Catégorie : rangée dans le panneau Filtres de la barre de recherche.
+  await p.click('[data-search-filters]:not(.open)').catch(() => {}); await p.waitForTimeout(300);
   const listed = () => p.$$eval('.outings-card .event-row-circuit', e => e.map(x => x.innerText.trim()).join(', '));
   const chips = await p.$$eval('[data-td-cat]', e => e.map(x => (x.classList.contains('on') ? '*' : '') + x.innerText).join(' / '));
   const moto = await listed(); console.log('tri:', chips, '| moto:', moto);

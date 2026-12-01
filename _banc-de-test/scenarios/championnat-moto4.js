@@ -25,6 +25,7 @@ const { chromium, BASE } = require('../lib');
   await p.waitForTimeout(400);
   await p.click('.subnav-btn[data-view="team"]'); await p.waitForTimeout(500);
   const disc = await p.$('.pill-btn[data-pill="discover"]'); if (disc) { await disc.click(); await p.waitForTimeout(500); }
+  await p.click('[data-search-filters]:not(.open)').catch(() => {}); await p.waitForTimeout(300);
   const txt = async () => p.evaluate(() => document.querySelector('main') ? document.querySelector('main').innerText : document.body.innerText);
   const moto = await txt(); const chips = await p.$$eval('[data-td-cat]', e => e.map(x => (x.classList.contains('on') ? '*' : '') + x.innerText).join(' / '));
   console.log('tri :', chips, '| team voiture en mode moto :', /Team Voiture Test/.test(moto));

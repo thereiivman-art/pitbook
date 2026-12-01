@@ -16,6 +16,7 @@ const { chromium, BASE } = require('../lib');
   await p.click('.bottom-nav-btn:nth-child(1)'); await p.waitForTimeout(300);
   await p.click('.subnav-btn[data-view="team"]'); await p.waitForTimeout(400);
   await p.click('[data-pill-group="teams"][data-pill="discover"]').catch(() => {}); await p.waitForTimeout(400);
+  await p.click('[data-search-filters]:not(.open)').catch(() => {}); await p.waitForTimeout(300);
   const tiles = () => p.evaluate(() => [...document.querySelectorAll('.team-tile-grid > *')].map(x => x.innerText.replace(/\n+/g, ' ')).join(' ; '));
   const chips = () => p.$$eval('[data-td-cat]', e => e.map(x => (x.classList.contains('on') ? '*' : '') + x.innerText).join(' / '));
   const has = (t, m, a) => /Moto Club Test/.test(t) === m && /Auto Club Test/.test(t) === a;
@@ -24,6 +25,7 @@ const { chromium, BASE } = require('../lib');
     await p.evaluate(() => window.scrollTo(0, 0)); await p.click('.bottom-nav-btn:nth-child(1)'); await p.waitForTimeout(300);
     await p.click('.subnav-btn[data-view="team"]'); await p.waitForTimeout(400);
     await p.click('[data-pill-group="teams"][data-pill="discover"]').catch(() => {}); await p.waitForTimeout(400);
+    await p.click('[data-search-filters]:not(.open)').catch(() => {}); await p.waitForTimeout(300);
   };
   const setProfile = async (o) => {
     await p.click('#header-me'); await p.waitForTimeout(300); await p.click('#settings-side'); await p.waitForTimeout(400);
