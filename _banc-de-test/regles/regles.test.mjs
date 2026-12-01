@@ -190,3 +190,110 @@ test('annuaire : lu par un compte confirmé, écrit par l\'admin seulement', asy
   await assertFails(setDoc(doc(ctx('rider'), 'directory/s0'), { u: { rider: { name: 'Rik', pro: true } } }));
   await assertSucceeds(setDoc(doc(ctx(ADMIN), 'directory/meta'), { complete: true }));
 });
+
+// ---- Accès réservés (1er décembre 2026) : roulages, abonnements, posts de team ----
+// tp : Team PRO (Lea leader, Mo membre) ; Rik abonné, Ada adhérente, Oto rien.
+const reserved = () => env.withSecurityRulesDisabled(async (c) => {
+  const db = c.firestore(), s = (p, d) => setDoc(doc(db, p), d);
+  await s('users/adh', { name: 'Ada', role: 'pilote' });
+  await s('users/inv', { name: 'Ivo', role: 'pilote' });
+  await s('teams/tp', { id: 'tp', name: 'Team Pro', createdBy: 'Lea', teamPro: true, memberCount: 2 });
+  await s('teamMembers/tp_Lea', { teamId: 'tp', name: 'Lea', role: 'leader', uid: 'lead' });
+  await s('teamMembers/tp_Mo', { teamId: 'tp', name: 'Mo', role: 'member', uid: 'memb' });
+  await s('follows/tp__rider', { follower: 'Rik', followee: 'tp', followeeType: 'team', followerUid: 'rider' });
+  await s('follows/tp__adh', { follower: 'Ada', followee: 'tp', followeeType: 'team', followerUid: 'adh', tier: 'adherent' });
+  const ev = (id, d) => s('events/' + id, Object.assign({ id, circuit: 'Mugello', dateStart: '2027-03-01', dateEnd: '2027-03-01', riders: [] }, d));
+  await ev('ep', { teamId: 'tp', eventVisibility: 'ouvert', aud: 'pub' });
+  await ev('ef', { teamId: 'tp', eventVisibility: 'follower', aud: 'follower' });
+  await ev('ea', { teamId: 'tp', eventVisibility: 'adherent', aud: 'adherent' });
+  await ev('em', { teamId: 'tp', eventVisibility: 'membre', aud: 'membre', coTeamIds: ['t1'] });
+  await ev('er', { teamId: 'tp', eventVisibility: 'membre', aud: 'membre', riders: ['Oto'] });
+  await ev('eperso', { aud: 'pub', riders: ['Rik'] });
+  await ev('ec', { teamId: 'tp', eventVisibility: 'public', aud: 'pub', coTeamIds: ['t1'], organizer: 'Oto' });
+  await s('eventInvites/em_Ivo', { eventId: 'em', teamId: 'tp', from: 'Lea', to: 'Ivo', status: 'pending' });
+  await s('teamFeed/fa', { id: 'fa', teamId: 'tp', author: 'Lea', authorUid: 'lead', text: 'à tous', aud: 'all', createdAt: 1 });
+  await s('teamFeed/fadh', { id: 'fadh', teamId: 'tp', author: 'Lea', authorUid: 'lead', text: 'adhérents', audience: 'adherents', aud: 'adherents', createdAt: 2 });
+});
+const canRead = async (uid, p, ok) => { try { await (ok ? assertSucceeds(getDoc(doc(ctx(uid), p))) : assertFails(getDoc(doc(ctx(uid), p)))); } catch (e) { throw new Error(uid + ' ' + p + (ok ? ' devrait lire' : ' ne devrait pas lire')); } };
+test('roulage réservé : lu selon l\'audience, l\'inscription ou l\'invitation', async () => {
+  await reserved();
+  for (const [uid, ok] of [['other', ['ep', 'eperso']], ['rider', ['ep', 'eperso', 'ef']], ['adh', ['ep', 'ef', 'ea', 'eperso']], ['memb', ['ep', 'ef', 'ea', 'em', 'er', 'eperso']]]) {
+    for (const id of ['ep', 'ef', 'ea', 'em', 'eperso']) await canRead(uid, 'events/' + id, ok.includes(id));
+  }
+  await canRead('other', 'events/er', true); // inscrit
+  await canRead('inv', 'events/em', true); // invité
+  await canRead('inv', 'events/ef', false);
+  await canRead('rider', 'events/em', false);
+  await canRead('lead', 'events/em', true); // Team Leader
+  await canRead(ADMIN, 'events/em', true);
+  await canRead('other', 'events/e1', false); // team amateur, ancien roulage sans aud
+});
+test('roulages : les requêtes de l\'appli passent, une requête trop large est refusée', async () => {
+  await reserved();
+  const ev = (uid) => collection(ctx(uid), 'events');
+  await assertSucceeds(getDocs(query(ev('other'), where('aud', '==', 'pub'))));
+  await assertSucceeds(getDocs(query(ev('other'), where('aud', '==', 'pub'), where('dateStart', '>=', '2026-11-24'))));
+  await assertFails(getDocs(ev('other')));
+  await assertFails(getDocs(query(ev('other'), where('dateStart', '>=', '2026-11-24'))));
+  await assertSucceeds(getDocs(query(ev('rider'), where('riders', 'array-contains', 'Rik'))));
+  await assertSucceeds(getDocs(query(ev('rider'), where('riders', 'array-contains-any', ['Mo', 'Oto']), where('aud', '==', 'pub'))));
+  await assertFails(getDocs(query(ev('rider'), where('riders', 'array-contains-any', ['Mo', 'Oto']))));
+  await assertSucceeds(getDocs(query(ev('other'), where('organizer', '==', 'Oto'))));
+  await assertSucceeds(getDocs(query(ev('memb'), where('teamId', 'in', ['tp', 't1']))));
+  await assertFails(getDocs(query(ev('rider'), where('teamId', 'in', ['tp']))));
+  await assertSucceeds(getDocs(query(ev('rider'), where('teamId', 'in', ['tp']), where('aud', 'in', ['pub', 'follower']))));
+  await assertFails(getDocs(query(ev('rider'), where('teamId', 'in', ['tp']), where('aud', 'in', ['pub', 'follower', 'adherent']))));
+  await assertSucceeds(getDocs(query(ev('adh'), where('teamId', 'in', ['tp']), where('aud', 'in', ['pub', 'follower', 'adherent']))));
+  await assertSucceeds(getDocs(query(ev('adh'), where('teamId', '==', 'tp'), where('aud', 'in', ['pub', 'follower', 'adherent']))));
+  await assertSucceeds(getDocs(query(ev('other'), where('teamId', '==', 'tp'), where('aud', 'in', ['pub']))));
+  await assertSucceeds(getDocs(query(ev('memb'), where('coTeamIds', 'array-contains-any', ['t1']), where('aud', '==', 'pub'))));
+  await assertFails(getDocs(query(ev('rider'), where('coTeamIds', 'array-contains-any', ['t1']))));
+  await assertSucceeds(getDocs(query(ev('other'), where('kind', '==', 'course'), where('aud', '==', 'pub'))));
+  await assertSucceeds(getDocs(ev(ADMIN)));
+});
+test('roulage : l\'audience suit le team et la visibilité', async () => {
+  await reserved();
+  const base = { circuit: 'Lédenon', dateStart: '2027-04-01', dateEnd: '2027-04-01', riders: [] };
+  await assertSucceeds(setDoc(doc(ctx('lead'), 'events/n1'), Object.assign({ id: 'n1', teamId: 't1', aud: 'membre' }, base)));
+  await assertFails(setDoc(doc(ctx('lead'), 'events/n2'), Object.assign({ id: 'n2', teamId: 't1', eventVisibility: 'public', aud: 'pub' }, base)));
+  await assertSucceeds(setDoc(doc(ctx('lead'), 'events/n3'), Object.assign({ id: 'n3', teamId: 'tp', eventVisibility: 'public', aud: 'pub' }, base)));
+  await assertFails(setDoc(doc(ctx('lead'), 'events/n4'), Object.assign({ id: 'n4', teamId: 'tp', eventVisibility: 'membre', aud: 'pub' }, base)));
+  await assertSucceeds(setDoc(doc(ctx('rider'), 'events/n5'), Object.assign({ id: 'n5', aud: 'pub' }, base, { riders: ['Rik'] })));
+  await assertFails(setDoc(doc(ctx('rider'), 'events/n6'), Object.assign({ id: 'n6' }, base, { riders: ['Rik'] })));
+  await assertSucceeds(updateDoc(doc(ctx('lead'), 'events/em'), { eventVisibility: 'public', aud: 'pub' }));
+  await assertFails(updateDoc(doc(ctx('lead'), 'events/ef'), { eventVisibility: 'public' }));
+  await assertFails(updateDoc(doc(ctx('lead'), 'events/ef'), { aud: 'pub' }));
+  await assertSucceeds(updateDoc(doc(ctx('other'), 'events/ep'), { riders: ['Oto'] })); // ouvert : je m'inscris
+  await assertSucceeds(updateDoc(doc(ctx(ADMIN), 'events/e1'), { aud: 'membre' }));
+});
+test('abonnement à un team : identifiant team__uid, adhérent par le Team Leader ou l\'admin', async () => {
+  await reserved();
+  const f = (data) => Object.assign({ follower: 'Oto', followee: 'tp', followeeType: 'team', followerUid: 'other' }, data);
+  await assertSucceeds(setDoc(doc(ctx('other'), 'follows/tp__other'), f({})));
+  await assertFails(addDoc(collection(ctx('other'), 'follows'), f({})));
+  await assertFails(setDoc(doc(ctx('other'), 'follows/tp__x'), f({ followerUid: 'x' })));
+  await assertFails(setDoc(doc(ctx('other'), 'follows/tp__other'), f({ tier: 'adherent' })));
+  await assertSucceeds(setDoc(doc(ctx('lead'), 'follows/tp__memb'), f({ follower: 'Mo', followerUid: 'memb' })));
+  await assertSucceeds(setDoc(doc(ctx(ADMIN), 'follows/tp__other'), f({ tier: 'adherent' })));
+  await assertSucceeds(addDoc(collection(ctx('other'), 'follows'), { follower: 'Oto', followee: 'Rik', followerUid: 'other', createdAt: 1 }));
+});
+test('posts de team : ceux des adhérents restent entre membres et adhérents', async () => {
+  await reserved();
+  await canRead('other', 'teamFeed/fa', true);
+  await canRead('other', 'teamFeed/fadh', false);
+  await canRead('rider', 'teamFeed/fadh', false);
+  await canRead('adh', 'teamFeed/fadh', true);
+  await canRead('memb', 'teamFeed/fadh', true);
+  const tf = (uid) => collection(ctx(uid), 'teamFeed');
+  await assertSucceeds(getDocs(query(tf('rider'), where('teamId', 'in', ['tp']), where('aud', '==', 'all'))));
+  await assertFails(getDocs(query(tf('rider'), where('teamId', 'in', ['tp']))));
+  await assertSucceeds(getDocs(query(tf('adh'), where('teamId', 'in', ['tp']))));
+  await assertSucceeds(getDocs(query(tf('memb'), where('teamId', 'in', ['tp', 't1']))));
+  const post = (id, d) => Object.assign({ id, teamId: 'tp', author: 'Lea', authorUid: 'lead', text: 'x', createdAt: 3 }, d);
+  await assertSucceeds(setDoc(doc(ctx('lead'), 'teamFeed/p1'), post('p1', { aud: 'all' })));
+  await assertSucceeds(setDoc(doc(ctx('lead'), 'teamFeed/p2'), post('p2', { audience: 'adherents', aud: 'adherents' })));
+  await assertFails(setDoc(doc(ctx('lead'), 'teamFeed/p3'), post('p3', { audience: 'adherents', aud: 'all' })));
+  await assertFails(setDoc(doc(ctx('lead'), 'teamFeed/p4'), post('p4', {})));
+  await assertFails(updateDoc(doc(ctx('lead'), 'teamFeed/fadh'), { aud: 'all' }));
+  await assertSucceeds(updateDoc(doc(ctx(ADMIN), 'teamFeed/f1'), { aud: 'all' }));
+});

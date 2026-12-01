@@ -22,6 +22,17 @@
     });
     return out;
   }
+  // Base déjà migrée (accès réservés) : audience calculée comme l'appli
+  // (eventAudOf) pour les roulages et posts de team écrits sans aud.
+  function fillAud(coll) {
+    var all = DATA[coll] || {}, teams = DATA.teams || {};
+    if (coll === 'events') Object.keys(all).forEach(function (id) {
+      var e = all[id]; if (!e || e.aud !== undefined) return;
+      var t = e.teamId && teams[e.teamId], v = e.eventVisibility || 'membre';
+      e.aud = !e.teamId ? 'pub' : !(t && t.teamPro) ? 'membre' : (v === 'public' || v === 'ouvert') ? 'pub' : (v === 'follower' || v === 'adherent') ? v : 'membre';
+    });
+    if (coll === 'teamFeed') Object.keys(all).forEach(function (id) { var f = all[id]; if (f && f.aud === undefined) f.aud = f.audience === 'adherents' ? 'adherents' : 'all'; });
+  }
   function querySnap(coll, filters, lim) {
     if (coll === 'directory') {
       var dd = directoryData();
@@ -30,6 +41,7 @@
       return { docs: dk, size: dk.length, empty: !dk.length, forEach: function (f) { dk.forEach(f); }, docChanges: function () { return []; } };
     }
     var all = DATA[coll] || {};
+    fillAud(coll);
     var docs = Object.keys(all).filter(function (id) {
       return filters.every(function (f) {
         var v = String(f[0]).split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, all[id]);

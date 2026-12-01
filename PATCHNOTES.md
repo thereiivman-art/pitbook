@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 1er décembre 2026 · roulages et posts réservés vraiment protégés
+
+- Un roulage réservé aux membres, abonnés ou adhérents d'un team n'est plus lisible que par eux (et ses inscrits, ses invités, l'admin), y compris en dehors de l'appli. Il ne s'ouvre plus parce qu'un ami ou un coéquipier y est inscrit.
+- Les posts « adhérents » du fil d'un team ne sont lisibles que par ses membres et ses adhérents.
+
 ## 1er décembre 2026 · tracés espagnols
 
 - 4 nouveaux tracés tirés d'OpenStreetMap : Almería II (le second circuit de Tabernas), Sevilla (Carmona), l'Aspar Circuit (Guadassuar) et Fuente Álamo (Los Paganes).

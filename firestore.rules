@@ -70,6 +70,27 @@ service cloud.firestore {
     function teamPostPolicy(teamId) {
       return dataOf(/databases/$(database)/documents/teams/$(teamId)).get('postPolicy', 'leaders');
     }
+    // Abonnement à un team : follows/<team>__<uid>, identifiant fixe pour
+    // que ces règles le retrouvent sans requête. tier : 'follower' (par
+    // défaut) ou 'adherent' (donné par le Team Leader).
+    function followsTeam(teamId) {
+      return teamId is string && teamId != '' && request.auth != null
+        && exists(/databases/$(database)/documents/follows/$(teamId + '__' + request.auth.uid));
+    }
+    function adherentOf(teamId) {
+      return followsTeam(teamId)
+        && dataOf(/databases/$(database)/documents/follows/$(teamId + '__' + request.auth.uid)).get('tier', 'follower') == 'adherent';
+    }
+    // Audience d'un roulage (champ aud, même calcul que eventAudOf dans
+    // l'appli) : 'pub' pour tout compte, 'follower', 'adherent' ou 'membre'.
+    // Un roulage perso est public ; un Team amateur reste entre membres.
+    function audOf(d) {
+      return d.get('teamId', null) == null || d.get('teamId', '') == '' ? 'pub'
+        : dataOf(/databases/$(database)/documents/teams/$(d.teamId)).get('teamPro', false) != true ? 'membre'
+        : d.get('eventVisibility', 'membre') in ['public', 'ouvert'] ? 'pub'
+        : d.get('eventVisibility', 'membre') in ['follower', 'adherent'] ? d.eventVisibility
+        : 'membre';
+    }
     // For a map field updated one person's own key at a time (a poll vote,
     // an emoji reaction) -- true only if the sole key that changed between
     // before/after is the caller's own name, so nobody can touch another
@@ -353,7 +374,18 @@ service cloud.firestore {
         && request.resource.data.riders == resource.data.get('riders', []).concat([myName()]);
     }
     match /events/{id} {
-      allow read: if verified();
+      // Lecture selon l'audience (aud) : tout compte pour un roulage public
+      // ou perso ; sinon ses inscrits, les membres du team, ses abonnés ou
+      // adhérents selon le réglage, un invité, et l'admin. Les requêtes de
+      // l'appli filtrent sur les mêmes champs (aud, teamId, riders).
+      allow read: if verified() && (isAdmin()
+        || resource.data.get('aud', '') == 'pub'
+        || myName() in resource.data.get('riders', [])
+        || resource.data.get('organizer', '') == myName()
+        || isTeamMember(resource.data.get('teamId', ''))
+        || (resource.data.get('aud', '') == 'follower' && followsTeam(resource.data.get('teamId', '')))
+        || (resource.data.get('aud', '') == 'adherent' && adherentOf(resource.data.get('teamId', '')))
+        || exists(/databases/$(database)/documents/eventInvites/$(id + '_' + myName())));
       // Discussion du roulage : ses inscrits (pilotes, accompagnants), le
       // Team Leader de l'organisateur et l'admin, en lecture comme en écriture.
       function eventChatMember() {
@@ -376,7 +408,8 @@ service cloud.firestore {
       // autres sont invités ensuite.
       allow create: if verified() && (isAdmin() || (
         (request.resource.data.get('teamId', null) == null || isTeamLeader(request.resource.data.get('teamId', '')))
-        && request.resource.data.get('riders', []).toSet().difference([myName()].toSet()).size() == 0));
+        && request.resource.data.get('riders', []).toSet().difference([myName()].toSet()).size() == 0
+        && request.resource.data.get('aud', '') == audOf(request.resource.data)));
       allow update: if verified() && (
         isAdmin()
         // Roulage perso : ses pilotes en modifient les infos, mais dans la
@@ -415,7 +448,10 @@ service cloud.firestore {
             && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([myName()])
             && request.resource.data.get('riderBikeNumbers', {}).diff(resource.data.get('riderBikeNumbers', {})).affectedKeys().hasOnly([myName()])
             && request.resource.data.get('riderRoles', {}).diff(resource.data.get('riderRoles', {})).affectedKeys().hasOnly([myName()]))
-      );
+      ) && (isAdmin()
+        // Team, visibilité ou audience changés : l'audience doit suivre.
+        || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teamId', 'eventVisibility', 'aud'])
+        || request.resource.data.get('aud', '') == audOf(request.resource.data));
       // A personal roulage (no team) that only lists me can go with my account.
       allow delete: if verified() && (isAdmin() || (resource.data.get('teamId', null) != null && isTeamLeader(resource.data.get('teamId', '')))
         || (resource.data.get('teamId', null) == null && resource.data.get('riders', []).removeAll([myName()]).size() == 0));
@@ -730,18 +766,21 @@ service cloud.firestore {
     // 'adherent'.
     match /follows/{id} {
       allow read: if verified();
-      allow create: if verified() && request.resource.data.get('tier', 'follower') == 'follower' && (
+      // Abonnement à un team : identifiant <team>__<uid du compte abonné>.
+      allow create: if isAdmin() || (verified() && request.resource.data.get('tier', 'follower') == 'follower' && (
         (request.resource.data.follower == myName()
-          && (request.resource.data.get('followeeType', 'user') != 'user' || request.resource.data.followee != myName()))
+          && (request.resource.data.get('followeeType', 'user') != 'user' || request.resource.data.followee != myName())
+          && (request.resource.data.get('followeeType', 'user') != 'team' || request.resource.data.get('followerUid', '') == request.auth.uid))
         || (request.resource.data.get('followeeType', 'user') == 'team' && isTeamLeader(request.resource.data.followee))
-      );
+      ) && (request.resource.data.get('followeeType', 'user') != 'team'
+        || id == request.resource.data.followee + '__' + request.resource.data.get('followerUid', '')));
       // adherentRequested is the follower's own self-service "I'd like to
       // become an adherent" flag (see requestTeamAdherent) -- they can
       // only ever set it themselves, never clear someone else's or set
       // tier; the leader is the only one who can act on it (accept: tier
       // 'adherent' + adherentRequested false in one write; decline: just
       // clears the flag), from the unified member-management panel.
-      allow update: if verified() && (
+      allow update: if isAdmin() || (verified() && (
         (resource.data.followeeType == 'team' && (
           (isTeamLeader(resource.data.followee)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tier', 'adherentRequested'])
@@ -756,7 +795,7 @@ service cloud.firestore {
             && (canRenameField(resource, 'followee', 'followeeUid') || canBackfillUid(resource, 'followee', 'followeeUid')))
         // Admin : fusion d'un compte provisoire dans le vrai compte (noms et uid seulement).
         || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['follower', 'followee', 'followerUid', 'followeeUid']))
-      );
+      ));
       allow delete: if verified() && (
         isAdmin()
         || resource.data.follower == myName()
@@ -972,11 +1011,13 @@ service cloud.firestore {
     // Team feed -- announcements, leader-only per the brief ("écrire dans
     // le feed du team" is listed as one of the admin/leader powers).
     match /teamFeed/{id} {
-      allow read: if verified();
+      // aud 'all' : tout compte ; 'adherents' : membres et adhérents du team.
+      allow read: if verified() && (isAdmin() || resource.data.get('aud', '') == 'all'
+        || isTeamMember(resource.data.get('teamId', '')) || adherentOf(resource.data.get('teamId', '')));
       allow create: if verified() && request.resource.data.author == myName() && (
         isTeamLeader(request.resource.data.get('teamId', ''))
         || (isTeamMember(request.resource.data.get('teamId', '')) && teamPostPolicy(request.resource.data.teamId) == 'members')
-      );
+      ) && request.resource.data.get('aud', '') == (request.resource.data.get('audience', '') == 'adherents' ? 'adherents' : 'all');
       // A poll vote requires actual membership; an emoji reaction doesn't
       // -- reading the feed is already open to any signed-in account (see
       // "allow read" above), so anyone who can see a post (a follower
@@ -988,7 +1029,9 @@ service cloud.firestore {
       // edit its text/link (never a poll's question/options -- votes
       // would no longer match what was asked).
       allow update: if verified() && (
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+        // Admin : audience des anciens posts (aud), rien d'autre.
+        (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aud']))
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           && onlyOwnKeyChanged(resource.data.get('reactions', {}), request.resource.data.reactions))
         || (isTeamMember(resource.data.get('teamId', '')) && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])

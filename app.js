@@ -1841,7 +1841,7 @@
   function followTeam(teamId) {
     var me = currentUserProfile;
     if (!me || !teamId || (STATE.myFollowedTeams || []).indexOf(teamId) !== -1) return;
-    db.collection('follows').add({ follower: me.name, followee: teamId, followeeType: 'team', followerUid: myUid() }).catch(function (err) {
+    db.collection('follows').doc(teamFollowDocId(teamId, myUid())).set({ follower: me.name, followee: teamId, followeeType: 'team', followerUid: myUid(), createdAt: Date.now() }).catch(function (err) {
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
   }
@@ -2044,6 +2044,9 @@
   // firestore.rules can check membership/invite state with a plain point
   // lookup instead of a query it can't express.
   function teamMemberDocId(teamId, name) { return teamId + '_' + (name || '').replace(/\//g, '_'); }
+  // Abonnement à un team : identifiant fixe team__uid, que les règles
+  // Firestore retrouvent sans requête (accès aux roulages et posts réservés).
+  function teamFollowDocId(teamId, uid) { return teamId + '__' + uid; }
   function teamInviteDocId(teamId, name) { return teamMemberDocId(teamId, name); }
 
   // Unforgeable owner id for every name-bearing doc this account creates --
@@ -2263,10 +2266,10 @@
     var me = currentUserProfile;
     if (!me) return;
     var existing = (STATE.myTeamFollowDocs || {})[teamId];
-    var id = existing ? existing.id : teamMemberDocId(teamId, me.name);
-    db.collection('follows').doc(id).set({
+    var id = existing ? existing.id : teamFollowDocId(teamId, myUid());
+    db.collection('follows').doc(id).set(Object.assign({
       follower: me.name, followee: teamId, followeeType: 'team', adherentRequested: true
-    }, { merge: true }).then(function () {
+    }, existing ? {} : { followerUid: myUid(), createdAt: Date.now() }), { merge: true }).then(function () {
       showToast(tr('adherent_request_sent'), 'success');
     }).catch(teamOpError);
   }
@@ -2289,25 +2292,32 @@
   // directly -- only promoted to one via a separate update, same
   // create-then-elevate shape as everywhere else trust badges work here.
   function setTeamMemberStatus(teamId, followDoc, memberDoc, name, statusKey, on) {
+    var targetUid = (STATE.usersByName && STATE.usersByName[name] && STATE.usersByName[name].uid) || null;
+    // Nouvel abonnement : il faut l'uid du compte (identifiant fixe).
+    var newFollow = function () {
+      if (!targetUid) { showToast(L('Compte introuvable, réessaie dans un instant.', 'Account not found, try again in a moment.')); return null; }
+      return { id: teamFollowDocId(teamId, targetUid), data: { follower: name, followee: teamId, followeeType: 'team', followerUid: targetUid, createdAt: Date.now() } };
+    };
     if (statusKey === 'follow') {
       if (on) {
-        var newId = followDoc ? followDoc.id : teamMemberDocId(teamId, name);
-        db.collection('follows').doc(newId).set({ follower: name, followee: teamId, followeeType: 'team' }, { merge: true }).catch(teamOpError);
+        if (followDoc) return;
+        var nf = newFollow(); if (!nf) return;
+        db.collection('follows').doc(nf.id).set(nf.data).catch(teamOpError);
       } else if (followDoc) {
         db.collection('follows').doc(followDoc.id).delete().catch(teamOpError);
       }
       return;
     }
     if (statusKey === 'adherent') {
-      var fid = followDoc ? followDoc.id : teamMemberDocId(teamId, name);
-      var fref = db.collection('follows').doc(fid);
-      var ensure = followDoc ? Promise.resolve() : fref.set({ follower: name, followee: teamId, followeeType: 'team' });
+      var nf2 = followDoc ? null : newFollow();
+      if (!followDoc && !nf2) return;
+      var fref = db.collection('follows').doc(followDoc ? followDoc.id : nf2.id);
+      var ensure = followDoc ? Promise.resolve() : fref.set(nf2.data);
       ensure.then(function () {
         return fref.update({ tier: on ? 'adherent' : 'follower', adherentRequested: false });
       }).catch(teamOpError);
       return;
     }
-    var targetUid = (STATE.usersByName && STATE.usersByName[name] && STATE.usersByName[name].uid) || null;
     if (statusKey === 'member') {
       if (on) {
         db.collection('teamMembers').doc(teamMemberDocId(teamId, name)).set({ teamId: teamId, name: name, role: 'member', joinedAt: Date.now(), uid: targetUid }, { merge: true })
@@ -2402,6 +2412,7 @@
     if (linkUrl) post.linkUrl = linkUrl;
     if (photoURL) post.photoURL = photoURL;
     if (audience === 'adherents') post.audience = 'adherents';
+    post.aud = audience === 'adherents' ? 'adherents' : 'all';
     // Photo rangée à part (postMedia), chargée au moment de l'afficher,
     // comme les posts de Social ; sinon dans le post, comme avant.
     var doc = Object.assign({}, post), jobs = [];
@@ -2425,6 +2436,7 @@
     }
     var post = { id: genId(), teamId: teamId, author: me.name, authorUid: myUid(), type: 'poll', question: question, options: options, votes: {}, createdAt: Date.now() };
     if (audience === 'adherents') post.audience = 'adherents';
+    post.aud = audience === 'adherents' ? 'adherents' : 'all';
     db.collection('teamFeed').doc(post.id).set(post).catch(function (err) {
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
@@ -3412,7 +3424,15 @@
   function toggleTeamPro(teamId) {
     var team = teamById(teamId);
     if (!team) return;
-    db.collection('teams').doc(teamId).set({ teamPro: !team.teamPro }, { merge: true }).catch(function (err) {
+    db.collection('teams').doc(teamId).set({ teamPro: !team.teamPro }, { merge: true }).then(function () {
+      // L'audience de ses roulages en dépend (aud, lu par les règles).
+      team.teamPro = !team.teamPro;
+      return db.collection('events').where('teamId', '==', teamId).get().then(function (snap) {
+        var batch = db.batch(), n = 0;
+        snap.docs.forEach(function (d) { var e = d.data(), a = eventAudOf(e); if (e.aud !== a) { batch.update(d.ref, { aud: a }); n++; } });
+        return n ? batch.commit() : null;
+      });
+    }).catch(function (err) {
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
   }
@@ -17042,22 +17062,12 @@
   function MONTH_NAMES_FR() { return tr('months'); }
   function WEEKDAY_LETTERS_FR() { return tr('weekday_letters'); }
 
-  // A personal/backfilled sortie (no teamId) is visible to everyone, same
-  // as before Team Events existed -- that's what keeps "add my past
-  // outings to rebuild my history" working for a brand-new account no
-  // matter who organized them. A Team Event's visibility depends on the
-  // owning Team: the leader/admin always sees it; a member of that Team
-  // (any role) always sees it; so does anyone who's themselves riding it,
-  // OR whose own team (any team they belong to, not just this event's
-  // organizing one) has at least one member riding it -- e.g. an
-  // accompagnant member of an amateur Team can see a Team PRO's event
-  // that a teammate is actually participating in, without being a member
-  // or adherent of that Team PRO themselves. Beyond that, a Team PRO's
-  // own eventVisibility opens it further ('public'/'ouvert' to everyone,
-  // 'adherent' to that Team's adherents) -- an amateur Team's events
-  // never go past members/riders/teammates. Display-layer only (see
-  // firestore.rules' events match), same convention as every other
-  // audience filter in this app.
+  // Qui voit un roulage. Perso (sans team) : tout le monde. Roulage de
+  // team : l'admin, ses membres (Team Leader compris) et ses inscrits ; au
+  // delà, pour un Team PRO seulement, selon sa visibilité : 'public' et
+  // 'ouvert' pour tous, 'follower' pour ses abonnés, 'adherent' pour ses
+  // adhérents. Les règles Firestore appliquent la même chose (champ aud) :
+  // un roulage réservé ne s'ouvre plus via un ami ou un coéquipier inscrit.
   function canSeeEvent(ev) {
     if (!ev.teamId) return true;
     var me = currentUserProfile;
@@ -17066,28 +17076,25 @@
     var myTeamIds = (STATE.myTeamMemberships || []).map(function (m) { return m.teamId; });
     if (myTeamIds.indexOf(ev.teamId) !== -1) return true;
     if ((ev.riders || []).indexOf(me.name) !== -1) return true;
-    // A teammate riding this event, even on a Team that organized it and
-    // that I'm not myself a member of, opens it to me too -- e.g. an
-    // accompagnant in Motop (amateur) can see a Mototeam95 event her own
-    // Motop teammate is actually participating in, without being a
-    // Mototeam95 member/adherent herself.
-    var teammateRiding = myTeamIds.some(function (tid) {
-      var roster = membersOfTeam(tid).map(function (m) { return m.name; });
-      return (ev.riders || []).some(function (r) { return roster.indexOf(r) !== -1; });
-    });
-    if (teammateRiding) return true;
-    // Un ami inscrit : je vois ce roulage (ses roulages à venir sur sa page,
-    // et je peux l'ouvrir), même organisé par un team dont je ne suis pas.
-    var myFriends = friendsOf(me.name);
-    if ((ev.riders || []).some(function (r) { return myFriends.some(function (f) { return f.name === r; }); })) return true;
-    var team = teamById(ev.teamId);
-    if (team && team.teamPro) {
-      var vis = ev.eventVisibility || 'membre';
-      if (vis === 'public' || vis === 'ouvert') return true;
-      if (vis === 'adherent') return (STATE.myFollowedTeamTiers || {})[ev.teamId] === 'adherent';
-      if (vis === 'follower') return (STATE.myFollowedTeams || []).indexOf(ev.teamId) !== -1;
-    }
+    var aud = eventAudOf(ev);
+    if (aud === 'pub') return true;
+    if (aud === 'adherent') return (STATE.myFollowedTeamTiers || {})[ev.teamId] === 'adherent';
+    if (aud === 'follower') return (STATE.myFollowedTeams || []).indexOf(ev.teamId) !== -1;
     return false;
+  }
+  // Audience d'un roulage, recopiée sur son document (aud) pour les règles
+  // Firestore : 'pub' (tout compte), 'follower', 'adherent' ou 'membre'.
+  // Même calcul côté règles (audOf) : un Team amateur reste entre membres.
+  function eventAudOf(ev) {
+    if (!ev || !ev.teamId) return 'pub';
+    var t = teamById(ev.teamId);
+    if (!t || !t.teamPro) return 'membre';
+    var v = ev.eventVisibility || 'membre';
+    return v === 'public' || v === 'ouvert' ? 'pub' : (v === 'follower' || v === 'adherent') ? v : 'membre';
+  }
+  function withEventAud(ev) {
+    var a = eventAudOf(ev);
+    return ev.aud === a ? ev : Object.assign({}, ev, { aud: a });
   }
 
   // Compte à rebours lisible : J-5, puis J-2 sem., J-3 mois, J-1 an.
@@ -18313,10 +18320,10 @@
         raceSessions: box.querySelector('#rc-c2').checked ? ['Q', 'C1', 'C2'] : ['Q', 'C1'], eventVisibility: box.querySelector('#rc-open').checked ? 'ouvert' : 'public' };
       ov.remove();
       if (ev) {
-        Object.assign(ev, patch); renderRoot();
+        Object.assign(ev, patch); patch.aud = ev.aud = eventAudOf(ev); renderRoot();
         db.collection('events').doc(ev.id).update(patch).then(function () { showToast(L('Course enregistrée.', 'Race saved.'), 'success'); }).catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err)); });
       } else {
-        var doc = Object.assign({ id: genId(), riders: [], note: '', results: {}, createdAt: Date.now() }, patch);
+        var doc = withEventAud(Object.assign({ id: genId(), riders: [], note: '', results: {}, createdAt: Date.now() }, patch));
         STATE.events = (STATE.events || []).concat([doc]); raceOpenId = doc.id; renderRoot();
         db.collection('events').doc(doc.id).set(doc).then(function () { showToast(L('Course créée.', 'Race created.'), 'success'); }).catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err)); });
       }
@@ -35600,15 +35607,23 @@
   var eventParts = {}, eventSubs = [], eventSubKey = '', eventResubTimer = null, eventSubGen = 0;
   var eventOnceAsked = {};
   function eventsTeamsCacheKey() { return 'cdp-ev-teams-' + (myUid() || ''); }
-  function eventsWantedTeams() {
-    var set = {};
-    (STATE.myTeamMemberships || []).forEach(function (m) { if (m && m.teamId) set[m.teamId] = 1; });
-    (STATE.myFollowedTeams || []).forEach(function (id) { if (id) set[id] = 1; });
-    if (!myFollowsLoaded) { try { (JSON.parse(localStorage.getItem(eventsTeamsCacheKey()) || '[]') || []).forEach(function (id) { if (typeof id === 'string') set[id] = 1; }); } catch (e) {} }
-    var out = Object.keys(set).sort();
-    if (myFollowsLoaded) { try { localStorage.setItem(eventsTeamsCacheKey(), JSON.stringify(out.slice(0, 300))); } catch (e) {} }
+  // Teams dont je lis les roulages, par niveau d'accès (les règles
+  // Firestore n'ouvrent que ça) : membre (tout), adhérent (public, abonnés,
+  // adhérents), abonné (public, abonnés). Avant que mes abonnements soient
+  // chargés, ceux du cache local comptent comme simples abonnements.
+  function eventsWantedTeamGroups() {
+    var m = {}, a = {}, f = {}, p = {}, tiers = STATE.myFollowedTeamTiers || {};
+    (STATE.myTeamMemberships || []).forEach(function (x) { if (x && x.teamId) m[x.teamId] = 1; });
+    (STATE.myFollowedTeams || []).forEach(function (id) { if (!id || m[id]) return; if (tiers[id] === 'adherent') a[id] = 1; else f[id] = 1; });
+    // Cache local pas encore confirmé : roulages publics seulement (une
+    // requête plus large serait refusée si l'abonnement a disparu).
+    if (!myFollowsLoaded) { try { (JSON.parse(localStorage.getItem(eventsTeamsCacheKey()) || '[]') || []).forEach(function (id) { if (typeof id === 'string' && !m[id] && !a[id] && !f[id]) p[id] = 1; }); } catch (e) {} }
+    var out = { m: Object.keys(m).sort().slice(0, 300), a: Object.keys(a).sort().slice(0, 300), f: Object.keys(f).sort().slice(0, 300), p: Object.keys(p).sort().slice(0, 300) };
+    if (myFollowsLoaded) { try { localStorage.setItem(eventsTeamsCacheKey(), JSON.stringify((STATE.myFollowedTeams || []).slice(0, 300))); } catch (e) {} }
     return out;
   }
+  // Pour un compte autre que l'admin : seulement les roulages ouverts à tous.
+  function pubEvents(c) { return isAdmin() ? c : c.where('aud', '==', 'pub'); }
   function eventsAfterSync() {
     if (isAdmin()) runAdminSeeds();
     scheduleSessionResub();
@@ -35628,10 +35643,10 @@
     eventsAfterSync();
   }
   function subscribeEvents(first) {
-    var full = !currentUserProfile;
-    var riders = full ? [] : sessionsWantedRiders(), teams = full ? [] : eventsWantedTeams();
-    if (!full && (riders.length > 300 || teams.length > 300)) full = true;
-    var key = full ? 'ALL' : riders.join('|') + '#' + teams.join('|');
+    var admin = isAdmin(), full = admin && !currentUserProfile;
+    var riders = currentUserProfile ? sessionsWantedRiders().slice(0, 300) : [], tg = currentUserProfile ? eventsWantedTeamGroups() : { m: [], a: [], f: [], p: [] };
+    if (admin && (riders.length >= 300 || tg.m.length + tg.a.length + tg.f.length >= 300)) full = true;
+    var key = full ? 'ALL' : !currentUserProfile ? 'PUB' : riders.join('|') + '#' + tg.m.join('|') + '#' + tg.a.join('|') + '#' + tg.f.join('|') + '#' + tg.p.join('|');
     if (!first && key === eventSubKey) return;
     eventSubKey = key;
     eventSubs.forEach(function (u) { try { u(); } catch (e) {} });
@@ -35646,21 +35661,28 @@
         if (gen !== eventSubGen) return;
         eventParts[k] = snap.docs.map(function (d) { return d.data(); });
         applyEventParts();
-      }, handleSyncError);
+      }, function (err) {
+        if (gen !== eventSubGen) return;
+        if (!softDenied(err)) return handleSyncError(err);
+        eventParts[k] = []; applyEventParts();
+      });
       eventSubs.push(u); unsubscribers.push(u);
     };
-    if (full) {
-      add('all', col);
-      return;
-    }
+    if (full) { add('all', col); return; }
+    if (!currentUserProfile) { add('pub', col.where('aud', '==', 'pub')); return; }
     var me = currentUserProfile.name, others = riders.filter(function (n) { return n !== me; });
+    var chunks = function (arr, n, fn) { for (var i = 0, c = 0; i < arr.length; i += n, c++) fn(arr.slice(i, i + n), c); };
     add('me', col.where('riders', 'array-contains', me));
     add('org', col.where('organizer', '==', me));
-    for (var i = 0, n = 0; i < others.length; i += 30, n++) add('f' + n, col.where('riders', 'array-contains-any', others.slice(i, i + 30)));
-    for (var j = 0, m = 0; j < teams.length; j += 30, m++) {
-      add('t' + m, col.where('teamId', 'in', teams.slice(j, j + 30)));
-      add('c' + m, col.where('coTeamIds', 'array-contains-any', teams.slice(j, j + 30)));
-    }
+    // Amis et pilotes suivis : leurs roulages ouverts à tous seulement.
+    chunks(others, 30, function (c, n) { add('f' + n, pubEvents(col.where('riders', 'array-contains-any', c))); });
+    // Mes teams : tout ; adhérent : jusqu'aux roulages adhérents ; abonné :
+    // jusqu'aux roulages abonnés (au plus 30 combinaisons par requête).
+    chunks(tg.m, 30, function (c, n) { add('t' + n, col.where('teamId', 'in', c)); });
+    chunks(tg.a, 10, function (c, n) { add('a' + n, col.where('teamId', 'in', c).where('aud', 'in', ['pub', 'follower', 'adherent'])); });
+    chunks(tg.f, 15, function (c, n) { add('s' + n, col.where('teamId', 'in', c).where('aud', 'in', ['pub', 'follower'])); });
+    chunks(tg.p, 30, function (c, n) { add('p' + n, col.where('teamId', 'in', c).where('aud', '==', 'pub')); });
+    chunks(tg.m.concat(tg.a, tg.f, tg.p), 30, function (c, n) { add('c' + n, pubEvents(col.where('coTeamIds', 'array-contains-any', c))); });
   }
   // Roulage supprimé : on l'oublie aussi dans les lectures à la demande.
   var forgottenEvents = {};
@@ -35675,16 +35697,22 @@
     eventResubTimer = setTimeout(function () { subscribeEvents(false); }, 300);
   }
   // Lecture unique, gardée pour la session : clé, requête, puis (option) suite.
-  function ensureEventsOnce(key, makeQuery, then) {
+  function ensureEventsOnce(key, makeQuery, then, fallback) {
     if (!db || eventSubKey === 'ALL' || !eventSubKey) { if (then) then(); return; }
     if (eventOnceAsked[key]) { if (then && eventOnceAsked[key] === 'done') then(); return; }
     eventOnceAsked[key] = 'loading';
-    makeQuery(db.collection('events')).get().then(function (snap) {
+    var done = function (snap) {
       eventOnceAsked[key] = 'done';
       eventParts['o:' + key] = (snap.docs || []).map(function (d) { return d.data ? d.data() : null; }).filter(Boolean);
       applyEventParts();
       if (then) then();
-    }).catch(function () { eventOnceAsked[key] = ''; });
+    };
+    // Refus des règles ou index manquant : pas de nouvel essai à chaque
+    // affichage (fallback : requête de secours, sans index composite).
+    makeQuery(db.collection('events')).get().then(done).catch(function (err) {
+      if (fallback && err && err.code === 'failed-precondition') return fallback(db.collection('events')).get().then(done);
+      throw err;
+    }).catch(function () { eventOnceAsked[key] = 'err'; });
   }
   // Tous les roulages, une fois : écrans admin, scripts d'initialisation.
   var seedAllLive = false;
@@ -35695,7 +35723,7 @@
     if (!db || !ids.length) return;
     if (eventOnceAsked[key]) { if (then && eventOnceAsked[key] === 'done') then(); return; }
     eventOnceAsked[key] = 'loading';
-    Promise.all(ids.map(function (id) { return db.collection('events').doc(id).get(); })).then(function (docs) {
+    Promise.all(ids.map(function (id) { return db.collection('events').doc(id).get().catch(function () { return null; }); })).then(function (docs) {
       eventOnceAsked[key] = 'done';
       eventParts['o:' + key] = docs.filter(function (d) { return d && d.exists; }).map(function (d) { return d.data(); });
       applyEventParts();
@@ -35706,8 +35734,57 @@
   // roulages ne tournent qu'une fois par appareil (verrou local) : tant
   // qu'il en reste un, la liste complète est lue, au plus une fois par jour.
   // Les roulages voiture et championnat sont vérifiés par identifiant.
+  // Accès réservés (règles Firestore du 1er décembre 2026), depuis la
+  // session admin, une fois : audience (aud) de chaque roulage et de chaque
+  // post de team, abonnements aux teams rangés sous team__uid. Sans risque
+  // à rejouer : ne réécrit que ce qui diffère.
+  var ACCESS_FIX_KEY = 'cdp-access-fix-2026-12-01', accessFixBusy = false;
+  function fixAccessFieldsOnce() {
+    try { if (localStorage.getItem(ACCESS_FIX_KEY)) return; } catch (e) { return; }
+    if (accessFixBusy || !isAdmin() || !(STATE.teams || []).length) return;
+    accessFixBusy = true;
+    var ops = [], uidByName = {}, step = 'lecture', counts = { ev: 0, fo: 0, po: 0 };
+    Promise.all([db.collection('events').get(), db.collection('follows').where('followeeType', '==', 'team').get(), db.collection('teamFeed').get()]).then(function (r) {
+      r[0].docs.forEach(function (d) { var e = d.data(), a = eventAudOf(e); if (e.aud !== a) { ops.push(function (b) { b.update(d.ref, { aud: a }); }); counts.ev++; } });
+      r[2].docs.forEach(function (d) { var f = d.data(), a = f.audience === 'adherents' ? 'adherents' : 'all'; if (f.aud !== a) { ops.push(function (b) { b.update(d.ref, { aud: a }); }); counts.po++; } });
+      // Abonnements : l'uid du compte, lu sur sa fiche s'il manque.
+      var follows = r[1].docs, need = {};
+      follows.forEach(function (d) { var f = d.data(); if (!f.followerUid && f.follower) need[f.follower] = 1; });
+      step = 'comptes';
+      return Promise.all(Object.keys(need).map(function (n) {
+        return db.collection('users').where('name', '==', n).limit(1).get().then(function (q) { if (q.docs[0]) uidByName[n] = q.docs[0].id; }).catch(function () {});
+      })).then(function () {
+        var byId = {}; follows.forEach(function (d) { byId[d.id] = d.data(); });
+        follows.forEach(function (d) {
+          var f = d.data(), uid = f.followerUid || uidByName[f.follower];
+          if (!uid || !f.followee) return;
+          var id = teamFollowDocId(f.followee, uid);
+          if (d.id === id) return;
+          var keep = byId[id], data = Object.assign({}, f, { followerUid: uid });
+          if (keep && keep.tier === 'adherent') data.tier = 'adherent';
+          ops.push(function (b) { b.set(db.collection('follows').doc(id), data, { merge: true }); b.delete(d.ref); });
+          byId[id] = data; counts.fo++;
+        });
+      });
+    }).then(function () {
+      step = 'écriture';
+      var chain = Promise.resolve();
+      for (var i = 0; i < ops.length; i += 200) (function (part) {
+        chain = chain.then(function () { var b = db.batch(); part.forEach(function (f) { f(b); }); return b.commit(); });
+      })(ops.slice(i, i + 200));
+      return chain;
+    }).then(function () {
+      accessFixBusy = false;
+      try { localStorage.setItem(ACCESS_FIX_KEY, '1'); } catch (e) {}
+      if (ops.length) showToast(L('Accès réservés préparés : ', 'Restricted access prepared: ') + counts.ev + L(' roulages, ', ' trackdays, ') + counts.po + L(' posts, ', ' posts, ') + counts.fo + L(' abonnements', ' follows'), 'success');
+    }).catch(function (err) {
+      accessFixBusy = false;
+      showToast(L('Accès réservés : échec à l\'étape « ', 'Restricted access: failed at step "') + step + L(' » · ', '" · ') + ((err && (err.code || err.message)) || ''), 'error');
+    });
+  }
   function runAdminSeeds() {
     if (!isAdmin() || !currentUserProfile) return;
+    try { fixAccessFieldsOnce(); } catch (e) {}
     try { fixLfgDisciplineOnce(); } catch (e) {}
     try { seedTeamListOnce(FR_MOTO_TEAMS, FR_MOTO_TEAMS_KEY, L('Teams moto France créés', 'French moto teams created')); } catch (e) {}
     try { autoImportFr27Once(); } catch (e) {}
@@ -35737,12 +35814,23 @@
   }
   function ensureUpcomingEvents() {
     var from = dateKey(new Date(Date.now() - 7 * 864e5));
-    ensureEventsOnce('up', function (c) { return c.where('dateStart', '>=', from); });
+    // Index composite (aud, dateStart) : sans lui, tous les roulages publics.
+    ensureEventsOnce('up', function (c) { return pubEvents(c).where('dateStart', '>=', from); }, null, function (c) { return pubEvents(c); });
   }
-  function ensureRaceEvents() { ensureEventsOnce('races', function (c) { return c.where('kind', '==', 'course'); }); }
-  function ensureCircuitEvents(name) { if (name) ensureEventsOnce('cir:' + name, function (c) { return c.where('circuit', '==', name); }); }
-  function ensureTeamEvents(id) { if (id) ensureEventsOnce('team:' + id, function (c) { return c.where('teamId', '==', id); }); }
-  function ensurePersonEvents(name) { if (name) ensureEventsOnce('p:' + name, function (c) { return c.where('riders', 'array-contains', name); }); }
+  function ensureRaceEvents() { ensureEventsOnce('races', function (c) { return pubEvents(c.where('kind', '==', 'course')); }); }
+  function ensureCircuitEvents(name) { if (name) ensureEventsOnce('cir:' + name, function (c) { return pubEvents(c.where('circuit', '==', name)); }); }
+  // Un team : tout pour ses membres, sinon selon mon accès (comme les règles).
+  function ensureTeamEvents(id) {
+    if (!id) return;
+    var tier = isAdmin() || (STATE.myTeamMemberships || []).some(function (m) { return m.teamId === id; }) ? 'm' : (STATE.myFollowedTeamTiers || {})[id] === 'adherent' ? 'a' : (STATE.myFollowedTeams || []).indexOf(id) !== -1 ? 'f' : 'p';
+    var auds = { a: ['pub', 'follower', 'adherent'], f: ['pub', 'follower'], p: ['pub'] }[tier];
+    ensureEventsOnce('team:' + id + ':' + tier, function (c) { var q = c.where('teamId', '==', id); return auds ? q.where('aud', 'in', auds) : q; });
+  }
+  function ensurePersonEvents(name) {
+    if (!name) return;
+    var mine = currentUserProfile && currentUserProfile.name === name;
+    ensureEventsOnce('p:' + name, function (c) { var q = c.where('riders', 'array-contains', name); return mine ? q : pubEvents(q); });
+  }
   function ensureEventById(id, then) {
     if (!id || !db) return;
     if (eventSubKey === 'ALL' || !eventSubKey) return;
@@ -35751,7 +35839,7 @@
     db.collection('events').doc(id).get().then(function (d) {
       eventOnceAsked['id:' + id] = 'done';
       if (d && d.exists) { eventParts['o:id:' + id] = [d.data()]; applyEventParts(); if (then) then(); }
-    }).catch(function () { eventOnceAsked['id:' + id] = ''; });
+    }).catch(function () { eventOnceAsked['id:' + id] = 'err'; });
   }
   // Un roulage où je n'étais pas : les chronos de ce jour-là, une fois.
   function ensureSessionsForDate(date) {
@@ -36031,7 +36119,7 @@
           have[circuitKey(r.circuit) + '|' + r.dateStart] = 1;
           var ev = { id: genId(), circuit: r.circuit, dateStart: r.dateStart, dateEnd: r.dateEnd, riders: [], note: r.note || '', teamId: team.id, eventVisibility: 'public' };
           if (r.bookingUrl) ev.bookingUrl = r.bookingUrl;
-          batch.set(db.collection('events').doc(ev.id), ev);
+          batch.set(db.collection('events').doc(ev.id), withEventAud(ev));
         });
         made += rows.length;
         return batch.commit();
@@ -36269,7 +36357,7 @@
     var made = 0, chain = Promise.resolve();
     list.forEach(function (r) {
       var ref = db.collection('events').doc(r.id);
-      chain = chain.then(function () { return ref.get(); }).then(function (snap) { if (snap.exists) return; made++; return ref.set(Object.assign({ createdAt: Date.now() }, r)); });
+      chain = chain.then(function () { return ref.get(); }).then(function (snap) { if (snap.exists) return; made++; return ref.set(withEventAud(Object.assign({ createdAt: Date.now() }, r))); });
     });
     chain.then(function () {
       raceListBusy[lockKey] = false;
@@ -36298,7 +36386,7 @@
       chain = chain.then(function () { step = r.circuit + ' (lecture)'; return ref.get(); }).then(function (snap) {
         if (snap.exists) return;
         step = r.circuit + ' (création)';
-        return ref.set(Object.assign({ createdAt: Date.now() }, r));
+        return ref.set(withEventAud(Object.assign({ createdAt: Date.now() }, r)));
       });
     });
     chain.then(function () { champSeedBusy = false; scheduleRender(); }).catch(function (err) {
@@ -36341,7 +36429,7 @@
     CAR_EVENTS.forEach(function (e) {
       var ref = db.collection('events').doc(e.id);
       chain = chain.then(run('roulage ' + e.circuit + ' (lecture)', function () { return ref.get(); })).then(function (snap) {
-        if (!snap.exists) { step = 'roulage ' + e.circuit + ' (création)'; return ref.set(Object.assign({ riders: [], eventVisibility: 'public', discipline: 'auto' }, e)); }
+        if (!snap.exists) { step = 'roulage ' + e.circuit + ' (création)'; return ref.set(withEventAud(Object.assign({ riders: [], eventVisibility: 'public', discipline: 'auto' }, e))); }
       });
     });
     chain.then(function () {
@@ -36408,7 +36496,7 @@
       }
       var ev = { id: genId(), circuit: r[0], dateStart: r[1], dateEnd: r[2], riders: [nico], note: '', createdAt: Date.now() };
       evs.push(ev); made++;
-      writes.push(db.collection('events').doc(ev.id).set(ev));
+      writes.push(db.collection('events').doc(ev.id).set(withEventAud(ev)));
     });
     try { localStorage.setItem(NICO_2027_KEY, '1'); } catch (e) {}
     if (writes.length) Promise.all(writes).then(function () { showToast('Calendrier de ' + nico + ' : ' + joined + ' roulage(s) Mototeam95, ' + made + ' roulage(s) perso.', 'success'); scheduleRender(); })
@@ -36426,7 +36514,7 @@
       if (!ev || !ev.id || ev.teamId) return;
       if (!/^mototeam ?95$/i.test(String(ev.organizer || ev.organizerNote || '').trim())) return;
       ev.teamId = MT95_TEAM;
-      writes.push(db.collection('events').doc(ev.id).set({ teamId: MT95_TEAM }, { merge: true }));
+      writes.push(db.collection('events').doc(ev.id).set({ teamId: MT95_TEAM, aud: eventAudOf(ev) }, { merge: true }));
     });
     try { localStorage.setItem(MT95_ORPHANS_KEY, '1'); } catch (e) {}
     if (writes.length) Promise.all(writes).then(function () { showToast(L('Roulages rattachés au Mototeam95 : ', 'Trackdays linked to Mototeam95: ') + writes.length, 'success'); scheduleRender(); }).catch(function (err) { try { localStorage.removeItem(MT95_ORPHANS_KEY); } catch (e) {} showToast(tr('error_prefix') + ((err && err.message) || err)); });
@@ -36895,8 +36983,8 @@
     // "Seen" is persisted (notifyOnNewIds), not just this subscription's
     // own memory -- switching teams/reloading the page never re-notifies
     // for a post already seen.
-    teamDetailUnsubs.push(db.collection('teamFeed').where('teamId', 'in', teamIds).limit(200).onSnapshot(function (snap) {
-      var posts = snap.docs.map(function (d) { return d.data(); })
+    onTeamFeedSnapshots(teamFeedQueries(teamIds), teamDetailUnsubs, function (all) {
+      var posts = all
         .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })
         .slice(0, 50);
       notifyOnNewIds('team-feed', posts, function (f) { return f.id; }, function (f) {
@@ -36912,7 +37000,7 @@
       STATE.teamFeed = posts;
       teamFeedSynced = true;
       scheduleRender();
-    }, handleSyncError));
+    });
     // Followers (and adherents -- see requestTeamAdherent/setTeamMemberStatus) of every team
     // this account is in, so a Team Leader can manage its Adhérents list
     // (renderTeamMembersManagement) -- cheap to scope by the same teamIds
@@ -36990,6 +37078,31 @@
   // teamFeed reads are open to any signed-in account, same display-layer-
   // only audience pattern as wallPosts).
   var followedTeamFeedUnsubs = [];
+  // Posts de teams : tout pour mes teams et ceux où je suis adhérent, sinon
+  // les posts ouverts à tous (aud 'all'), comme l'exigent les règles.
+  function teamFeedQueries(teamIds) {
+    var full = [], open = [], tiers = STATE.myFollowedTeamTiers || {};
+    var mine = (STATE.myTeamMemberships || []).map(function (m) { return m.teamId; });
+    teamIds.forEach(function (id) { (isAdmin() || mine.indexOf(id) !== -1 || tiers[id] === 'adherent' ? full : open).push(id); });
+    var col = db.collection('teamFeed'), qs = [];
+    if (full.length) qs.push(col.where('teamId', 'in', full).limit(200));
+    if (open.length) qs.push(col.where('teamId', 'in', open).where('aud', '==', 'all').limit(200));
+    return qs;
+  }
+  // Fusion de plusieurs requêtes en direct : rappel avec tous leurs posts.
+  function onTeamFeedSnapshots(qs, unsubs, cb) {
+    var parts = qs.map(function () { return null; });
+    qs.forEach(function (q, i) {
+      var got = function (list) {
+        parts[i] = list;
+        if (parts.some(function (p) { return p === null; })) return;
+        cb([].concat.apply([], parts));
+      };
+      unsubs.push(q.onSnapshot(function (snap) { got(snap.docs.map(function (d) { return d.data(); })); }, function (err) {
+        if (softDenied(err)) got([]); else handleSyncError(err);
+      }));
+    });
+  }
   function refreshFollowedTeamFeedSync() {
     followedTeamFeedUnsubs.forEach(function (unsub) { unsub(); });
     followedTeamFeedUnsubs = [];
@@ -36998,13 +37111,13 @@
       STATE.followedTeamFeed = [];
       return;
     }
-    followedTeamFeedUnsubs.push(db.collection('teamFeed').where('teamId', 'in', teamIds).limit(200).onSnapshot(function (snap) {
-      STATE.followedTeamFeed = snap.docs.map(function (d) { return d.data(); })
+    onTeamFeedSnapshots(teamFeedQueries(teamIds), followedTeamFeedUnsubs, function (all) {
+      STATE.followedTeamFeed = all
         .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })
         .slice(0, 50);
       hydratePostPhotos(STATE.followedTeamFeed);
       scheduleRender();
-    }, handleSyncError));
+    });
   }
 
   // Re-subscribed whenever STATE.coachRequests changes (see
@@ -37115,6 +37228,15 @@
       db.collection('postComments').doc(c.id).update(patch).catch(function () {});
     });
   }
+  // Lecture refusée par les règles (accès réservé qui vient de changer :
+  // team quitté, abonnement retiré…) : la liste concernée reste vide, sans
+  // passer l'appli en lecture seule. Signalé une fois pour l'admin.
+  var softDeniedSeen = false;
+  function softDenied(err) {
+    if (!err || err.code !== 'permission-denied') return false;
+    if (!softDeniedSeen) { softDeniedSeen = true; try { reportClientError(L('Lecture refusée : ', 'Read denied: ') + (err.message || ''), '', 0, 0, ''); } catch (e) {} }
+    return true;
+  }
   function handleSyncError(err) {
     if (err && err.code) reportClientError(L('Synchro : ', 'Sync: ') + err.code + ' ' + (err.message || ''), '', 0, 0, '');
     canPersist = false;
@@ -37138,6 +37260,14 @@
           var priv = sessionPrivatePart(doc), privBefore = sessionPrivatePart(prevById[id]);
           if (JSON.stringify(priv) !== JSON.stringify(privBefore)) setSessionPrivate(id, priv, batch);
           doc = Object.assign({}, doc); SESSION_PRIVATE_FIELDS.forEach(function (f) { delete doc[f]; });
+        }
+        // Audience recalculée à la création et quand le team ou la
+        // visibilité change ; sinon gardée telle quelle (les règles
+        // n'acceptent d'un inscrit que ses propres champs).
+        if (coll === 'events') {
+          var before = prevById[id];
+          if (!before || before.teamId !== doc.teamId || before.eventVisibility !== doc.eventVisibility) doc = withEventAud(doc);
+          else if (before.aud !== doc.aud) { doc = Object.assign({}, doc); if (before.aud === undefined) delete doc.aud; else doc.aud = before.aud; }
         }
         batch.set(db.collection(coll).doc(id), doc);
         n++;

@@ -50,7 +50,7 @@ const { chromium, BASE, openAdmin } = require('../lib');
   const a = await b.newPage({ viewport: { width: 390, height: 900 } }); a.on('pageerror', e => errs.push('admin: ' + e.message));
   await a.addInitScript(extra);
   // Appareil où les scripts d'initialisation ont déjà tourné (celui de Xav).
-  await a.addInitScript(() => { ['cdp-seed-bcn-briefing-815-2026-11-25', 'cdp-seed-events-2026-11-09d', 'cdp-seed-mt95-billetweb-2026-11-21', 'cdp-seed-bcn-coorg-2026-11-20', 'cdp-seed-nico-2027-2026-11-21', 'cdp-seed-mt95-magny-2027-2026-11-24', 'cdp-seed-mt95-orphelins-2026-11-15'].forEach(k => { try { localStorage.setItem(k, '1'); } catch (e) {} }); });
+  await a.addInitScript(() => { ['cdp-access-fix-2026-12-01', 'cdp-seed-bcn-briefing-815-2026-11-25', 'cdp-seed-events-2026-11-09d', 'cdp-seed-mt95-billetweb-2026-11-21', 'cdp-seed-bcn-coorg-2026-11-20', 'cdp-seed-nico-2027-2026-11-21', 'cdp-seed-mt95-magny-2027-2026-11-24', 'cdp-seed-mt95-orphelins-2026-11-15'].forEach(k => { try { localStorage.setItem(k, '1'); } catch (e) {} }); });
   await a.goto(BASE + 'index.html#lang=fr&admin=1'); await a.waitForTimeout(4500);
   const ra0 = await reads(a); console.log('admin au démarrage:', ra0.length, 'étrangers:', ra0.filter(id => /^x/.test(id)).length);
   if (ra0.some(id => /^x/.test(id))) fail('admin : étrangers lus au démarrage');

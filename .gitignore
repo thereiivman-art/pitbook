@@ -3,3 +3,5 @@ admin-tools/
 business/
 _banc-de-test/.sortie/
 functions/node_modules/
+/node_modules
+firestore-debug.log
