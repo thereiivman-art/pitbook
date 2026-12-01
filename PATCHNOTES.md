@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 1er décembre 2026 · tracés britanniques
+
+- 5 nouveaux tracés tirés d'OpenStreetMap pour les circuits du BSB : Oulton Park, Knockhill, Snetterton, Thruxton et Cadwell Park.
+
 ## 30 novembre 2026 · BSB 2027
 
 - Courses › Championnats : le BSB, championnat britannique, avec ses 11 épreuves 2027 à trois courses : Oulton Park, Donington, Knockhill, Snetterton, Brands Hatch, Oulton Park, Thruxton, Cadwell Park, puis le Showdown à Assen, Donington et Brands Hatch.

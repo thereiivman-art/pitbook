@@ -3730,7 +3730,7 @@
     ['Spa-Francorchamps', 'BE', 7.004], ['Zolder', 'BE', 4.011], ['Mettet', 'BE', 2.28],
     ['Assen', 'NL', 4.542], ['Sachsenring', 'DE', 3.671], ['Oschersleben', 'DE', 3.696], ['Lausitzring', 'DE', 4.345], ['Hockenheim', 'DE', 4.574], ['Nürburgring', 'DE', 5.148],
     ['Red Bull Ring', 'AT', 4.318], ['Brno', 'CZ', 5.403], ['Most', 'CZ', 4.212], ['Slovakia Ring', 'SK', 5.922], ['Grobnik', 'HR', 4.168], ['Pannonia-Ring', 'HU', 4.74],
-    ['Silverstone', 'GB', 5.891], ['Donington', 'GB', 4.023], ['Brands Hatch', 'GB', 3.916], ['Oulton Park', 'GB', null], ['Knockhill', 'GB', null], ['Snetterton', 'GB', 4.778], ['Thruxton', 'GB', 3.792], ['Cadwell Park', 'GB', 3.486],
+    ['Silverstone', 'GB', 5.891], ['Donington', 'GB', 4.023], ['Brands Hatch', 'GB', 3.916], ['Oulton Park', 'GB', 4.3], ['Knockhill', 'GB', 2.04], ['Snetterton', 'GB', 4.778], ['Thruxton', 'GB', 3.792], ['Cadwell Park', 'GB', 3.486],
     ['Losail', 'QA', 5.38], ['COTA', 'US', 5.513], ['Termas de Río Hondo', 'AR', 4.806], ['Buriram', 'TH', 4.554],
     ['Mandalika', 'ID', 4.31], ['Motegi', 'JP', 4.801], ['Phillip Island', 'AU', 4.448], ['Sepang', 'MY', 5.543]
   ];
@@ -15187,7 +15187,12 @@
     'escource': 'circuit-outlines/Escource.png',
     'oschersleben': 'circuit-outlines/Oschersleben.png',
     'lausitzring': 'circuit-outlines/Lausitzring.png',
-    'eurospeedway': 'circuit-outlines/Lausitzring.png'
+    'eurospeedway': 'circuit-outlines/Lausitzring.png',
+    'oulton park': 'circuit-outlines/Oulton%20Park.png',
+    'knockhill': 'circuit-outlines/Knockhill.png',
+    'snetterton': 'circuit-outlines/Snetterton.png',
+    'thruxton': 'circuit-outlines/Thruxton.png',
+    'cadwell park': 'circuit-outlines/Cadwell%20Park.png'
   };
   // Source maps of the traced outlines: circuit, Commons file, author, licence.
   // CC BY-SA maps: our outlines derived from them are shared under the same licence.
@@ -15224,7 +15229,7 @@
     ['Cremona', 'Cremona Circuit Angelo Bergamonti, San Martino Del Lago, Italy.svg', 'Vale93b', 'CC BY-SA 3.0'],
     ['Estoril', 'Estoril track map.svg', 'Will Pittenger', 'CC BY-SA 3.0'],
     ['Spa-Francorchamps', 'GrandPrix Circuit Belgium 2006.svg', 'Miljoshi', 'CC BY 2.5']
-  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco', 'Marcillat-en-Combraille', 'Paray-sous-Briailles', 'Pers', 'Escource', 'Oschersleben', 'Lausitzring'].map(function (n) {
+  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco', 'Marcillat-en-Combraille', 'Paray-sous-Briailles', 'Pers', 'Escource', 'Oschersleben', 'Lausitzring', 'Oulton Park', 'Knockhill', 'Snetterton', 'Thruxton', 'Cadwell Park'].map(function (n) {
     return [n, 'tracé de la piste', 'contributeurs OpenStreetMap', 'ODbL', 'openstreetmap.org'];
   }));
   function outlineImageFor(info, circuitName) {
