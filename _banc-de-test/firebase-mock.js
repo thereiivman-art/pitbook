@@ -32,6 +32,9 @@
       e.aud = !e.teamId ? 'pub' : !(t && t.teamPro) ? 'membre' : (v === 'public' || v === 'ouvert') ? 'pub' : (v === 'follower' || v === 'adherent') ? v : 'membre';
     });
     if (coll === 'teamFeed') Object.keys(all).forEach(function (id) { var f = all[id]; if (f && f.aud === undefined) f.aud = f.audience === 'adherents' ? 'adherents' : 'all'; });
+    // Nombre de J'aime porté par le team (likeCount), d'après teamLikes.
+    if (coll === 'teams') { var lk = {}; Object.keys(DATA.teamLikes || {}).forEach(function (id) { var t = (DATA.teamLikes[id] || {}).teamId; if (t) lk[t] = (lk[t] || 0) + 1; });
+      Object.keys(all).forEach(function (id) { var t = all[id]; if (t && t.likeCount === undefined && lk[id]) t.likeCount = lk[id]; }); }
   }
   function querySnap(coll, filters, lim) {
     if (coll === 'directory') {
@@ -71,14 +74,19 @@
     };
     return q;
   }
+  // FieldValue.increment(n) : ajoute n à la valeur en place (0 si absente).
+  function incs(d, cur) {
+    Object.keys(d || {}).forEach(function (k) { var v = d[k]; if (v && typeof v === 'object' && typeof v.__inc === 'number') d[k] = (typeof cur[k] === 'number' ? cur[k] : 0) + v.__inc; });
+    return d;
+  }
   function docRef(coll, id) {
     return {
       id: id, path: coll + '/' + id,
       get: function () { return Promise.resolve(docSnap(coll, id)); },
-      set: function (data, opt) { DATA[coll] = DATA[coll] || {}; DATA[coll][id] = opt && (opt.merge || opt.mergeFields) ? Object.assign({}, DATA[coll][id], clone(data)) : clone(data); notify(); return Promise.resolve(); },
+      set: function (data, opt) { DATA[coll] = DATA[coll] || {}; var before = DATA[coll][id] || {}, d = incs(clone(data), opt && (opt.merge || opt.mergeFields) ? before : {}); DATA[coll][id] = opt && (opt.merge || opt.mergeFields) ? Object.assign({}, before, d) : d; notify(); return Promise.resolve(); },
       update: function (data) {
         DATA[coll] = DATA[coll] || {};
-        var cur = Object.assign({}, DATA[coll][id]), d = clone(data);
+        var cur = Object.assign({}, DATA[coll][id]), d = incs(clone(data), cur);
         // Chemins « a.b » (comme Firestore) ; null = FieldValue.delete().
         Object.keys(d).forEach(function (k) {
           if (k.indexOf('.') === -1) { cur[k] = d[k]; return; }
@@ -116,7 +124,7 @@
     }
   };
   var firestoreFn = function () { return db; };
-  firestoreFn.FieldValue = { serverTimestamp: function () { return new Date().toISOString(); }, arrayUnion: function () { return [].slice.call(arguments); }, arrayRemove: function () { return []; }, increment: function (n) { return n; }, delete: function () { return null; } };
+  firestoreFn.FieldValue = { serverTimestamp: function () { return new Date().toISOString(); }, arrayUnion: function () { return [].slice.call(arguments); }, arrayRemove: function () { return []; }, increment: function (n) { return { __inc: n }; }, delete: function () { return null; } };
   firestoreFn.Timestamp = { now: function () { return { toMillis: function () { return Date.now(); }, toDate: function () { return new Date(); } }; }, fromDate: function (d) { return { toDate: function () { return d; }, toMillis: function () { return +d; } }; } };
   var authFn = function () { return auth; };
   authFn.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session', NONE: 'none' } };

@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 2 décembre 2026 · ouverture plus légère
+
+- L'appli ne relit plus, à chaque ouverture, la liste de tous les pilotes ni tous les « J'aime » des teams : chacun charge les siens, et le nombre de J'aime est porté par le team. Moins de données chargées, un coût qui ne grimpe plus avec le carré du nombre d'inscrits.
+
 ## 2 décembre 2026 · recherche et filtres rangés
 
 - Roulages › Tous : une barre de recherche simple et un bouton Filtres au bout ; Catégorie et Pays se rangent dans un panneau qui se déplie dessous. Le bouton indique combien de filtres sont actifs.

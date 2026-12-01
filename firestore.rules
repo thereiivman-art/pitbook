@@ -846,6 +846,10 @@ service cloud.firestore {
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount'])
             && request.resource.data.memberCount is int && request.resource.data.memberCount >= 0
             && math.abs(request.resource.data.memberCount - resource.data.get('memberCount', 1)) <= 1)
+        // Compteur de J'aime (likeCount) : +1 / -1 seulement, jamais négatif.
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+            && request.resource.data.likeCount is int && request.resource.data.likeCount >= 0
+            && math.abs(request.resource.data.likeCount - resource.data.get('likeCount', 0)) <= 1)
       );
       allow delete: if verified() && (isAdmin() || isTeamLeader(teamId));
     }

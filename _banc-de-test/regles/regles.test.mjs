@@ -339,3 +339,13 @@ test('réclamer un team : demande à son nom, lue par l\'admin, validée par lui
   await assertSucceeds(deleteDoc(doc(a, 'teamMembers/tp_Xav')));
   await assertSucceeds(deleteDoc(doc(a, 'teamJoinRequests/tp_claim_Oto')));
 });
+test('J\'aime d\'un team : compteur +1 / -1, jamais négatif', async () => {
+  await reserved();
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'teams/tp'), { id: 'tp', name: 'Team Pro', createdBy: 'Lea', teamPro: true, memberCount: 2, likeCount: 3 }); });
+  await assertSucceeds(updateDoc(doc(ctx('other'), 'teams/tp'), { likeCount: 4 }));
+  await assertSucceeds(updateDoc(doc(ctx('other'), 'teams/tp'), { likeCount: 3 }));
+  await assertFails(updateDoc(doc(ctx('other'), 'teams/tp'), { likeCount: 10 }));
+  await assertFails(updateDoc(doc(ctx('other'), 'teams/tp'), { likeCount: 3, name: 'Volé' }));
+  await assertSucceeds(getDocs(query(collection(ctx('other'), 'teamLikes'), where('name', '==', 'Oto'))));
+  await assertSucceeds(getDocs(query(collection(ctx('other'), 'riders'), where('name', '==', 'Oto'))));
+});

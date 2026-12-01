@@ -2133,7 +2133,7 @@
     (STATE.myTeamMemberships || []).forEach(function (m) {
       if (m.role !== 'leader') return;
       membersOfTeam(m.teamId).forEach(function (tm) {
-        if (tm.name !== me.name && allKnownRiders().indexOf(tm.name) !== -1) choices[tm.name] = m.teamId;
+        if (tm.name !== me.name && knownRiderNames().indexOf(tm.name) !== -1) choices[tm.name] = m.teamId;
       });
     });
     return choices;
@@ -2431,10 +2431,16 @@
     var op = already
       ? db.collection('teamLikes').doc(id).delete()
       : db.collection('teamLikes').doc(id).set({ teamId: teamId, name: me.name, uid: myUid() });
-    op.catch(function (err) {
+    op.then(function () {
+      // Compteur du team (+1 / -1), jamais sous zéro.
+      var t = teamById(teamId);
+      if (already && !(t && t.likeCount > 0)) return;
+      return db.collection('teams').doc(teamId).update({ likeCount: firebase.firestore.FieldValue.increment(already ? -1 : 1) }).catch(function () {});
+    }).catch(function (err) {
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
   }
+  function teamLikeCount(t) { return t && typeof t.likeCount === 'number' ? Math.max(0, t.likeCount) : 0; }
 
   // text/linkUrl/photoURL post, or a poll (postTeamPoll below) -- both are
   // just teamFeed docs, gated by the same firestore.rules create rule
@@ -8712,7 +8718,7 @@
 
   function riderDatalist() {
     var out = '';
-    allKnownRiders().forEach(function (r) {
+    knownRiderNames().forEach(function (r) {
       out += '<option value="' + escapeHtml(r) + '">';
     });
     return out;
@@ -17887,6 +17893,14 @@
   // Every rider known to the log — from ridden sessions AND from planned
   // outings (a rider can be added to an outing before ever logging a
   // chrono), so the calendar's rider filter covers both.
+  // Pilotes connus pour l'affichage et les choix (jamais réécrits) :
+  // allKnownRiders + les comptes pilotes de l'annuaire.
+  function knownRiderNames() {
+    var seen = {}, ub = STATE.usersByName || {};
+    allKnownRiders().forEach(function (r) { seen[r] = true; });
+    Object.keys(ub).forEach(function (n) { var r = (ub[n] || {}).role; if (n && r !== 'accompagnant' && r !== 'organisateur') seen[n] = true; });
+    return Object.keys(seen).sort(function (a, b) { return a.localeCompare(b); });
+  }
   function allKnownRiders() {
     var seen = {};
     (STATE.riders || []).forEach(function (r) { seen[r] = true; });
@@ -22607,7 +22621,7 @@
   }
   function renderTeamHero(t, l, me, acts, role) {
     var memberCount = (membersOfTeam(t.id).length || t.memberCount || (myRoleInTeam(t.id) ? 1 : 0));
-    var likeCount = (STATE.teamLikes || []).filter(function (x) { return x.teamId === t.id; }).length;
+    var likeCount = teamLikeCount(t);
     // Membres et abonnés : dans l'onglet Infos (comme la page d'un pilote).
     var sub = [];
     if (teamKindLabel(t)) sub.unshift(teamKindLabel(t));
@@ -28031,7 +28045,7 @@
       reposts += repostCount(k);
     });
     var followers = ((STATE.teamFollowersByTeam || {})[team.id] || []).length, members = membersOfTeam(team.id).length;
-    var likes = (STATE.teamLikes || []).filter(function (l) { return l.teamId === team.id; }).length;
+    var likes = teamLikeCount(team);
     var engagement = reactions + comments + reposts, rate = Object.keys(reach).length ? Math.round(engagement / Object.keys(reach).length * 1000) / 10 : 0;
     var tile = function (n, label, sub) { return '<div class="aud-tile"><strong>' + n + '</strong><span>' + label + '</span>' + (sub ? '<em>' + sub + '</em>' : '') + '</div>'; };
     var byPost = {}; views.forEach(function (v) { (byPost[v.postId] = byPost[v.postId] || {}).n = ((byPost[v.postId] || {}).n || 0) + 1; });
@@ -28704,7 +28718,7 @@
       '<button type="button" class="back-chevron" data-action="team-tile-close" aria-label="' + escapeHtml(tr('back_to_teams').replace(/^←\s*/, '')) + '">‹</button>' + avatarHtml(team, team.name) +
       '<span style="flex:1;">' + escapeHtml(team.name) + teamBadgesHtml(team) + '</span>' +
       (!isLeader && !isMember && isAdherentOf(team.id) ? adherentChipHtml() : '<span class="friend-role-badge">' + (isLeader ? tr('team_leader_label') : (isMember ? tr('member_label') : tr('follower_label'))) + '</span>') + '%%TEAM_GEAR%%</div>';
-    var teamLikeCount = (STATE.teamLikes || []).filter(function (l) { return l.teamId === team.id; }).length;
+    var teamLikeCount = teamLikeCount(team);
     var teamFollowCount = ((STATE.teamFollowersByTeam || {})[team.id] || []).length;
     // Counters only once there is something to count.
     if (teamLikeCount || teamFollowCount) html += '<div class="team-stats-row">' + (teamLikeCount ? '<span>' + teamLikeCount + (teamLikeCount > 1 ? tr('likes_suffix') : tr('like_suffix')) + '</span>' : '') +
@@ -29632,7 +29646,7 @@
   // membersOfTeam(), which is only ever synced for teams this account is
   // actually in -- a discoverable team it isn't in has no such data.
   function renderTeamTile(t, innerActionsHtml, clickable) {
-    var likeCount = (STATE.teamLikes || []).filter(function (l) { return l.teamId === t.id; }).length;
+    var likeCount = teamLikeCount(t);
     // teamMembersByTeam (the real roster) is only ever synced for teams
     // this account is actually in (see refreshTeamDetailSync), which
     // covers every tile in "Mes teams" (team-tile-grid) -- but a
@@ -29701,7 +29715,7 @@
       var acts = teamActionsHtml(t, me, false).replace(/^<div class="outing-actions team-actions">|<\/div>$/g, '');
       return renderTeamHero(t, pLook, me, acts, '') + teamTilesPage(t, pLook, { isMember: false, isLeader: false, seasonsHtml: renderTeamSeasons(t, pLook, false) });
     }
-    var likeCount = (STATE.teamLikes || []).filter(function (l) { return l.teamId === t.id; }).length;
+    var likeCount = teamLikeCount(t);
     var memberCount = t.memberCount || 0;
     var html = '<div class="card team-card team-head">';
     html += '<div class="section-title" style="display:flex; align-items:center; gap:0.6rem;">' +
@@ -34254,7 +34268,7 @@
       evRidersSearchEl.addEventListener('input', function () {
         var typed = evRidersSearchEl.value.trim();
         if (!typed || eventFormRidersDraft.indexOf(typed) !== -1) return;
-        var known = allKnownRiders().indexOf(typed) !== -1 || isAdmin();
+        var known = knownRiderNames().indexOf(typed) !== -1 || isAdmin();
         if (!known) return;
         eventFormRidersDraft.push(typed);
         if (evRidersEl) evRidersEl.value = eventFormRidersDraft.join(',');
@@ -35944,9 +35958,27 @@
       if (!err || err.code !== 'permission-denied') showToast(L('Photos des posts adhérents : échec · ', 'Members-only post photos: failed · ') + ((err && (err.code || err.message)) || ''), 'error');
     });
   }
+  // Nombre de J'aime porté par chaque team (likeCount), calculé une fois
+  // depuis teamLikes (avant : toute la collection lue par chaque compte).
+  var LIKECOUNT_KEY = 'cdp-likecount-2026-12-02', likeCountBusy = false;
+  function fixTeamLikeCountsOnce() {
+    try { if (localStorage.getItem(LIKECOUNT_KEY)) return; } catch (e) { return; }
+    if (likeCountBusy || !isAdmin() || !(STATE.teams || []).length) return;
+    likeCountBusy = true;
+    db.collection('teamLikes').get().then(function (snap) {
+      var by = {}; snap.docs.forEach(function (d) { var t = d.data().teamId; if (t) by[t] = (by[t] || 0) + 1; });
+      var b = db.batch(), n = 0;
+      (STATE.teams || []).forEach(function (t) { var c = by[t.id] || 0; if ((t.likeCount || 0) !== c || (c && typeof t.likeCount !== 'number')) { b.set(db.collection('teams').doc(t.id), { likeCount: c }, { merge: true }); n++; } });
+      return n ? b.commit() : null;
+    }).then(function () {
+      likeCountBusy = false;
+      try { localStorage.setItem(LIKECOUNT_KEY, '1'); } catch (e) {}
+    }).catch(function () { likeCountBusy = false; });
+  }
   function runAdminSeeds() {
     if (!isAdmin() || !currentUserProfile) return;
     try { subscribeTeamClaims(); } catch (e) {}
+    try { fixTeamLikeCountsOnce(); } catch (e) {}
     try { fixAccessFieldsOnce(); } catch (e) {}
     try { fixAdherentPostPhotosOnce(); } catch (e) {}
     try { fixLfgDisciplineOnce(); } catch (e) {}
@@ -36720,12 +36752,17 @@
       markCoreSynced('circuits');
       scheduleRender();
     }, handleSyncError));
-    unsubscribers.push(db.collection('riders').onSnapshot(function (snap) {
+    // Liste des pilotes (riders) : complète pour l'admin (gestion des
+    // pilotes) ; pour les autres, seulement sa propre fiche (renommage).
+    // Les pilotes connus viennent sinon de l'annuaire (knownRiderNames).
+    var ridersQ = isAdmin() || !(currentUserProfile && currentUserProfile.name) ? (isAdmin() ? db.collection('riders') : null) : db.collection('riders').where('name', '==', currentUserProfile.name);
+    if (ridersQ) unsubscribers.push(ridersQ.onSnapshot(function (snap) {
       STATE.riders = snap.docs.map(function (d) { return d.data().name; })
         .sort(function (a, b) { return a.localeCompare(b); });
       markCoreSynced('riders');
       scheduleRender();
     }, handleSyncError));
+    else { STATE.riders = []; markCoreSynced('riders'); }
     unsubscribers.push(db.collection('settings').doc('checklist').onSnapshot(function (doc) {
       STATE.checklistTemplate = doc.exists ? doc.data() : null;
       ensureAvantSessionChecklistCategory();
@@ -36972,7 +37009,8 @@
     // Likes: cheap to sync in full, like teams itself -- a flat {teamId,
     // name} row per like, small enough at this app's scale that a plain
     // count/lookup client-side beats scoping it like teamMembers is.
-    unsubscribers.push(db.collection('teamLikes').onSnapshot(function (snap) {
+    // Mes J'aime seulement ; le nombre par team est sur le team (likeCount).
+    if (currentUserProfile && currentUserProfile.name) unsubscribers.push(db.collection('teamLikes').where('name', '==', currentUserProfile.name).onSnapshot(function (snap) {
       STATE.teamLikes = snap.docs.map(function (d) { return d.data(); });
       scheduleRender();
     }, handleSyncError));
