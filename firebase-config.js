@@ -16,12 +16,15 @@ firebase.initializeApp(firebaseConfig);
 // firestore.rules (isAdmin).
 var PITBOOK_ADMIN_UID = 'PHBkRpkSSGeDFFb3uSxmeP7XvPc2';
 
-// App Check (reCAPTCHA v3) : prouve à Firebase que les requêtes viennent bien
-// de Pitbook, et pas d'un script qui réutiliserait la clé ci-dessus.
-// La clé de site reCAPTCHA est publique elle aussi. Vide = App Check éteint.
-var APPCHECK_SITE_KEY = '6LdcvB8uAAAAAKjZPCFGsfPLxscH7h9Yk2Bn-NaQ';
+// App Check (Fraud Defense, ex reCAPTCHA Enterprise) : prouve à Firebase
+// que les requêtes viennent bien de Pitbook, et pas d'un script qui
+// réutiliserait la clé ci-dessus. Clé de site publique, la même que dans
+// Firebase › App Check › Apps (fournisseur et clé doivent correspondre :
+// l'ancienne clé reCAPTCHA v3 donnait 100 % de jetons invalides).
+// Vide = App Check éteint.
+var APPCHECK_SITE_KEY = '6LdcvB8uAAAAAB_3t8WG7836agVmMSRngmjBhT7a';
 if (APPCHECK_SITE_KEY && firebase.appCheck && /(^|\.)pitbook\.fr$|firebaseapp\.com$/.test(location.hostname)) {
-  try { firebase.appCheck().activate(new firebase.appCheck.ReCaptchaV3Provider(APPCHECK_SITE_KEY), true); } catch (e) {}
+  try { firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), true); } catch (e) {}
 }
 
 // Notifications push : clé publique « Web Push » (VAPID) du projet, publique

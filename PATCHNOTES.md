@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 1er décembre 2026 · protection anti-robots réparée
+
+- La vérification « c'est bien l'appli Pitbook » (Firebase App Check) utilisait une clé qui ne correspondait pas à celle déclarée dans Firebase : toutes les vérifications échouaient, sans gêne visible. L'appli utilise désormais la bonne clé, ce qui permettra d'activer le blocage des requêtes qui ne viennent pas de Pitbook.
+
 ## 1er décembre 2026 · roulages par pays, fiches des circuits
 
 - Roulages › Tous : une rangée de pays sous la recherche (ceux des roulages listés, avec leur nombre). Un pays ne garde que ses circuits.
