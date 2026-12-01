@@ -9631,7 +9631,9 @@
     'Assen': [2, 2], 'Sachsenring': [3, 2], 'Hockenheim': [2, 2], 'Nürburgring': [2, 2],
     'Red Bull Ring': [2, 2], 'Brno': [2, 2], 'Most': [2, 2], 'Slovakia Ring': [2, 2], 'Grobnik': [2, 2], 'Pannonia-Ring': [1, 1],
     'Silverstone': [2, 2], 'Donington': [2, 2], 'Brands Hatch': [3, 3],
-    'Losail': [2, 2], 'COTA': [2, 2], 'Termas de Río Hondo': [2, 2], 'Buriram': [2, 2], 'Mandalika': [2, 2], 'Motegi': [2, 2], 'Phillip Island': [3, 3]
+    'Losail': [2, 2], 'COTA': [2, 2], 'Termas de Río Hondo': [2, 2], 'Buriram': [2, 2], 'Mandalika': [2, 2], 'Motegi': [2, 2], 'Phillip Island': [3, 3],
+    // Ajoutés le 1er décembre 2026 (calendrier-piste.fr, OpenStreetMap).
+    'Mirecourt': [2, 2], 'Le Luc': [1, 1], 'Les Écuyers': [2, 2], 'Circuits de Vendée': [1, 1], 'Issoire': [2, 2], 'Bourbonnais': [1, 1], 'Fay-de-Bretagne': [1, 1], 'Folembray': [1, 1], 'Magny Cours Club': [1, 1], 'Paul Ricard Driving Center': [1, 1], 'Anneau du Rhin': [2, 2], 'Chenevières': [2, 2], 'La Ferté-Gaucher': [1, 1], 'Marcillat-en-Combraille': [1, 1], 'Paray-sous-Briailles': [1, 1], 'Pers': [1, 1], 'Escource': [1, 1], 'Andalucía': [2, 2], 'Monteblanco': [2, 2], 'Sevilla': [2, 2], 'Almería II': [1, 1], 'Fuente Álamo': [1, 1], 'Aspar Circuit': [1, 1], 'Oschersleben': [2, 2], 'Lausitzring': [2, 2], 'Oulton Park': [3, 3], 'Knockhill': [2, 2], 'Snetterton': [2, 2], 'Thruxton': [3, 3], 'Cadwell Park': [3, 3], 'Sepang': [2, 2]
   };
   function defaultCircuitLevel(circuit) {
     var k = Object.keys(CIRCUIT_LEVELS).filter(function (n) { return circuitKey(n) === circuitKey(circuit); })[0];
@@ -9769,7 +9771,9 @@
     'Croix-en-Ternois': 'https://www.circuitdecroix.com/', 'Mas du Clos': 'https://www.masduclos.com/', 'Pau-Arnos': 'https://circuit-pau-arnos.fr/',
     'Vaison Piste': 'https://vaisonpiste.com/fr/', 'Termas de Río Hondo': 'https://autodromotermas.com/', 'Alcarràs': 'https://www.circuitalcarras.cat/fr/',
     'Almería': 'https://almeriacircuit.com/en/home-english/', 'Calafat': 'https://circuitcalafat.com/en/', 'Cartagena': 'https://www.circuitocartagena.es/',
-    'Mandalika': 'https://www.themandalikagp.com/', 'Varano': 'https://www.autodromovarano.it/'
+    'Mandalika': 'https://www.themandalikagp.com/', 'Varano': 'https://www.autodromovarano.it/',
+    // Ajoutés le 1er décembre 2026 (calendrier-piste.fr, OpenStreetMap).
+    'Le Luc': 'http://www.circuitduvar.com', 'Les Écuyers': 'http://www.circuitdesecuyers.com', 'Circuits de Vendée': 'http://www.circuitsdevendee.com', 'Issoire': 'http://www.ceerta.com', 'Bourbonnais': 'http://www.circuitdubourbonnais.com', 'Folembray': 'https://www.folembray-arena.fr', 'Magny Cours Club': 'https://www.circuitmagnycours.com', 'Anneau du Rhin': 'http://www.anneau-du-rhin.com', 'Chenevières': 'http://www.circuit-chenevieres.fr', 'La Ferté-Gaucher': 'http://www.circuitslfg.fr', 'Andalucía': 'http://www.andaluciacircuit.com', 'Monteblanco': 'http://www.circuitomonteblanco.com', 'Sevilla': 'http://sevillacircuit.com', 'Almería II': 'https://almeriacircuit.com/en/home-english/', 'Aspar Circuit': 'https://www.asparcircuit.com', 'Oschersleben': 'http://www.motorsportarena.com', 'Lausitzring': 'https://dekra-lausitzring.de', 'Oulton Park': 'https://www.oultonpark.co.uk', 'Knockhill': 'https://www.knockhill.com', 'Snetterton': 'https://www.snetterton.co.uk', 'Thruxton': 'https://www.thruxtonracing.co.uk', 'Cadwell Park': 'https://www.cadwellpark.co.uk'
   };
   // Position approximative des circuits (pour la météo du roulage). La
   // localisation exacte, elle, s'ouvre par une recherche Google Maps.
@@ -9783,7 +9787,9 @@
     'Spa-Francorchamps': [50.437, 5.971], 'Zolder': [50.990, 5.257], 'Mettet': [50.300, 4.650], 'Assen': [52.962, 6.524], 'Sachsenring': [50.792, 12.688], 'Hockenheim': [49.327, 8.566],
     'Nürburgring': [50.335, 6.947], 'Red Bull Ring': [47.220, 14.765], 'Brno': [49.203, 16.445], 'Most': [50.519, 13.608], 'Slovakia Ring': [48.054, 17.565], 'Grobnik': [45.381, 14.508],
     'Pannonia-Ring': [47.320, 17.060], 'Silverstone': [52.072, -1.016], 'Donington': [52.830, -1.375], 'Brands Hatch': [51.357, 0.263], 'Losail': [25.490, 51.454], 'COTA': [30.133, -97.641],
-    'Termas de Río Hondo': [-27.506, -64.914], 'Buriram': [14.958, 103.085], 'Mandalika': [-8.896, 116.299], 'Motegi': [36.533, 140.227], 'Phillip Island': [-38.502, 145.231], 'Sepang': [2.761, 101.738]
+    'Termas de Río Hondo': [-27.506, -64.914], 'Buriram': [14.958, 103.085], 'Mandalika': [-8.896, 116.299], 'Motegi': [36.533, 140.227], 'Phillip Island': [-38.502, 145.231], 'Sepang': [2.761, 101.738],
+    // Ajoutés le 1er décembre 2026 (calendrier-piste.fr, OpenStreetMap).
+    'Mirecourt': [48.32, 6.078], 'Le Luc': [43.347, 6.332], 'Les Écuyers': [49.109, 3.511], 'Circuits de Vendée': [46.437, -0.788], 'Issoire': [45.535, 3.262], 'Bourbonnais': [46.538, 3.428], 'Fay-de-Bretagne': [47.345, -1.798], 'Folembray': [49.544, 3.299], 'Magny Cours Club': [46.867, 3.159], 'Paul Ricard Driving Center': [43.248, 5.806], 'Anneau du Rhin': [47.944, 7.429], 'Chenevières': [48.517, 6.647], 'La Ferté-Gaucher': [48.758, 3.279], 'Marcillat-en-Combraille': [46.173, 2.599], 'Paray-sous-Briailles': [46.322, 3.36], 'Pers': [44.907, 2.234], 'Escource': [44.163, -0.968], 'Andalucía': [37.088, -2.272], 'Monteblanco': [37.359, -6.571], 'Sevilla': [37.462, -5.717], 'Almería II': [37.088, -2.27], 'Fuente Álamo': [37.791, -1.248], 'Aspar Circuit': [39.227, -0.467], 'Oschersleben': [52.026, 11.278], 'Lausitzring': [51.534, 13.93], 'Oulton Park': [53.179, -2.614], 'Knockhill': [56.131, -3.508], 'Snetterton': [52.464, 0.946], 'Thruxton': [51.21, -1.6], 'Cadwell Park': [53.311, -0.062]
   };
   function circuitCoords(circuit) {
     var k = Object.keys(CIRCUIT_COORDS).filter(function (n) { return circuitKey(n) === circuitKey(circuit); })[0];
@@ -9803,7 +9809,9 @@
     'Assen': 'TT Circuit Assen', 'Sachsenring': 'Sachsenring', 'Hockenheim': 'Hockenheimring', 'Nürburgring': 'Nürburgring', 'Red Bull Ring': 'Red Bull Ring', 'Brno': 'Automotodrom Brno',
     'Most': 'Autodrom Most', 'Slovakia Ring': 'Slovakia Ring', 'Grobnik': 'Automotodrom Grobnik', 'Pannonia-Ring': 'Pannonia-Ring', 'Silverstone': 'Silverstone Circuit',
     'Donington': 'Donington Park', 'Brands Hatch': 'Brands Hatch', 'Losail': 'Lusail International Circuit', 'COTA': 'Circuit of the Americas', 'Termas de Río Hondo': 'Autódromo Termas de Río Hondo',
-    'Buriram': 'Chang International Circuit', 'Mandalika': 'Pertamina Mandalika Circuit', 'Motegi': 'Mobility Resort Motegi', 'Phillip Island': 'Phillip Island Grand Prix Circuit', 'Sepang': 'Sepang International Circuit'
+    'Buriram': 'Chang International Circuit', 'Mandalika': 'Pertamina Mandalika Circuit', 'Motegi': 'Mobility Resort Motegi', 'Phillip Island': 'Phillip Island Grand Prix Circuit', 'Sepang': 'Sepang International Circuit',
+    // Ajoutés le 1er décembre 2026 (calendrier-piste.fr, OpenStreetMap).
+    'Mirecourt': 'Circuit de Mirecourt', 'Le Luc': 'Circuit du Var', 'Les Écuyers': 'Circuit des Écuyers', 'Circuits de Vendée': 'Les Circuits de Vendée', 'Issoire': 'Circuit d\'Issoire', 'Bourbonnais': 'Circuit du Bourbonnais', 'Fay-de-Bretagne': 'Circuit de Fay-de-Bretagne', 'Folembray': 'Circuit de Folembray', 'Magny Cours Club': 'Circuit de Nevers Magny-Cours (Club)', 'Paul Ricard Driving Center': 'Paul Ricard Driving Center', 'Anneau du Rhin': 'Anneau du Rhin', 'Chenevières': 'Circuit de Chenevières', 'La Ferté-Gaucher': 'Circuit de La Ferté-Gaucher', 'Marcillat-en-Combraille': 'Circuit de Marcillat-en-Combraille', 'Paray-sous-Briailles': 'Circuit Jean Brun', 'Pers': 'Circuit de Lissartel', 'Escource': 'Circuit d\'Escource', 'Andalucía': 'Circuito de Andalucía', 'Monteblanco': 'Circuito de Monteblanco', 'Sevilla': 'Circuito de Sevilla', 'Almería II': 'Circuito de Almería II', 'Fuente Álamo': 'Circuito de Fuente Álamo', 'Aspar Circuit': 'Aspar Circuit', 'Oschersleben': 'Motorsport Arena Oschersleben', 'Lausitzring': 'DEKRA Lausitzring', 'Oulton Park': 'Oulton Park', 'Knockhill': 'Knockhill Racing Circuit', 'Snetterton': 'Snetterton Circuit', 'Thruxton': 'Thruxton Circuit', 'Cadwell Park': 'Cadwell Park'
   };
   // Ville la plus proche (météo du jour).
   var CIRCUIT_TOWNS = {
@@ -9816,7 +9824,9 @@
     'Spa-Francorchamps': 'Francorchamps', 'Zolder': 'Heusden-Zolder', 'Mettet': 'Mettet', 'Assen': 'Assen', 'Sachsenring': 'Hohenstein-Ernstthal', 'Hockenheim': 'Hockenheim',
     'Nürburgring': 'Nürburg', 'Red Bull Ring': 'Spielberg', 'Brno': 'Brno', 'Most': 'Most', 'Slovakia Ring': 'Orechová Potôň', 'Grobnik': 'Čavle', 'Pannonia-Ring': 'Ostffyasszonyfa',
     'Silverstone': 'Silverstone', 'Donington': 'Castle Donington', 'Brands Hatch': 'West Kingsdown', 'Losail': 'Lusail', 'COTA': 'Austin', 'Termas de Río Hondo': 'Termas de Río Hondo',
-    'Buriram': 'Buriram', 'Mandalika': 'Kuta (Lombok)', 'Motegi': 'Motegi', 'Phillip Island': 'Cowes', 'Sepang': 'Sepang'
+    'Buriram': 'Buriram', 'Mandalika': 'Kuta (Lombok)', 'Motegi': 'Motegi', 'Phillip Island': 'Cowes', 'Sepang': 'Sepang',
+    // Ajoutés le 1er décembre 2026 (calendrier-piste.fr, OpenStreetMap).
+    'Mirecourt': 'Mirecourt', 'Le Luc': 'Le Luc', 'Les Écuyers': 'Beuvardes', 'Circuits de Vendée': 'Fontenay-le-Comte', 'Issoire': 'Issoire', 'Bourbonnais': 'Montbeugny', 'Fay-de-Bretagne': 'Fay-de-Bretagne', 'Folembray': 'Folembray', 'Magny Cours Club': 'Magny-Cours', 'Paul Ricard Driving Center': 'Le Castellet', 'Anneau du Rhin': 'Biltzheim', 'Chenevières': 'Chenevières', 'La Ferté-Gaucher': 'La Ferté-Gaucher', 'Marcillat-en-Combraille': 'Marcillat-en-Combraille', 'Paray-sous-Briailles': 'Paray-sous-Briailles', 'Pers': 'Pers', 'Escource': 'Escource', 'Andalucía': 'Tabernas', 'Monteblanco': 'La Palma del Condado', 'Sevilla': 'Carmona', 'Almería II': 'Tabernas', 'Fuente Álamo': 'Fuente Álamo de Murcia', 'Aspar Circuit': 'Guadassuar', 'Oschersleben': 'Oschersleben', 'Lausitzring': 'Klettwitz', 'Oulton Park': 'Little Budworth', 'Knockhill': 'Dunfermline', 'Snetterton': 'Snetterton', 'Thruxton': 'Thruxton', 'Cadwell Park': 'Louth'
   };
   function circuitTown(circuit) { var k = Object.keys(CIRCUIT_TOWNS).filter(function (n) { return sameCircuit(n, circuit); })[0]; return k ? CIRCUIT_TOWNS[k] : ''; }
   // Petite icône météo (soleil, nuage, pluie, neige, orage, brouillard).
@@ -14029,6 +14039,10 @@
     if (!c.moto && !c.auto) return; // au moins une catégorie
     tdCatPick = c; scheduleRender();
   });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-td-country]'); if (!b) return;
+    pillState.tdcountry = b.getAttribute('data-td-country'); scheduleRender();
+  });
   function publicTrackdays() {
     var today = dateKey(new Date());
     return (STATE.events || []).filter(function (ev) {
@@ -14040,11 +14054,20 @@
     ensureUpcomingEvents();
     var me = currentUserProfile && currentUserProfile.name, fold = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
     var all = publicTrackdays(), q = fold(outingSearch).split(/\s+/).filter(Boolean);
+    // Pays : ceux des roulages listés, du plus fourni au moins fourni.
+    var cOf = function (ev) { return (circuitInfo(ev.circuit) || {}).country || ''; }, byC = {};
+    all.forEach(function (ev) { var c = cOf(ev); if (c) byC[c] = (byC[c] || 0) + 1; });
+    var countries = Object.keys(byC).sort(function (a, b) { return byC[b] - byC[a] || countryName(a).localeCompare(countryName(b)); });
+    var pc = pillState.tdcountry && byC[pillState.tdcountry] ? pillState.tdcountry : '';
+    var countryHtml = countries.length > 1 ? '<div class="gsearch-filters courses-filters td-countries" role="tablist">' + [['', L('Tous', 'All'), all.length]].concat(countries.map(function (c) { return [c, countryName(c), byC[c]]; })).map(function (f) {
+      return '<button type="button" role="tab" data-td-country="' + escapeHtml(f[0]) + '" class="' + (f[0] === pc ? 'on' : '') + '" aria-selected="' + (f[0] === pc) + '">' + escapeHtml(f[1]) + ' ' + f[2] + '</button>';
+    }).join('') + '</div>' : '';
     var list = all.filter(function (ev) {
+      if (pc && cOf(ev) !== pc) return false;
       var t = teamById(ev.teamId), hay = fold(ev.circuit + ' ' + (t ? t.name : '') + ' ' + ev.dateStart + ' ' + formatEventRange(ev, true) + ' ' + new Date(ev.dateStart + 'T12:00:00').toLocaleDateString(currentLang() === 'en' ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' }));
       return q.every(function (w) { return hay.indexOf(w) !== -1; });
     });
-    var html = '<div class="card outings-card"><div class="outing-search"><input type="search" id="outing-search" value="' + escapeHtml(outingSearch) + '" placeholder="' + escapeHtml(L('Circuit, team, mois…', 'Circuit, team, month…')) + '" autocomplete="off"></div>' + trackdayCatChipsHtml();
+    var html = '<div class="card outings-card"><div class="outing-search"><input type="search" id="outing-search" value="' + escapeHtml(outingSearch) + '" placeholder="' + escapeHtml(L('Circuit, team, mois…', 'Circuit, team, month…')) + '" autocomplete="off"></div>' + trackdayCatChipsHtml() + countryHtml;
     if (!list.length) return html + '<div class="help-text" style="padding:0.4rem 0;">' + (all.length ? L('Aucun roulage ne correspond.', 'No trackday matches.') : L('Aucun roulage public pour l\'instant.', 'No public trackday yet.')) + '</div></div>';
     var lastMonth = '';
     list.forEach(function (ev) {

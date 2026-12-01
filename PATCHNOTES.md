@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 1er décembre 2026 · roulages par pays, fiches des circuits
+
+- Roulages › Tous : une rangée de pays sous la recherche (ceux des roulages listés, avec leur nombre). Un pays ne garde que ses circuits.
+- Fiches de 30 circuits complétées : niveau indicatif, nom complet, ville et position pour la météo, site officiel quand il est sûr (petits circuits français, Andalucía, Monteblanco, Oschersleben, Lausitzring, circuits espagnols et britanniques récents).
+
 ## 1er décembre 2026 · Réclamer un team
 
 - Sur la fiche d'un team créé par Pitbook pour son organisateur, un bouton « Réclamer » : l'organisateur envoie un court message (son rôle, un contact). Une fois sa demande validée, il devient Team Leader de son team et gère lui-même ses roulages.
