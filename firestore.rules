@@ -581,7 +581,7 @@ service cloud.firestore {
     // uid__circuit__niveau). Visibles par tous, par la liste d'amis choisie
     // (visibleTo) ou par leur auteur seul.
     match /circuitDrawings/{id} {
-      allow read: if verified() && (resource.data.uid == request.auth.uid || resource.data.visibility == 'public'
+      allow read: if isAdmin() || verified() && (resource.data.uid == request.auth.uid || resource.data.visibility == 'public'
         || (resource.data.visibility == 'friends' && request.auth.uid in resource.data.get('visibleTo', [])));
       allow create, update: if verified() && id.matches(request.auth.uid + '__.+')
         && request.resource.data.keys().hasOnly(['circuit', 'name', 'uid', 'level', 'drawing', 'base', 'objects', 'visibility', 'visibleTo', 'updatedAt'])
@@ -645,7 +645,7 @@ service cloud.firestore {
     // valide (status) et crée lui-même la session à son nom ; l'envoyeur
     // peut retirer la sienne.
     match /chronoProposals/{id} {
-      allow read: if verified() && (resource.data.from == myName() || resource.data.to == myName());
+      allow read: if isAdmin() || verified() && (resource.data.from == myName() || resource.data.to == myName());
       allow create: if verified() && request.resource.data.from == myName() && request.resource.data.to != myName()
         && request.resource.data.status == 'pending';
       allow update: if verified() && resource.data.to == myName()
@@ -1255,7 +1255,7 @@ service cloud.firestore {
       allow delete: if verified() && id.matches(request.auth.uid + '__.+');
     }
     match /postViews/{id} {
-      allow read: if verified() && (resource.data.owner == myName() || resource.data.viewer == myName()
+      allow read: if isAdmin() || verified() && (resource.data.owner == myName() || resource.data.viewer == myName()
         || (resource.data.get('teamId', '') != '' && isTeamLeader(resource.data.get('teamId', ''))));
       // Une vue par visiteur, publication et jour : l'id finit par __<jour>,
       // et on ne peut modifier que ses propres vues.
@@ -1266,7 +1266,7 @@ service cloud.firestore {
         && request.resource.data.owner == resource.data.owner;
     }
     match /profileViews/{id} {
-      allow read: if verified() && (resource.data.owner == myName() || resource.data.viewer == myName()
+      allow read: if isAdmin() || verified() && (resource.data.owner == myName() || resource.data.viewer == myName()
         || (resource.data.get('teamId', '') != '' && isTeamLeader(resource.data.get('teamId', ''))));
       // Une vue par visiteur, publication et jour : l'id finit par __<jour>,
       // et on ne peut modifier que ses propres vues.

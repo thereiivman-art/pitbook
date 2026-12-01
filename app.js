@@ -21880,7 +21880,7 @@
   // Coût : une lecture par document, à faire environ une fois par mois.
   var BACKUP_COLLECTIONS = ['users', 'names', 'userPrivate', 'sessions', 'events', 'eventInvites', 'eventJoinRequests', 'circuits', 'circuitDrawings',
     'riders', 'settings', 'chronoProposals', 'friendRequests', 'coachRequests', 'coachMessages', 'feedEvents', 'follows', 'teams', 'teamMembers',
-    'teamJoinRequests', 'teamLikes', 'teamInvites', 'teamFeed', 'directMessages', 'groupChats', 'teamMessages', 'storyMedia', 'postReactions',
+    'teamJoinRequests', 'teamLikes', 'teamInvites', 'teamFeed', 'storyMedia', 'postReactions',
     'circuitVotes', 'trackHeat', 'postViews', 'profileViews', 'postComments', 'postMedia', 'reports', 'wallPosts', 'eventAnnouncements',
     'eventTravelInfo', 'eventTravelInfoDefaults', 'langStats', 'publicRoulages', 'usageStats', 'feedback'];
   var backupRunning = false, backupProgress = '';
@@ -21906,7 +21906,7 @@
     if (backupRunning || !isAdmin()) return;
     backupRunning = true; backupProgress = ''; renderRoot();
     var out = { app: 'Pitbook', exportedAt: new Date().toISOString(), collections: {}, counts: {}, skipped: [],
-      note: 'Sous-collections non incluses : events/*/messages, groupChats/*/messages, storyMedia/*/parts.' };
+      note: 'Messages privés non inclus (directMessages, groupChats, teamMessages, events/*/messages) : lisibles seulement par leurs participants. Sous-collection storyMedia/*/parts non incluse.' };
     var i = 0;
     var next = function () {
       if (i >= BACKUP_COLLECTIONS.length) return done();

@@ -373,3 +373,17 @@ test('catalogue et records : lus par un compte confirmé, écrits par l\'admin s
   await assertFails(setDoc(doc(ctx('rider'), 'records/carole__moto'), { b: { Rik: { best: 1 } } }));
   await assertSucceeds(setDoc(doc(ctx(ADMIN), 'catalog/meta'), { complete: true }));
 });
+
+test('sauvegarde admin : tracés, propositions et vues lisibles, messages privés non', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'circuitDrawings/rider__x'), { uid: 'rider', visibility: 'private' });
+    await setDoc(doc(db, 'chronoProposals/cp1'), { from: 'Rik', to: 'Mo' });
+    await setDoc(doc(db, 'postViews/v1'), { owner: 'Rik', viewer: 'Mo' });
+    await setDoc(doc(db, 'profileViews/v1'), { owner: 'Rik', viewer: 'Mo' });
+  });
+  const a = ctx(ADMIN);
+  for (const n of ['circuitDrawings', 'chronoProposals', 'postViews', 'profileViews']) await assertSucceeds(getDocs(collection(a, n)));
+  await assertFails(getDocs(collection(a, 'directMessages')));
+  await assertFails(getDocs(collection(ctx('other'), 'circuitDrawings')));
+});
