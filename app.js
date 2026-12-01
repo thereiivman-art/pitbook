@@ -3724,7 +3724,7 @@
     ['Anneau du Rhin', 'FR', 3.53], ['Chenevières', 'FR', 3.37], ['La Ferté-Gaucher', 'FR', 3.32],
     ['Marcillat-en-Combraille', 'FR', 1.02], ['Paray-sous-Briailles', 'FR', 1.48], ['Pers', 'FR', 1.09], ['Escource', 'FR', 1.36],
     ['Barcelone', 'ES', 4.657], ['Jerez', 'ES', 4.428], ['Valence', 'ES', 4.005], ['Aragón', 'ES', 5.077], ['Navarra', 'ES', 3.933],
-    ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Andalucía', 'ES', 4.02], ['Monteblanco', 'ES', 3.84], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null], ['Sevilla', 'ES', null], ['Almería II', 'ES', null], ['Fuente Álamo', 'ES', null], ['Aspar Circuit', 'ES', null],
+    ['Jarama', 'ES', 3.85], ['Almería', 'ES', null], ['Andalucía', 'ES', 4.02], ['Monteblanco', 'ES', 3.84], ['Cartagena', 'ES', null], ['Calafat', 'ES', null], ['Alcarràs', 'ES', null], ['Sevilla', 'ES', 4.1], ['Almería II', 'ES', 4.2], ['Fuente Álamo', 'ES', 3.85], ['Aspar Circuit', 'ES', 2.2],
     ['Portimão', 'PT', 4.592], ['Estoril', 'PT', 4.182],
     ['Mugello', 'IT', 5.245], ['Misano', 'IT', 4.226], ['Imola', 'IT', 4.909], ['Vallelunga', 'IT', 4.085], ['Cremona', 'IT', 3.768], ['Varano', 'IT', 2.35],
     ['Spa-Francorchamps', 'BE', 7.004], ['Zolder', 'BE', 4.011], ['Mettet', 'BE', 2.28],
@@ -15192,7 +15192,11 @@
     'knockhill': 'circuit-outlines/Knockhill.png',
     'snetterton': 'circuit-outlines/Snetterton.png',
     'thruxton': 'circuit-outlines/Thruxton.png',
-    'cadwell park': 'circuit-outlines/Cadwell%20Park.png'
+    'cadwell park': 'circuit-outlines/Cadwell%20Park.png',
+    'almería ii': 'circuit-outlines/Almeria%20II.png',
+    'sevilla': 'circuit-outlines/Sevilla.png',
+    'aspar circuit': 'circuit-outlines/Aspar%20Circuit.png',
+    'fuente álamo': 'circuit-outlines/Fuente%20Alamo.png'
   };
   // Source maps of the traced outlines: circuit, Commons file, author, licence.
   // CC BY-SA maps: our outlines derived from them are shared under the same licence.
@@ -15229,7 +15233,7 @@
     ['Cremona', 'Cremona Circuit Angelo Bergamonti, San Martino Del Lago, Italy.svg', 'Vale93b', 'CC BY-SA 3.0'],
     ['Estoril', 'Estoril track map.svg', 'Will Pittenger', 'CC BY-SA 3.0'],
     ['Spa-Francorchamps', 'GrandPrix Circuit Belgium 2006.svg', 'Miljoshi', 'CC BY 2.5']
-  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco', 'Marcillat-en-Combraille', 'Paray-sous-Briailles', 'Pers', 'Escource', 'Oschersleben', 'Lausitzring', 'Oulton Park', 'Knockhill', 'Snetterton', 'Thruxton', 'Cadwell Park'].map(function (n) {
+  ].concat(['Mirecourt', 'Vaison Piste', 'Le Luc', 'Les Écuyers', 'Circuits de Vendée', 'Andalucía', 'Issoire', 'Bourbonnais', 'Fay-de-Bretagne', 'Folembray', 'Magny Cours Club', 'Paul Ricard Driving Center', 'Anneau du Rhin', 'Chenevières', 'La Ferté-Gaucher', 'Monteblanco', 'Marcillat-en-Combraille', 'Paray-sous-Briailles', 'Pers', 'Escource', 'Oschersleben', 'Lausitzring', 'Oulton Park', 'Knockhill', 'Snetterton', 'Thruxton', 'Cadwell Park', 'Almería II', 'Sevilla', 'Aspar Circuit', 'Fuente Álamo'].map(function (n) {
     return [n, 'tracé de la piste', 'contributeurs OpenStreetMap', 'ODbL', 'openstreetmap.org'];
   }));
   function outlineImageFor(info, circuitName) {

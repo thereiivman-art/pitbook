@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 1er décembre 2026 · tracés espagnols
+
+- 4 nouveaux tracés tirés d'OpenStreetMap : Almería II (le second circuit de Tabernas), Sevilla (Carmona), l'Aspar Circuit (Guadassuar) et Fuente Álamo (Los Paganes).
+
 ## 1er décembre 2026 · organisateurs d'Espagne et d'Italie
 
 - 23 nouveaux organisateurs de roulages dans Teams › Découvrir. Espagne : AllSquad, Track Demons, Racing100, Vialmotor, Tandas Privadas, RiderSpirit, Easyrace, ADN Zero, SpeedRACERteam, Gully Racing, SP Racing, Motorbike Racing, Factoria RR, PhantomR Track Day et Box23. Italie : Pistard Racing Team, Racing Factory, PrimainPista, Portami in Pista, Team Speed One, SH Service, Luca Pedersoli Riding School et Promo Racing.
