@@ -15,6 +15,12 @@
   FakeDate.UTC = RealDate.UTC; FakeDate.parse = RealDate.parse;
   window.Date = FakeDate;
 })();
+// Bilan « Ta saison » (décembre et janvier) : marqué déjà vu dans le banc, pour
+// qu'il ne recouvre pas les écrans testés ; ?bilan=1 (scénario bilan-saison) le montre.
+(function () {
+  if (/bilan=1/.test(location.search + location.hash)) return;
+  try { var y = new Date().getFullYear(); localStorage.setItem('pb_bilan_' + y, '1'); localStorage.setItem('pb_bilan_' + (y - 1), '1'); } catch (e) {}
+})();
 (function () {
   var today = new Date(); function d(off) { var x = new Date(today); x.setDate(x.getDate() + off); return x.toISOString().slice(0, 10); }
   var LANG = (location.hash.match(/lang=(\w+)/) || [])[1] || 'en'; var ADMIN = /admin=1/.test(location.hash); var EMAIL = ADMIN ? (window.__BENCH_ADMIN_EMAIL || 'admin@example.com') : 'alex@example.com';
