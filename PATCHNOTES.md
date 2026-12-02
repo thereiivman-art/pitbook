@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 2 décembre 2026 · App Check
+
+- Protection anti-robots : la bonne clé de site Fraud Defense est utilisée (l'ancienne était refusée, aucune requête n'était vérifiée).
+
 ## 2 décembre 2026 · sauvegarde complète
 
 - Sauvegarde admin : les tracés dessinés, chronos proposés et statistiques de vues sont maintenant inclus. Les messages privés restent lisibles seulement par leurs participants et ne sont pas exportés.

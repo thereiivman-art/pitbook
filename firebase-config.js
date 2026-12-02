@@ -22,7 +22,7 @@ var PITBOOK_ADMIN_UID = 'PHBkRpkSSGeDFFb3uSxmeP7XvPc2';
 // Firebase › App Check › Apps (fournisseur et clé doivent correspondre :
 // l'ancienne clé reCAPTCHA v3 donnait 100 % de jetons invalides).
 // Vide = App Check éteint.
-var APPCHECK_SITE_KEY = '6LdcvB8uAAAAAB_3t8WG7836agVmMSRngmjBhT7a';
+var APPCHECK_SITE_KEY = '6LdcvB8uAAAAAKjZPCFGsfPLxscH7h9Yk2Bn-NaQ';
 if (APPCHECK_SITE_KEY && firebase.appCheck && /(^|\.)pitbook\.fr$|firebaseapp\.com$/.test(location.hostname)) {
   try { firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), true); } catch (e) {}
 }
