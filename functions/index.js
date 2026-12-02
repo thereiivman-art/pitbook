@@ -378,7 +378,7 @@ exports.renameEverywhere = fn.firestore.document('users/{uid}').onUpdate(async (
 // meta.complete est posé par l'admin (reconstruction depuis l'écran Admin).
 // userLightOf et dirShardOf : identiques dans app.js.
 const DIR_SHARDS = 8;
-const DIR_SKIP = { photoURL: 1, lastSeen: 1, loginStreak: 1, notifSeenAt: 1, tutorialSeen: 1 };
+const DIR_SKIP = { photoURL: 1, lastSeen: 1, loginStreak: 1, notifSeenAt: 1, tutorialSeen: 1, chronoTargets: 1 };
 function dirShardOf(uid) { let h = 0; for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0; return 's' + (h % DIR_SHARDS); }
 function userLightOf(d) {
   const o = {};
@@ -653,4 +653,96 @@ exports.syncRecords = fn.firestore.document('sessions/{id}').onWrite(async (chan
     else await ref.set({ b: { [t.rider]: admin.firestore.FieldValue.delete() }, at: Date.now() }, { merge: true });
   }
   return null;
+});
+
+// ---- Abonnement agenda ----
+// GET /agenda/<jeton>.ics : tous les roulages où le pilote est inscrit
+// (depuis 60 jours), avec ses sessions quand son groupe est connu.
+// Le jeton (userPrivate/{uid}.calToken) est secret : il remplace la
+// connexion, que les agendas ne savent pas faire. Changer de jeton coupe
+// l'ancien lien. Les agendas relisent ce lien d'eux-mêmes (Google : toutes
+// les quelques heures ; iPhone : selon le réglage du téléphone).
+function icsEsc(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function icsDay(d) { return String(d).replace(/-/g, ''); }
+function dayAfter(d) { const x = new Date(Date.parse(d + 'T12:00:00Z') + 86400000); return x.toISOString().slice(0, 10); }
+function daysBetween(a, b) { const out = []; let d = a; for (let i = 0; d <= b && i < 14; i++) { out.push(d); d = dayAfter(d); } return out; }
+function horSlots(line) {
+  return String(line || '').split(/[\n,]+/).map((s) => s.trim()).filter(Boolean).map((tok) => {
+    const m = tok.match(/^(\d{1,2})h(\d{2})?\s*(?:[-–à]\s*(\d{1,2})h(\d{2})?)?$/i);
+    if (!m) return null;
+    const start = parseInt(m[1], 10) * 60 + (m[2] ? parseInt(m[2], 10) : 0);
+    return { start, end: m[3] != null ? parseInt(m[3], 10) * 60 + (m[4] ? parseInt(m[4], 10) : 0) : start + 20 };
+  }).filter(Boolean);
+}
+const hhmm = (n) => String(Math.floor(n / 60)).padStart(2, '0') + String(n % 60).padStart(2, '0') + '00';
+function foldIcs(line) {
+  // Lignes de 75 octets au plus (RFC 5545), coupées sans casser un caractère.
+  const out = []; let cur = '', bytes = 0;
+  for (const ch of line) {
+    const n = Buffer.byteLength(ch);
+    if (bytes + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; }
+    cur += ch; bytes += n;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
+async function agendaIcs(name, lang) {
+  const since = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+  const snap = await db.collection('events').where('riders', 'array-contains', name).get();
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const circ = {};
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pitbook//Agenda//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:Pitbook', 'X-WR-TIMEZONE:Europe/Paris', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'];
+  for (const doc of snap.docs) {
+    const e = doc.data(), start = e.dateStart, end = e.dateEnd || e.dateStart;
+    if (!start || end < since) continue;
+    const comp = (e.riderRoles || {})[name] === 'accompagnant';
+    const link = 'https://pitbook.fr/?roulage=' + encodeURIComponent(doc.id);
+    L.push('BEGIN:VEVENT', 'UID:' + doc.id + '@pitbook', 'DTSTAMP:' + stamp,
+      'DTSTART;VALUE=DATE:' + icsDay(start), 'DTEND;VALUE=DATE:' + icsDay(dayAfter(end)),
+      'SUMMARY:' + icsEsc(T(lang, comp ? 'Accompagnant – ' : 'Roulage – ', comp ? 'Companion – ' : 'Trackday – ') + (e.circuit || '')),
+      'LOCATION:' + icsEsc(e.circuit || ''), 'URL:' + link,
+      'DESCRIPTION:' + icsEsc(T(lang, 'Horaires et infos : ', 'Schedule and info: ') + link), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    if (comp) continue;
+    for (const d of daysBetween(start, end)) {
+      const g = (((e.riderGroups || {})[name] || {})[d] || {}), grp = g.am || g.pm || '';
+      if (!grp) continue;
+      let line = (((e.horairesByDate || {})[d] || {})['group' + grp]) || (e.horairesOverride || {})['group' + grp];
+      if (!line) {
+        if (circ[e.circuit] === undefined) {
+          const c = await db.collection('circuits').where('name', '==', e.circuit || '').limit(1).get();
+          circ[e.circuit] = c.empty ? {} : (c.docs[0].data().horaires || {});
+        }
+        line = circ[e.circuit]['group' + grp];
+      }
+      horSlots(line).forEach((sl, i) => {
+        L.push('BEGIN:VEVENT', 'UID:' + doc.id + '-' + d + '-' + i + '@pitbook', 'DTSTAMP:' + stamp,
+          'DTSTART:' + icsDay(d) + 'T' + hhmm(sl.start), 'DTEND:' + icsDay(d) + 'T' + hhmm(sl.end > sl.start ? sl.end : sl.start + 20),
+          'SUMMARY:' + icsEsc(T(lang, 'Session groupe ', 'Session group ') + grp + ' – ' + (e.circuit || '')), 'LOCATION:' + icsEsc(e.circuit || ''),
+          'BEGIN:VALARM', 'TRIGGER:-PT20M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(T(lang, 'Session dans 20 min', 'Session in 20 min')), 'END:VALARM', 'END:VEVENT');
+      });
+    }
+  }
+  L.push('END:VCALENDAR');
+  return L.map(foldIcs).join('\r\n') + '\r\n';
+}
+exports.agenda = fn.https.onRequest(async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).send('');
+  const m = String(req.path || '').match(/([A-Za-z0-9_-]{24,64})(?:\.ics)?$/) || String(req.query.t || '').match(/^([A-Za-z0-9_-]{24,64})$/);
+  if (!m) return res.status(404).send('');
+  try {
+    const p = await db.collection('userPrivate').where('calToken', '==', m[1]).limit(1).get();
+    if (p.empty) return res.status(404).send('');
+    const uid = p.docs[0].id, u = await db.collection('users').doc(uid).get();
+    const name = u.exists ? u.data().name : '';
+    if (!name) return res.status(404).send('');
+    const ics = await agendaIcs(name, (p.docs[0].data().push || {}).lang || 'fr');
+    res.set('Content-Type', 'text/calendar; charset=utf-8');
+    res.set('Content-Disposition', 'inline; filename="pitbook.ics"');
+    res.set('Cache-Control', 'private, max-age=1800');
+    return res.status(200).send(ics);
+  } catch (e) {
+    console.error('agenda', e);
+    return res.status(500).send('');
+  }
 });

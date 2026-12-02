@@ -10104,6 +10104,61 @@
       renderRoot();
     });
   }
+  // ---- Chrono cible : un temps à battre par circuit (users.chronoTargets
+  // { circuit: secondes }). L'écart restant s'affiche sur la fiche du
+  // circuit ; l'enregistrement du chrono qui l'atteint le fête.
+  function chronoTargetOf(circuit) {
+    var t = currentUserProfile && currentUserProfile.chronoTargets, v = t && t[circuit];
+    return typeof v === 'number' && v > 0 ? v : null;
+  }
+  function chronoTargetValueHtml(circuit, best) {
+    var t = chronoTargetOf(circuit);
+    var btn = '<button type="button" class="link-btn inline-link" data-chrono-target="' + escapeHtml(circuit) + '">' + (t === null ? L('Fixer', 'Set') : L('Modifier', 'Edit')) + '</button>';
+    if (t === null) return btn;
+    var state = best === null ? '' : (best <= t ? ' · <span class="record-chip">' + L('Atteint', 'Reached') + '</span>'
+      : ' · <span class="target-gap">' + L('encore ', '') + formatGap(best - t) + L('', ' to go') + '</span>');
+    return '<strong>' + formatTime(t) + '</strong>' + state + ' ' + btn;
+  }
+  function saveChronoTarget(circuit, secs) {
+    var uid = auth.currentUser && auth.currentUser.uid;
+    if (!uid || !currentUserProfile) return;
+    var t = Object.assign({}, currentUserProfile.chronoTargets || {});
+    if (secs) t[circuit] = Math.round(secs * 1000) / 1000; else delete t[circuit];
+    currentUserProfile.chronoTargets = t;
+    renderRoot();
+    db.collection('users').doc(uid).update({ chronoTargets: t }).catch(function () { showToast(L('Objectif non enregistré.', 'Target not saved.'), 'error'); });
+  }
+  function openChronoTargetSheet(circuit) {
+    var t = chronoTargetOf(circuit);
+    openMiniSheet('<h2 class="section-title">' + L('Objectif · ', 'Target · ') + escapeHtml(circuit) + '</h2>' +
+      '<input type="text" id="chrono-target-input" inputmode="decimal" autocomplete="off" placeholder="1:42.000" value="' + (t !== null ? escapeHtml(formatTimePlain(t)) : '') + '">' +
+      '<div class="chrono-target-actions"><button type="button" class="primary" data-ct-save>' + L('Enregistrer', 'Save') + '</button>' +
+      (t !== null ? '<button type="button" class="ghost" data-ct-del>' + L('Supprimer', 'Delete') + '</button>' : '') + '</div>');
+    var sheet = document.getElementById('mini-sheet'); if (!sheet) return;
+    var input = sheet.querySelector('#chrono-target-input');
+    var save = function () {
+      var v = parseTime(input.value);
+      if (v === null || v < 10) { showToast(L('Temps invalide (ex. 1:42.000).', 'Invalid time (e.g. 1:42.000).')); return; }
+      sheet.remove(); saveChronoTarget(circuit, v);
+    };
+    sheet.querySelector('[data-ct-save]').addEventListener('click', save);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') save(); });
+    var del = sheet.querySelector('[data-ct-del]');
+    if (del) del.addEventListener('click', function () { sheet.remove(); saveChronoTarget(circuit, null); });
+    setTimeout(function () { try { input.focus(); } catch (e) {} }, 50);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-chrono-target]'); if (!b) return;
+    openChronoTargetSheet(b.getAttribute('data-chrono-target'));
+  });
+  // Après un chrono à moi : true (et un message) s'il atteint l'objectif
+  // pour la première fois.
+  function chronoTargetReachedToast(circuit, prevBest, newBest) {
+    var t = chronoTargetOf(circuit);
+    if (t === null || newBest > t || (prevBest !== null && prevBest <= t)) return false;
+    showToast(L('Objectif atteint à ', 'Target reached at ') + circuit + ' : ' + formatTime(newBest) + ' !', 'success');
+    return true;
+  }
   // circuit: explicit now (EN PISTE's own current/next event circuit) --
   // no longer tied to Chronos' selectedCircuit since this card lives in
   // EN PISTE instead (see renderPlanningTab).
@@ -10168,6 +10223,7 @@
       mine.forEach(function (s) { if (!myBestS || sessionBest(s) < sessionBest(myBestS)) myBestS = s; });
       var myDays = {}; mine.forEach(function (s) { myDays[s.date] = true; });
       html += infoRow('Mon record', myBestS ? '<strong>' + formatTime(sessionBest(myBestS)) + '</strong> (' + escapeHtml(formatDate(myBestS.date)) + ')' : 'Pas encore de chrono');
+      html += infoRow(L('Objectif', 'Target'), chronoTargetValueHtml(selectedCircuit, riderCircuitBest(meName, selectedCircuit)));
 
       html += infoRow('Mes roulages ici', String(Object.keys(myDays).length));
     }
@@ -13024,13 +13080,57 @@
       (isAndroid ? '<button type="button" class="cal-choice cal-native" data-cal-native><strong>' + L('Agenda du téléphone', 'Phone calendar') + '</strong><span class="help-text">' + L('L\'appli agenda installée (Samsung, Google…)', 'Your installed calendar app (Samsung, Google…)') + '</span></button>' : '') +
       opt(links.google, 'Google Agenda', L('Android, PC', 'Android, PC')) +
       opt(links.outlook, 'Outlook', L('Outlook, Hotmail', 'Outlook, Hotmail')) +
-      '<button type="button" class="cal-choice" data-cal-ics="' + escapeHtml(ev.id) + '"><strong>' + L('Fichier agenda (.ics)', 'Calendar file (.ics)') + '</strong><span class="help-text">' + L('iPhone, Mac, autres agendas · avec tes sessions', 'iPhone, Mac, other calendars · with your sessions') + '</span></button></div>');
+      '<button type="button" class="cal-choice" data-cal-ics="' + escapeHtml(ev.id) + '"><strong>' + L('Fichier agenda (.ics)', 'Calendar file (.ics)') + '</strong><span class="help-text">' + L('iPhone, Mac, autres agendas · avec tes sessions', 'iPhone, Mac, other calendars · with your sessions') + '</span></button>' +
+      (auth && auth.currentUser ? '<button type="button" class="cal-choice cal-sub" data-cal-sub><strong>' + L('Abonnement', 'Subscribe') + '</strong><span class="help-text">' + L('Tous mes roulages, toujours à jour', 'All my trackdays, always up to date') + '</span></button>' : '') + '</div>');
     var sheet = document.getElementById('mini-sheet');
+    var sub = sheet && sheet.querySelector('[data-cal-sub]');
+    if (sub) sub.addEventListener('click', function () { openCalendarSubscribe(); });
     var b = sheet && sheet.querySelector('[data-cal-ics]');
     if (b) b.addEventListener('click', function () { downloadEventIcs(ev); });
     // Lien intent: (refusé dans un href par sanitizeLinks) : ouvert par le code.
     var nat = sheet && sheet.querySelector('[data-cal-native]');
     if (nat) nat.addEventListener('click', function () { window.location.href = links.android; });
+  }
+  // ---- Abonnement agenda : un lien secret (userPrivate.calToken) que
+  // l'agenda relit tout seul ; la fonction « agenda » y sert tous les
+  // roulages où je suis inscrit, avec mes sessions. Nouveau lien = l'ancien
+  // ne marche plus.
+  var CAL_FEED_BASE = 'https://europe-west1-carnetpiste.cloudfunctions.net/agenda/';
+  var calToken = null;
+  function newCalToken() {
+    var a = new Uint8Array(24); (window.crypto || window.msCrypto).getRandomValues(a);
+    return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function ensureCalToken(renew) {
+    if (!auth || !auth.currentUser) return Promise.reject(new Error('auth'));
+    var ref = db.collection('userPrivate').doc(auth.currentUser.uid);
+    if (calToken && !renew) return Promise.resolve(calToken);
+    return (renew ? Promise.resolve(null) : ref.get().then(function (d) { return d.exists ? d.data().calToken : null; })).then(function (t) {
+      if (t) return (calToken = t);
+      t = newCalToken();
+      return ref.set({ calToken: t }, { merge: true }).then(function () { return (calToken = t); });
+    });
+  }
+  function openCalendarSubscribe() {
+    ensureCalToken().then(function (t) {
+      var url = CAL_FEED_BASE + t + '.ics', web = url.replace(/^https:/, 'webcal:');
+      var btn = function (k, label) { return '<button type="button" class="cal-choice" data-calsub="' + k + '"><strong>' + label + '</strong></button>'; };
+      openMiniSheet('<h2 class="section-title">' + L('Abonnement', 'Subscribe') + '</h2><div class="cal-choices">' +
+        btn('google', 'Google Agenda') + btn('apple', L('iPhone, Mac', 'iPhone, Mac')) + btn('outlook', 'Outlook') +
+        btn('copy', L('Copier', 'Copy')) + btn('renew', L('Réinitialiser', 'Reset')) + '</div>');
+      var sheet = document.getElementById('mini-sheet');
+      if (!sheet) return;
+      sheet.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-calsub]'); if (!b) return;
+        var k = b.getAttribute('data-calsub');
+        if (k === 'google') window.open('https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(web), '_blank', 'noopener');
+        else if (k === 'outlook') window.open('https://outlook.live.com/calendar/0/addfromweb?url=' + encodeURIComponent(url) + '&name=Pitbook', '_blank', 'noopener');
+        else if (k === 'apple') window.location.href = web;
+        else if (k === 'copy') copyText(url).then(function (ok) { showToast(ok ? L('Lien copié.', 'Link copied.') : url, ok ? 'success' : 'sticky'); });
+        else if (k === 'renew') ensureCalToken(true).then(function () { sheet.remove(); openCalendarSubscribe(); showToast(L('Nouveau lien : l\'ancien ne marche plus.', 'New link: the old one no longer works.'), 'success'); })
+          .catch(function () { showToast(L('Impossible de changer le lien.', 'Could not change the link.'), 'error'); });
+      });
+    }).catch(function () { showToast(L('Impossible de créer le lien.', 'Could not create the link.'), 'error'); });
   }
   function downloadEventIcs(ev) {
     var text = buildEventIcs(ev);
@@ -34756,7 +34856,7 @@
     var saved = persist(prevState);
     var best = Math.min.apply(null, added.map(sessionBest)), bestS = added.filter(function (x) { return sessionBest(x) === best; })[0];
     if (!isWetSession(bestS) && (previousBest === null || best < previousBest)) {
-      showToast(tr('new_personal_record_prefix') + circuit + ' : ' + formatTime(best) + tr('exclaim_suffix'), 'success');
+      if (!(isMe && chronoTargetReachedToast(circuit, previousBest, best))) showToast(tr('new_personal_record_prefix') + circuit + ' : ' + formatTime(best) + tr('exclaim_suffix'), 'success');
       if (previousBest !== null && isMe) saved.then(function (ok) { if (ok !== false) writeFeedEvent('record', { circuit: circuit, time: best, sessionId: bestS.id }); });
     } else {
       showToast(plural(added.length, L('session enregistrée', 'session saved'), L('sessions enregistrées', 'sessions saved')), 'success');
@@ -35384,7 +35484,7 @@
 
     var newBest = sessionBest(session);
     if (!isWetSession(session) && (previousBest === null || newBest < previousBest)) {
-      showToast(tr('new_personal_record_prefix') + circuit + ' : ' + formatTime(newBest) + tr('exclaim_suffix'), 'success');
+      if (!(rider === (currentUserProfile && currentUserProfile.name) && chronoTargetReachedToast(circuit, previousBest, newBest))) showToast(tr('new_personal_record_prefix') + circuit + ' : ' + formatTime(newBest) + tr('exclaim_suffix'), 'success');
       // Après l'enregistrement du chrono : les règles vérifient qu'il existe.
       if (previousBest !== null && rider === (currentUserProfile && currentUserProfile.name)) saved.then(function (ok) { if (ok !== false) writeFeedEvent('record', { circuit: circuit, time: newBest, sessionId: session.id }); });
     } else {
@@ -35712,7 +35812,7 @@
   // prêt (fonction pas déployée, règles pas publiées), on lit tout, comme avant.
   // userLightOf : identique dans functions/index.js.
   var DIR_SHARDS = 8;
-  var DIR_SKIP = { photoURL: 1, lastSeen: 1, loginStreak: 1, notifSeenAt: 1, tutorialSeen: 1 };
+  var DIR_SKIP = { photoURL: 1, lastSeen: 1, loginStreak: 1, notifSeenAt: 1, tutorialSeen: 1, chronoTargets: 1 };
   function dirShardOf(uid) { var h = 0; for (var i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0; return 's' + (h % DIR_SHARDS); }
   function userLightOf(d) {
     var o = {};

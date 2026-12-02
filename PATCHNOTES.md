@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 2 décembre 2026 · chrono cible et abonnement agenda
+
+- Chrono cible : sur la fiche d'un circuit (Infos), « Objectif » pour fixer le temps à battre. L'écart restant s'affiche, « Atteint » quand ton record le bat, et l'enregistrement du chrono qui l'atteint le fête.
+- Abonnement agenda : dans « Ajouter à mon agenda », « Abonnement » donne un lien à ajouter une fois dans Google Agenda, l'agenda de l'iPhone ou du Mac, ou Outlook. Tous tes roulages et tes sessions s'y mettent à jour tout seuls. « Réinitialiser » coupe l'ancien lien.
+
 ## 2 décembre 2026 · App Check
 
 - Protection anti-robots : la bonne clé de site Fraud Defense est utilisée (l'ancienne était refusée, aucune requête n'était vérifiée).

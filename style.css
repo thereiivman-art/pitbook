@@ -6407,3 +6407,9 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .sf-row .td-cat { margin: 0; }
 .sf-row .sf-chips { margin: 0; min-width: 0; flex: 1 1 auto; }
 .sf-row .td-cat button { padding: 0.3rem 0.75rem; font-size: 0.82rem; }
+
+/* Chrono cible (fiche circuit) */
+#chrono-target-input { width: 100%; font-family: "Barlow Condensed", sans-serif; font-size: 1.6rem; font-weight: 700; text-align: center; margin: 0.4rem 0 0.8rem; }
+.chrono-target-actions { display: flex; gap: 0.5rem; }
+.chrono-target-actions button { flex: 1; }
+.target-gap { color: var(--accent, #c8261f); font-weight: 600; }
