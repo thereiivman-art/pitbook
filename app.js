@@ -29954,12 +29954,37 @@
     if (!isAdmin() && !isLeaderOfTeam(t.id) && isHeldTeam(t)) h += myClaim
       ? '<button type="button" class="ghost" disabled>' + L('Réclamé', 'Claimed') + '</button>'
       : '<button type="button" class="ghost" data-action="team-claim" data-team="' + escapeHtml(t.id) + '">' + L('Réclamer', 'Claim') + '</button>';
+    // Team PRO : son responsable copie le calendrier de ses roulages ouverts pour son propre site.
+    if (t.teamPro && (isLeaderOfTeam(t.id) || isAdmin())) h += '<button type="button" class="ghost" data-team-embed="' + escapeHtml(t.id) + '">' + L('Intégrer', 'Embed') + '</button>';
     h += '<button type="button" class="team-icon-btn" data-action="share-team" data-team="' + escapeHtml(t.id) + '" aria-label="' + escapeHtml(L('Partager', 'Share')) + '" title="' + escapeHtml(L('Partager', 'Share')) + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg></button>';
     return '<div class="outing-actions team-actions">' + h + '</div>';
   }
   // A team's public fiche, for someone who isn't a member: identity,
   // counters, actions, links, partners and its public roulages. The feed,
   // members and private roulages stay for members only.
+  // ---- Calendrier à intégrer : la fonction « calendrier » sert une petite
+  // page (iframe) avec les prochains roulages ouverts à tous du team.
+  var CAL_EMBED_BASE = 'https://europe-west1-carnetpiste.cloudfunctions.net/calendrier/';
+  function teamEmbedCode(teamId) {
+    var url = CAL_EMBED_BASE + encodeURIComponent(teamId) + (currentLang() === 'en' ? '?lang=en' : '');
+    return '<iframe src="' + url + '" title="' + L('Prochains roulages', 'Upcoming trackdays') + '" width="100%" height="420" style="border:0;border-radius:12px;max-width:560px" loading="lazy"></iframe>';
+  }
+  function openTeamEmbedSheet(teamId) {
+    var code = teamEmbedCode(teamId);
+    openMiniSheet('<h2 class="section-title">' + L('Intégrer', 'Embed') + '</h2>' +
+      '<textarea class="embed-code" readonly rows="4">' + escapeHtml(code) + '</textarea>' +
+      '<div class="chrono-target-actions"><button type="button" class="primary" data-embed-copy>' + L('Copier', 'Copy') + '</button>' +
+      '<button type="button" class="ghost" data-embed-preview>' + L('Aperçu', 'Preview') + '</button></div>');
+    var sheet = document.getElementById('mini-sheet'); if (!sheet) return;
+    sheet.querySelector('[data-embed-copy]').addEventListener('click', function () {
+      copyText(code).then(function (ok) { if (!ok) { var ta = sheet.querySelector('.embed-code'); ta.focus(); ta.select(); } showToast(ok ? L('Code copié.', 'Code copied.') : L('Sélectionne le code et copie-le.', 'Select the code and copy it.'), ok ? 'success' : ''); });
+    });
+    sheet.querySelector('[data-embed-preview]').addEventListener('click', function () { window.open(CAL_EMBED_BASE + encodeURIComponent(teamId) + (currentLang() === 'en' ? '?lang=en' : ''), '_blank', 'noopener'); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-team-embed]'); if (!b) return;
+    e.preventDefault(); openTeamEmbedSheet(b.getAttribute('data-team-embed'));
+  });
   function renderTeamPublicCard(t, me) {
     var pLook = teamLookFor(t);
     if (pLook) {

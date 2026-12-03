@@ -6419,3 +6419,6 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .maint-badge { background: var(--accent, #c8261f); color: #fff; }
 .maint-is-due .tg-bar i { background: var(--accent, #c8261f); }
 .maint-due { padding: 0.6rem 0.8rem; margin-bottom: 0.7rem; border-left: 3px solid var(--accent, #c8261f); background: var(--surface); border-radius: 8px; }
+
+/* Calendrier à intégrer (team PRO) */
+.embed-code { width: 100%; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; padding: 0.6rem; border-radius: 10px; margin: 0.4rem 0 0.8rem; resize: none; }

@@ -831,3 +831,112 @@ exports.waitlistSpotFreed = mailFn.firestore.document('events/{id}').onUpdate(as
   }
   return null;
 });
+
+// ---- Nouveau roulage d'un Team PRO ----
+// Ses abonnés (roulage ouvert ou réservé aux abonnés) ou ses adhérents
+// (roulage réservé aux adhérents) sont prévenus, sauf s'ils ont décoché
+// Réglages › « Nouveau roulage organisé par un Team PRO… »
+// (users.notifyProOutings === false). Roulage réservé aux membres, passé,
+// ou team non PRO : rien. Anti-rafale : une notification par team toutes
+// les 6 h au plus (un import de dates ne fait pas sonner 30 fois), même tag
+// pour qu'une nouvelle remplace la précédente.
+function frDay(d, lang) {
+  const x = new Date(String(d) + 'T12:00:00Z'), sameYear = String(d).slice(0, 4) === parisDay().slice(0, 4);
+  const out = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: sameYear ? undefined : 'numeric', timeZone: 'UTC' }).format(x);
+  return lang === 'en' ? out : out.replace(/^1 /, '1er ');
+}
+exports.pushNewTeamEvent = fn.firestore.document('events/{id}').onCreate(async (snap, ctx) => {
+  const e = snap.data() || {};
+  if (!e.teamId || !e.dateStart || (e.dateEnd || e.dateStart) < parisDay()) return null;
+  const aud = e.aud || 'pub';
+  if (aud === 'membre') return null;
+  const t = await db.collection('teams').doc(e.teamId).get();
+  if (!t.exists || !t.data().teamPro) return null;
+  const team = t.data();
+  const thr = db.collection('notifyThrottle').doc('newev__' + e.teamId), now = Date.now();
+  const go = await db.runTransaction(async (tx) => {
+    const d = await tx.get(thr);
+    if (d.exists && now - (d.data().at || 0) < 6 * 3600 * 1000) return false;
+    tx.set(thr, { at: now });
+    return true;
+  });
+  if (!go) return null;
+  const fs = await db.collection('follows').where('followee', '==', e.teamId).where('followeeType', '==', 'team').limit(1000).get();
+  const subs = fs.docs.map((d) => d.data()).filter((f) => aud !== 'adherent' || f.tier === 'adherent');
+  const uids = [...new Set(await Promise.all(subs.map((f) => f.followerUid || uidByName(f.follower))))].filter(Boolean).slice(0, 500);
+  let sent = 0;
+  for (let i = 0; i < uids.length; i += 50) {
+    const chunk = uids.slice(i, i + 50);
+    const users = await db.getAll(...chunk.map((u) => db.collection('users').doc(u)));
+    await Promise.all(users.map(async (u) => {
+      if (!u.exists || u.data().notifyProOutings === false) return;
+      const r = await sendTo(u.id, 'roulages', (lang) => ({
+        title: team.name || 'Pitbook',
+        body: T(lang, 'Nouveau roulage : ', 'New trackday: ') + (e.circuit || '') + ', ' + frDay(e.dateStart, lang),
+        go: 'ev:' + ctx.params.id, tag: 'newev:' + e.teamId
+      }));
+      sent += (r && r.sent) ? 1 : 0;
+    }));
+  }
+  console.log('Nouveau roulage ' + ctx.params.id + ' : ' + sent + ' abonnés prévenus');
+  return null;
+});
+
+// ---- Calendrier à intégrer sur le site d'un organisateur ----
+// GET /calendrier/<teamId>?lang=fr|en : une petite page (pour une iframe)
+// avec les prochains roulages ouverts à tous (aud 'pub') du team, un lien
+// vers chacun sur Pitbook, « Réserver » quand le team a mis son lien de
+// réservation. Rien de réservé aux abonnés, adhérents ou membres. Mise en
+// cache 30 min (une lecture par visiteur serait trop chère).
+const CAL_MONTHS = { fr: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+function calRange(a, b, lang) {
+  const m = CAL_MONTHS[lang], er = (n) => (lang === 'fr' && n === 1 ? '1er' : String(n));
+  const da = er(+a.slice(8, 10)), db_ = er(+b.slice(8, 10)), ma = m[+a.slice(5, 7) - 1], mb = m[+b.slice(5, 7) - 1];
+  if (a === b) return da + ' ' + ma;
+  if (a.slice(0, 7) === b.slice(0, 7)) return da + '–' + db_ + ' ' + ma;
+  return da + ' ' + ma + ' – ' + db_ + ' ' + mb;
+}
+exports.calendrier = fn.https.onRequest(async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).send('');
+  const m = String(req.path || '').match(/([A-Za-z0-9_-]{1,80})\/?$/);
+  const lang = req.query.lang === 'en' ? 'en' : 'fr';
+  if (!m) return res.status(404).send('');
+  try {
+    const t = await db.collection('teams').doc(m[1]).get();
+    if (!t.exists) return res.status(404).send('');
+    const team = t.data(), today = parisDay();
+    const snap = await db.collection('events').where('teamId', '==', m[1]).get();
+    const evs = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))
+      .filter((e) => e.aud === 'pub' && e.dateStart && (e.dateEnd || e.dateStart) >= today)
+      .sort((a, b) => a.dateStart.localeCompare(b.dateStart)).slice(0, 12);
+    const L = (fr, en) => (lang === 'en' ? en : fr);
+    const teamUrl = 'https://pitbook.fr/?team=' + encodeURIComponent(m[1]);
+    const rows = evs.map((e) => {
+      const y = e.dateStart.slice(0, 4) !== today.slice(0, 4) ? ' ' + e.dateStart.slice(0, 4) : '';
+      return '<li><a class="ev" href="https://pitbook.fr/?roulage=' + encodeURIComponent(e.id) + '" target="_blank" rel="noopener">' +
+        '<span class="d">' + esc(calRange(e.dateStart, e.dateEnd || e.dateStart, lang) + y) + '</span>' +
+        '<span class="c">' + esc(e.circuit || '') + '</span></a>' +
+        (/^https?:\/\//.test(e.bookingUrl || '') ? '<a class="book" href="' + esc(e.bookingUrl) + '" target="_blank" rel="noopener">' + L('Réserver', 'Book') + '</a>' : '') + '</li>';
+    }).join('');
+    const html = '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>' + esc((team.name || 'Pitbook') + L(' · prochains roulages', ' · upcoming trackdays')) + '</title>' +
+      '<link rel="preconnect" href="https://fonts.gstatic.com"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">' +
+      '<style>*{box-sizing:border-box}body{margin:0;font:15px/1.35 Barlow,Arial,sans-serif;color:#14161a;background:#f4f3ef}' +
+      '.w{padding:14px 14px 10px}h1{font:italic 800 22px/1.1 "Barlow Condensed",Arial,sans-serif;text-transform:uppercase;margin:0 0 10px}' +
+      'ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:10px;background:#fff;border-radius:10px;margin:0 0 6px;padding:10px 12px}' +
+      '.ev{flex:1;display:flex;gap:12px;align-items:baseline;color:inherit;text-decoration:none;min-width:0}.d{font-weight:700;white-space:nowrap;min-width:5.5em}' +
+      '.c{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.book{background:#c8261f;color:#fff;font-weight:700;text-decoration:none;border-radius:8px;padding:6px 12px;font-size:14px}' +
+      '.e{color:#6a6e76;margin:4px 0 10px}.f{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px}.f a{color:#c8261f;font-weight:700;text-decoration:none}' +
+      '.f b{font-style:italic;font-weight:800;font-family:"Barlow Condensed",Arial,sans-serif;font-size:16px}</style></head><body><div class="w">' +
+      '<h1>' + L('Prochains roulages', 'Upcoming trackdays') + '</h1>' +
+      (rows ? '<ul>' + rows + '</ul>' : '<p class="e">' + L('Pas de date annoncée pour le moment.', 'No dates announced yet.') + '</p>') +
+      '<div class="f"><a href="' + teamUrl + '" target="_blank" rel="noopener">' + L('Suivre sur Pitbook', 'Follow on Pitbook') + '</a><b>Pitbook</b></div>' +
+      '</div></body></html>';
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.set('Cache-Control', 'public, max-age=1800, s-maxage=1800');
+    return res.status(200).send(html);
+  } catch (e) {
+    console.error('calendrier', e);
+    return res.status(500).send('');
+  }
+});

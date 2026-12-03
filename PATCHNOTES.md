@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 3 décembre 2026 · nouveaux roulages notifiés, calendrier à intégrer
+
+- Nouveau roulage d'un Team PRO : ses abonnés sont prévenus (ses adhérents seulement pour un roulage qui leur est réservé), comme le promettait le réglage « Nouveau roulage organisé par un Team PRO… », qui ne déclenchait encore rien. Une notification par team toutes les 6 h au plus.
+- Team PRO : bouton « Intégrer » pour son responsable. Il donne le code à coller sur le site de l'organisateur, qui y affiche ses prochains roulages ouverts à tous, avec « Réserver » et « Suivre sur Pitbook ».
+
 ## 3 décembre 2026 · météo du lendemain, liste d'attente, carnet d'entretien
 
 - Rappel de la veille d'un roulage : la météo du circuit pour le lendemain (ciel, températures, risque de pluie).
