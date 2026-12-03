@@ -387,3 +387,9 @@ test('sauvegarde admin : tracés, propositions et vues lisibles, messages privé
   await assertFails(getDocs(collection(a, 'directMessages')));
   await assertFails(getDocs(collection(ctx('other'), 'circuitDrawings')));
 });
+
+test('liste d\'attente : la demande porte sa date (ordre d\'attente), le Team Leader la met en attente', async () => {
+  await assertSucceeds(setDoc(doc(ctx('other'), 'eventJoinRequests/e1_Oto'), { eventId: 'e1', teamId: 't1', circuit: 'Mugello', from: 'Oto', status: 'pending', createdAt: 123 }));
+  await assertSucceeds(updateDoc(doc(ctx('lead'), 'eventJoinRequests/e1_Oto'), { status: 'waiting' }));
+  await assertFails(updateDoc(doc(ctx('lead'), 'eventJoinRequests/e1_Oto'), { createdAt: 1 }));
+});

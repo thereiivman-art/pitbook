@@ -6897,7 +6897,7 @@
     var adherentReqs = pendingAdherentRequests();
     var rows = '';
     (STATE.eventDecisions || []).forEach(function (d) {
-      var txt = { accepted: L('Ta demande est acceptée : tu es inscrit.', 'Your request is accepted: you\'re in.'), waiting: L('Ta demande est en attente.', 'Your request is on hold.'), refused: L('Ta demande est refusée.', 'Your request was declined.'), removed: L('L\'organisateur t\'a retiré de la liste des inscrits.', 'The organiser removed you from the rider list.'), cancelled: L('L\'organisateur a annulé ce roulage.', 'The organiser cancelled this trackday.') }[d.decision] || '';
+      var txt = { accepted: L('Ta demande est acceptée : tu es inscrit.', 'Your request is accepted: you\'re in.'), waiting: L('Tu es sur liste d\'attente : tu seras prévenu si une place se libère.', 'You\'re on the waiting list: you\'ll be told if a spot opens up.'), refused: L('Ta demande est refusée.', 'Your request was declined.'), removed: L('L\'organisateur t\'a retiré de la liste des inscrits.', 'The organiser removed you from the rider list.'), cancelled: L('L\'organisateur a annulé ce roulage.', 'The organiser cancelled this trackday.') }[d.decision] || '';
       rows += '<div class="friend-row"><div class="friend-row-main"><span class="friend-name-plain">' + escapeHtml(L('Roulage ', 'Trackday ') + (d.circuit || '')) + (d.dateStart ? ' · ' + escapeHtml(formatDateShortYear(d.dateStart)) : '') + '</span>' +
         '<span class="help-text">' + txt + '</span></div><div class="friend-row-actions"><button type="button" class="ghost" data-decision-ok="' + escapeHtml(d.id) + '">OK</button></div></div>';
     });
@@ -11513,6 +11513,7 @@
   }
   var mySetups = null; // null = pas encore chargé
   var myPadSets = null; // plaquettes de frein (avant / arrière), même document privé
+  var myMaint = null; // carnet d'entretien (vidange, chaîne…), même document privé
   var myTyreSets = null; // trains de pneus, même document privé (voir plus bas)
   var myBudget = null; // budget des roulages, même document privé (voir renderBudgetTab)
   var myBudgetExtras = null; // { '2027': [{id, label, amount}] } : dépenses hors roulage
@@ -11541,6 +11542,7 @@
     mySetups = {};
     myTyreSets = [];
     myPadSets = [];
+    myMaint = [];
     myBudget = {};
     myBudgetExtras = {};
     myPressures = [];
@@ -11551,6 +11553,7 @@
       mySetups = (doc.exists && doc.data().setups) || {};
       myTyreSets = (doc.exists && doc.data().tyreSets) || [];
       myPadSets = (doc.exists && doc.data().padSets) || [];
+      myMaint = (doc.exists && doc.data().maintenance) || [];
       myBudget = (doc.exists && doc.data().budget) || {};
       myBudgetExtras = (doc.exists && doc.data().budgetExtras) || {};
       myPressures = (doc.exists && doc.data().pressures) || [];
@@ -12197,6 +12200,98 @@
     var id = d.getAttribute('data-pad-del');
     myPadSets = (myPadSets || []).filter(function (x) { return x.id !== id; });
     savePadSets(L('Retirées.', 'Removed.'));
+  });
+  // ---- Carnet d'entretien : vidange, chaîne, filtre, liquide de frein,
+  // révision, autre. Chaque entrée : fait le (date), et si le pilote le
+  // veut, « à refaire tous les N jours de piste ». Les jours de piste
+  // viennent de ses chronos depuis cette date (comme les pneus). Seuil
+  // atteint : « À prévoir » ici et dans Ma prépa. Aucune valeur proposée.
+  // userPrivate/{uid}.maintenance = [{ id, kind, label, date, every, at }].
+  function maintKinds() { return [['vidange', L('Vidange', 'Oil change')], ['chaine', L('Chaîne', 'Chain')], ['filtre', L('Filtre à air', 'Air filter')],
+    ['liquide', L('Liquide de frein', 'Brake fluid')], ['revision', L('Révision', 'Service')], ['autre', L('Autre', 'Other')]]; }
+  function maintKindLabel(k) { var f = maintKinds().filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : k; }
+  function maintKeyOf(m) { return m.kind === 'autre' ? 'autre:' + String(m.label || '').toLowerCase() : m.kind; }
+  function maintTitle(m) { return m.kind === 'autre' ? (m.label || maintKindLabel('autre')) : maintKindLabel(m.kind); }
+  // La dernière entrée de chaque élément, avec ce qui a été fait depuis.
+  function maintCurrent() {
+    var last = {};
+    (myMaint || []).forEach(function (m) { var k = maintKeyOf(m), c = last[k]; if (!c || m.date > c.date || (m.date === c.date && m.at > c.at)) last[k] = m; });
+    return Object.keys(last).map(function (k) {
+      var m = last[k], u = tyreSetUsage({ since: m.date }, null), every = Number(m.every) || 0;
+      return { m: m, u: u, every: every, due: every > 0 && u.days >= every };
+    }).sort(function (a, b) { return (b.due - a.due) || a.m.date.localeCompare(b.m.date); });
+  }
+  function maintDueList() { return myMaint ? maintCurrent().filter(function (r) { return r.due; }) : []; }
+  function maintenanceDueHtml() {
+    ensureSetupsLoaded();
+    var due = maintDueList();
+    if (!due.length) return '';
+    return '<div class="maint-due"><strong>' + L('Entretien à prévoir', 'Service due') + '</strong> ' + escapeHtml(due.map(function (r) { return maintTitle(r.m); }).join(', ')) +
+      ' <button type="button" class="link-btn inline-link" data-moi-go="entretien">' + L('Voir', 'See') + '</button></div>';
+  }
+  function renderGarageMaintenance() {
+    ensureSetupsLoaded();
+    if (myMaint === null) return '<div class="card help-text">' + tr('loading') + '</div>';
+    var rows = maintCurrent();
+    var many = function (n) { return currentLang() === 'en' ? n !== 1 : n > 1; };
+    var daysTxt = function (n) { return n + (many(n) ? L(' jours de piste', ' track days') : L(' jour de piste', ' track day')); };
+    return '<div class="card tyre-gauges maint-card"><div class="pad-head"><h2 class="section-title">' + L('Entretien', 'Service') + '</h2>' +
+      '<button type="button" class="primary" data-maint-new>' + L('Ajouter', 'Add') + '</button></div>' +
+      (rows.length ? rows.map(function (r) {
+        var d = r.u.days || 0, pct = r.every ? Math.max(4, Math.min(100, Math.round(d * 100 / r.every))) : 0;
+        var info = L('fait le ', 'done on ') + formatDate(r.m.date) + ' · ' + daysTxt(d) + L(' depuis', ' since') + (r.u.km ? ' · ≈ ' + fmtDist(r.u.km) : '') +
+          (r.every ? ' · ' + (r.every === 1 ? L('à chaque jour de piste', 'every track day') : L('tous les ', 'every ') + daysTxt(r.every)) : '');
+        return '<div class="tyre-gauge' + (r.due ? ' maint-is-due' : '') + '"><div class="tg-head"><strong>' + escapeHtml(maintTitle(r.m)) +
+          (r.due ? ' <span class="tg-badge maint-badge">' + L('À prévoir', 'Due') + '</span>' : '') + '</strong>' +
+          '<span class="maint-actions"><button type="button" class="link-btn" data-maint-done="' + escapeHtml(r.m.id) + '">' + L('Fait', 'Done') + '</button>' +
+          '<button type="button" class="link-btn" data-maint-del="' + escapeHtml(r.m.id) + '">' + L('Retirer', 'Remove') + '</button></span></div>' +
+          (r.every ? '<div class="tg-bar"><i style="width:' + pct + '%"></i></div>' : '') +
+          '<div class="help-text">' + escapeHtml(info) + '</div></div>';
+      }).join('') : '<div class="help-text">' + L('Rien de noté.', 'Nothing logged.') + '</div>') + '</div>';
+  }
+  function saveMaint(msg) {
+    renderRoot();
+    db.collection('userPrivate').doc(auth.currentUser.uid).set({ maintenance: myMaint }, { mergeFields: ['maintenance'] }).then(function () { if (msg) showToast(msg, 'success'); })
+      .catch(function (err) { showToast(L('Non enregistré : ', 'Not saved: ') + ((err && err.message) || err)); });
+  }
+  function openMaintSheet(prev) {
+    if (!auth.currentUser) return;
+    var kind = prev ? prev.kind : 'vidange';
+    var ov = openMiniSheet('<h2 class="section-title">' + (prev ? escapeHtml(maintTitle(prev)) : L('Entretien', 'Service')) + '</h2>' +
+      (prev ? '' : '<label class="setup-field"><span>' + L('Quoi', 'What') + '</span><select id="maint-kind">' + maintKinds().map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === kind ? ' selected' : '') + '>' + escapeHtml(k[1]) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="setup-field maint-label" hidden><span>' + L('Nom', 'Name') + '</span><input type="text" id="maint-label" maxlength="60"></label>') +
+      '<label class="setup-field"><span>' + L('Fait le', 'Done on') + '</span><input type="date" id="maint-date" value="' + dateKey(new Date()) + '"></label>' +
+      '<label class="setup-field"><span>' + L('À refaire tous les … jours de piste', 'Redo every … track days') + '</span><input type="number" id="maint-every" inputmode="numeric" min="1" max="200" step="1" value="' + (prev && prev.every ? escapeHtml(String(prev.every)) : '') + '"></label>' +
+      '<div class="mini-sheet-choices"><button type="button" class="primary" data-maint-save>' + tr('save') + '</button><button type="button" class="link-btn" data-mini-close>' + tr('cancel') + '</button></div>');
+    var sel = ov.querySelector('#maint-kind'), lab = ov.querySelector('.maint-label');
+    if (sel) sel.addEventListener('change', function () {
+      lab.hidden = sel.value !== 'autre';
+      var last = maintCurrent().filter(function (r) { return r.m.kind === sel.value && sel.value !== 'autre'; })[0];
+      ov.querySelector('#maint-every').value = last && last.every ? last.every : '';
+    });
+    ov.querySelector('[data-maint-save]').addEventListener('click', function () {
+      var k = prev ? prev.kind : sel.value, label = prev ? (prev.label || '') : (ov.querySelector('#maint-label').value || '').trim().slice(0, 60);
+      if (k === 'autre' && !label) { showToast(L('Indique le nom.', 'Enter the name.')); return; }
+      var every = Math.round(Number(ov.querySelector('#maint-every').value));
+      var m = { id: genId(), kind: k, date: ov.querySelector('#maint-date').value || dateKey(new Date()), at: Date.now() };
+      if (label) m.label = label;
+      if (every >= 1 && every <= 200) m.every = every;
+      ov.remove();
+      myMaint = (myMaint || []).concat([m]).slice(-100);
+      saveMaint(L('Entretien noté.', 'Service logged.'));
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-maint-new],[data-maint-done],[data-maint-del],[data-moi-go]'); if (!t) return;
+    if (t.hasAttribute('data-moi-go')) { e.preventDefault(); pillState.moi = t.getAttribute('data-moi-go'); activeView = 'stats'; outingView = null; personView = null; renderRoot(); window.scrollTo(0, 0); return; }
+    e.preventDefault();
+    if (t.hasAttribute('data-maint-new')) return openMaintSheet(null);
+    var id = t.getAttribute('data-maint-done') || t.getAttribute('data-maint-del');
+    var m = (myMaint || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    if (t.hasAttribute('data-maint-done')) return openMaintSheet(m);
+    if (!window.confirm(L('Retirer cette entrée ?', 'Remove this entry?'))) return;
+    myMaint = myMaint.filter(function (x) { return x.id !== id; });
+    saveMaint(L('Retirée.', 'Removed.'));
   });
   function renderGarageTyres() {
     ensureSetupsLoaded();
@@ -14514,7 +14609,7 @@
   function renderMoiTab() {
     var rider = !meIsNonRider();
     // Mon garage : Véhicules, Pneus, Budget (Perfs est dans Ma page).
-    var pills = rider ? [['garage', L('Véhicules', 'Vehicles')], ['pneus', L('Pneus', 'Tyres')], ['freins', L('Freins', 'Brakes')], ['budget', 'Budget']] : [['budget', 'Budget']];
+    var pills = rider ? [['garage', L('Véhicules', 'Vehicles')], ['pneus', L('Pneus', 'Tyres')], ['freins', L('Freins', 'Brakes')], ['entretien', L('Entretien', 'Service')], ['budget', 'Budget']] : [['budget', 'Budget']];
     // Liens d'avant (notifications : podium, trophées ; ancienne pastille Budget).
     if (pillState.stats === 'budget') { pillState.moi = 'budget'; pillState.stats = 'records'; }
     if (pillState.stats === 'podium' || pillState.stats === 'trophees') { pillState.moi = 'stats'; moiScrollTo = pillState.stats; pillState.stats = 'records'; }
@@ -14523,6 +14618,7 @@
     if (pillState.moi === 'budget') return html + renderBudgetTab();
     if (pillState.moi === 'pneus') return html + renderGarageTyres();
     if (pillState.moi === 'freins') return html + renderGarageBrakes();
+    if (pillState.moi === 'entretien') return html + renderGarageMaintenance();
     return html;
   }
   // Perfs (records détaillés, podium) : dans Ma page › Perfs.
@@ -17403,7 +17499,7 @@
     var ev = (STATE.events || []).filter(function (e) { return e.id === eventId; })[0];
     if (!me || !ev) return;
     db.collection('eventJoinRequests').doc(eventId + '_' + me.name).set({
-      eventId: eventId, teamId: ev.teamId, circuit: ev.circuit, from: me.name, status: 'pending'
+      eventId: eventId, teamId: ev.teamId, circuit: ev.circuit, from: me.name, status: 'pending', createdAt: Date.now()
     }).then(function () {
       showToast(tr('request_sent_plain'), 'success');
       setTimeout(function () { maybePushNudgeSheet('request'); }, 900);
@@ -17885,7 +17981,7 @@
       var goHtml = vis === 'ouvert'
         ? '<button type="button" class="' + (ev.bookingUrl ? 'ghost' : 'primary') + '" data-action="event-join-ouvert" data-id="' + escapeHtml(ev.id) + '">J\'y vais</button>'
         : (myRequest
-          ? '<span class="help-text">' + (myRequest.status === 'waiting' ? L('Mis en attente par l\'organisateur', 'Put on hold by the organiser') : L('En attente du team', 'Waiting for the team')) + '</span>'
+          ? '<span class="help-text">' + (myRequest.status === 'waiting' ? L('Liste d\'attente : tu seras prévenu si une place se libère', 'Waiting list: you\'ll be told if a spot opens up') : L('En attente du team', 'Waiting for the team')) + '</span>'
           : '<button type="button" class="ghost" data-action="event-join-request" data-id="' + escapeHtml(ev.id) + '" title="Te signale au team sur Pitbook – ne réserve ni ne paie rien.">J\'y vais</button>');
       var actionHtml = (ev.bookingUrl ? '<button type="button" class="primary" data-action="open-external-url" data-url="' + escapeHtml(ev.bookingUrl) + '">' + tr('book_register') + '</button> ' : '') + goHtml;
       // The Team leads here (avatar, name, ✓ badge) rather than a bare
@@ -20611,7 +20707,7 @@
       ['objectif', 'Objectif', flatSections(renderChronoGoalsCard(ev.circuit, true))],
       // Ma moto : mes pressions sur ce circuit d'abord, puis les autres, et
       // mes pneus (train en place et précédents). Pas pour un accompagnant.
-      ['moto', L('Ma moto', 'My bike'), meCompanionOn(ev) ? '' : renderTyresPanel(ev.circuit)],
+      ['moto', L('Ma moto', 'My bike'), meCompanionOn(ev) ? '' : maintenanceDueHtml() + renderTyresPanel(ev.circuit)],
       ['reperes', 'Repères', flatSections(renderTrackNotesReminder(ev.circuit))],
       ['amis', 'Amis', flatSections(renderFriendsGroupSection(ev))]
     ];
@@ -28696,6 +28792,9 @@
     var canEdit = !!(ev.teamId && canManageTeam(ev.teamId));
     var orgTeam = teamById(ev.teamId) || team;
     var reqs = (STATE.eventJoinRequests || []).filter(function (r) { return (r.status === 'pending' || r.status === 'waiting') && r.eventId === ev.id; });
+    // Liste d'attente dans l'ordre des demandes : le 1er est prévenu quand une place se libère.
+    reqs.sort(function (x, y) { return (x.status === 'waiting') - (y.status === 'waiting') || (x.createdAt || 0) - (y.createdAt || 0); });
+    var waitRank = {}, wn = 0; reqs.forEach(function (r) { if (r.status === 'waiting') waitRank[r.id] = ++wn; });
     var riders = ev.riders || [];
     var html = '<div class="card">';
     html += '<div class="section-title page-title-row"><button type="button" class="back-chevron" data-action="event-manage-close" aria-label="' + escapeHtml(tr('back_to_team') + orgTeam.name) + '">‹</button><span>' + escapeHtml(ev.circuit) + ' — ' + escapeHtml(formatEventRange(ev, true)) + '</span></div>';
@@ -28786,7 +28885,7 @@
     if (canEdit && reqs.length) {
       var reqRows = reqs.map(function (r) {
         var u = (STATE.usersByName || {})[r.from] || {};
-        return '<div class="friend-row"><div class="friend-row-main">' + avatarHtml(u, r.from) + personNameHtml(r.from) + badgesHtml(u) + (r.status === 'waiting' ? '<span class="help-text">' + L('en attente', 'on hold') + '</span>' : '') + '</div>' +
+        return '<div class="friend-row"><div class="friend-row-main">' + avatarHtml(u, r.from) + personNameHtml(r.from) + badgesHtml(u) + (r.status === 'waiting' ? '<span class="help-text">' + L('en attente · ' + (waitRank[r.id] === 1 ? '1er' : waitRank[r.id] + 'e'), 'on hold · #' + waitRank[r.id]) + '</span>' : '') + '</div>' +
           '<div class="friend-row-actions">' +
           '<button type="button" class="primary" data-action="event-join-request-accept" data-id="' + escapeHtml(r.id) + '">' + tr('accept_btn') + '</button>' +
           (r.status === 'waiting' ? '' : '<button type="button" class="ghost" data-action="event-join-request-wait" data-id="' + escapeHtml(r.id) + '">' + L('Attente', 'Hold') + '</button>') +

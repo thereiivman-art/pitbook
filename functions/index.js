@@ -469,7 +469,7 @@ exports.pushEventDecision = mailFn.firestore.document('eventDecisions/{id}').onC
   if (!d.toUid || d.toUid === d.fromUid) return;
   const msg = {
     accepted: ['Ta demande est acceptée : tu es inscrit.', 'Your request is accepted: you\'re in.'],
-    waiting: ['Ta demande est en attente.', 'Your request is on hold.'],
+    waiting: ['Tu es sur liste d\'attente : tu seras prévenu si une place se libère.', 'You\'re on the waiting list: you\'ll be told if a spot opens up.'],
     refused: ['Ta demande est refusée.', 'Your request was declined.'],
     removed: ['L\'organisateur t\'a retiré de la liste des inscrits.', 'The organiser removed you from the rider list.'],
     cancelled: ['L\'organisateur a annulé ce roulage.', 'The organiser cancelled this trackday.']
@@ -525,14 +525,53 @@ async function notifyOrMail(uid, type, build, mailBuild) {
 // ---- Rappel la veille d'un roulage, à 19 h (Paris) ----
 // « Demain : Mugello. Groupe B, 1re session à 9h30. » Le groupe vient du
 // roulage (riderGroups), les horaires du roulage ou du circuit.
+// Météo du lendemain sur le circuit (Open-Meteo, sans clé) : une ligne
+// courte dans le rappel. Coordonnées recopiées de app.js
+// (functions/circuit-coords.json, voir _banc-de-test/outils-coords.js).
+const CIRCUIT_COORDS = require('./circuit-coords.json');
+function coordsOf(circuit) {
+  const k = circuitKeyRaw(circuit);
+  const name = Object.keys(CIRCUIT_COORDS).find((n) => circuitKeyRaw(n) === k);
+  return name ? CIRCUIT_COORDS[name] : null;
+}
+function wmoText(c, lang) {
+  const t = (fr, en) => T(lang, fr, en);
+  if (c === 0) return t('Ensoleillé', 'Sunny'); if (c <= 2) return t('Éclaircies', 'Partly cloudy'); if (c === 3) return t('Couvert', 'Overcast');
+  if (c === 45 || c === 48) return t('Brouillard', 'Fog'); if (c >= 51 && c <= 57) return t('Bruine', 'Drizzle'); if (c >= 61 && c <= 67) return t('Pluie', 'Rain');
+  if (c >= 71 && c <= 77) return t('Neige', 'Snow'); if (c >= 80 && c <= 82) return t('Averses', 'Showers'); if (c >= 85 && c <= 86) return t('Averses de neige', 'Snow showers');
+  if (c >= 95) return t('Orage', 'Thunderstorm'); return '';
+}
+async function forecastDay(circuit, day) {
+  const co = coordsOf(circuit);
+  if (!co) return null;
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + co[0] + '&longitude=' + co[1] +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=' + day + '&end_date=' + day;
+    const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return null;
+    const d = (await r.json()).daily || {};
+    const v = (k) => (Array.isArray(d[k]) && typeof d[k][0] === 'number' ? d[k][0] : null);
+    const w = { code: v('weather_code'), max: v('temperature_2m_max'), min: v('temperature_2m_min'), rain: v('precipitation_probability_max') };
+    return w.max === null || w.min === null ? null : w;
+  } catch (e) { return null; }
+}
+// « Averses, 6 à 12 °C, pluie 70 %. »
+function wxLine(w, lang) {
+  if (!w) return '';
+  const desc = w.code !== null ? wmoText(w.code, lang) : '';
+  return (desc ? desc + ', ' : '') + Math.round(w.min) + T(lang, ' à ', ' to ') + Math.round(w.max) + ' °C' +
+    (w.rain !== null ? T(lang, ', pluie ', ', rain ') + Math.round(w.rain) + ' %' : '') + '. ';
+}
 function firstSlot(txt) { const m = String(txt || '').match(/(\d{1,2})h(\d{2})/); return m ? m[1] + 'h' + m[2] : ''; }
 async function eveReminders(today) {
   const tomorrow = parisDay(new Date(Date.parse(today + 'T12:00:00Z') + 86400000));
   const evs = await db.collection('events').where('dateStart', '==', tomorrow).get();
-  const circ = {};
+  const circ = {}, wx = {};
   let n = 0;
   for (const doc of evs.docs) {
     const e = doc.data();
+    if (wx[e.circuit] === undefined) wx[e.circuit] = await forecastDay(e.circuit, tomorrow);
+    const w = wx[e.circuit];
     if (circ[e.circuit] === undefined) {
       const c = await db.collection('circuits').where('name', '==', e.circuit || '').limit(1).get();
       circ[e.circuit] = c.empty ? {} : (c.docs[0].data().horaires || {});
@@ -544,9 +583,9 @@ async function eveReminders(today) {
       const grp = g.am || g.pm || '';
       const hor = grp ? (((e.horairesByDate || {})[tomorrow] || {})['group' + grp] || (e.horairesOverride || {})['group' + grp] || circ[e.circuit]['group' + grp] || '') : '';
       const at = firstSlot(hor), comp = (e.riderRoles || {})[name] === 'accompagnant';
-      const line = (lang) => comp ? T(lang, 'Tes pilotes, leurs horaires et le plan : tout est dans Pitbook.', 'Your riders, their schedule and the map: it\'s all in Pitbook.')
+      const line = (lang) => wxLine(w, lang) + (comp ? T(lang, 'Tes pilotes, leurs horaires et le plan : tout est dans Pitbook.', 'Your riders, their schedule and the map: it\'s all in Pitbook.')
         : grp ? T(lang, 'Groupe ' + grp + (at ? ', 1re session à ' + at : '') + '. ', 'Group ' + grp + (at ? ', first session at ' + at : '') + '. ') + T(lang, 'Ouvre Pitbook au paddock : tes horaires et tes chronos.', 'Open Pitbook at the paddock: your schedule and lap times.')
-          : T(lang, 'Ouvre Pitbook au paddock : ton groupe, tes horaires et tes chronos.', 'Open Pitbook at the paddock: your group, schedule and lap times.');
+          : T(lang, 'Ouvre Pitbook au paddock : ton groupe, tes horaires et tes chronos.', 'Open Pitbook at the paddock: your group, schedule and lap times.'));
       const res = await notifyOrMail(uid, 'roulages', (lang) => ({
         title: T(lang, 'Demain : ', 'Tomorrow: ') + (e.circuit || ''), body: line(lang), go: 'ev:' + doc.id, tag: 'veille:' + doc.id
       }), (lang) => ({
@@ -745,4 +784,50 @@ exports.agenda = fn.https.onRequest(async (req, res) => {
     console.error('agenda', e);
     return res.status(500).send('');
   }
+});
+
+// ---- Liste d'attente : une place se libère ----
+// Un roulage perd un inscrit (désinscription, retrait par l'orga) alors que
+// des demandes sont « en attente » (l'orga les y a mises, roulage complet) :
+// le premier en attente (demande la plus ancienne) est prévenu, et les
+// Team Leaders du team avec son nom. Un pilote déjà prévenu ne l'est pas
+// deux fois (notifiedAt) ; deux places libérées, deux pilotes prévenus.
+// Un changement de pseudo garde le même nombre d'inscrits : rien.
+const reqAt = (doc) => {
+  const d = doc.data();
+  return typeof d.createdAt === 'number' ? d.createdAt : (doc.createTime ? doc.createTime.toMillis() : 0);
+};
+exports.waitlistSpotFreed = mailFn.firestore.document('events/{id}').onUpdate(async (change, ctx) => {
+  const b = change.before.data() || {}, a = change.after.data() || {};
+  const freed = (b.riders || []).length - (a.riders || []).length;
+  if (freed <= 0) return null;
+  if ((a.dateEnd || a.dateStart || '') < parisDay()) return null;
+  const snap = await db.collection('eventJoinRequests').where('eventId', '==', ctx.params.id).where('status', '==', 'waiting').get();
+  const next = snap.docs.filter((d) => !d.data().notifiedAt && (a.riders || []).indexOf(d.data().from) === -1)
+    .sort((x, y) => reqAt(x) - reqAt(y)).slice(0, Math.min(freed, 3));
+  if (!next.length) return null;
+  const circuit = a.circuit || '', go = 'ev:' + ctx.params.id;
+  const leaders = a.teamId ? await db.collection('teamMembers').where('teamId', '==', a.teamId).where('role', '==', 'leader').get() : { docs: [] };
+  const leaderUids = [...new Set(await Promise.all(leaders.docs.map((x) => x.data().uid || uidByName(x.data().name))))].filter(Boolean);
+  for (const r of next) {
+    const name = r.data().from;
+    await r.ref.update({ notifiedAt: Date.now() });
+    const uid = r.data().fromUid || await uidByName(name);
+    await notifyOrMail(uid, 'roulages', (lang) => ({
+      title: T(lang, 'Une place s\'est libérée', 'A spot opened up'),
+      body: circuit + T(lang, ' : tu es en tête de la liste d\'attente. L\'organisateur va confirmer.', ': you\'re at the top of the waiting list. The organiser will confirm.'),
+      go, tag: 'wl:' + ctx.params.id
+    }), (lang) => ({
+      subject: T(lang, 'Une place s\'est libérée à ', 'A spot opened up at ') + circuit,
+      title: T(lang, 'Une place s\'est libérée', 'A spot opened up'),
+      body: circuit + T(lang, ' : tu es en tête de la liste d\'attente. L\'organisateur va confirmer.', ': you\'re at the top of the waiting list. The organiser will confirm.'),
+      cta: T(lang, 'Voir le roulage', 'See the trackday'), go
+    }));
+    await Promise.all(leaderUids.filter((u) => u !== uid).map((lu) => sendTo(lu, 'roulages', (lang) => ({
+      title: T(lang, 'Place libérée : ', 'Spot freed: ') + circuit,
+      body: name + T(lang, ' est en tête de la liste d\'attente. Accepte sa demande dans Pitbook.', ' is at the top of the waiting list. Accept the request in Pitbook.'),
+      go, tag: 'wlo:' + ctx.params.id
+    }))));
+  }
+  return null;
 });

@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 3 décembre 2026 · météo du lendemain, liste d'attente, carnet d'entretien
+
+- Rappel de la veille d'un roulage : la météo du circuit pour le lendemain (ciel, températures, risque de pluie).
+- Liste d'attente : quand une place se libère sur un roulage où l'organisateur a mis des demandes en attente, le premier de la liste est prévenu, et l'organisateur avec son nom. Les demandes en attente sont rangées dans l'ordre d'arrivée, avec leur rang.
+- Mon garage › Entretien : vidange, chaîne, filtre à air, liquide de frein, révision ou autre. Date, jours de piste et km depuis, « à refaire tous les … jours de piste » si tu veux, « À prévoir » une fois le seuil atteint, rappelé dans Ma prépa.
+
 ## 2 décembre 2026 · chrono cible et abonnement agenda
 
 - Chrono cible : sur la fiche d'un circuit (Infos), « Objectif » pour fixer le temps à battre. L'écart restant s'affiche, « Atteint » quand ton record le bat, et l'enregistrement du chrono qui l'atteint le fête.
