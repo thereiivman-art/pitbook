@@ -14,7 +14,7 @@ const { chromium, BASE } = require('../lib');
   // Plus d'onglet Moto par roulage : « Ma moto ce jour-là » sous les chronos, puis Mon garage.
   console.log('ma moto ce jour-là:', !!(await p.$('.day-bike')), '| pneus de l\'époque:', await p.$eval('.day-bike-tyre, .day-bike .help-text', e => e.innerText.replace(/\n/g, ' ')).catch(() => '?'));
   await p.click('.day-bike [data-view="garage"]'); await p.waitForTimeout(500);
-  await p.click('[data-pill-group="moi"][data-pill="pneus"]'); await p.waitForTimeout(400);
+  await p.click('[data-pill-group="moi"][data-pill="entretien"]'); await p.waitForTimeout(400);
   console.log('pressures circuits:', await p.$$eval('.pressure-circuit strong', e => e.map(x => x.innerText).join(', ')));
   console.log('setup rows:', await p.$$eval('.moto-setup-row', e => e.length), '| tyre card:', !!(await p.$('.tyre-card')));
   await p.click('[data-action="pressure-new"]'); await p.waitForTimeout(300);

@@ -14609,16 +14609,16 @@
   function renderMoiTab() {
     var rider = !meIsNonRider();
     // Mon garage : Véhicules, Pneus, Budget (Perfs est dans Ma page).
-    var pills = rider ? [['garage', L('Véhicules', 'Vehicles')], ['pneus', L('Pneus', 'Tyres')], ['freins', L('Freins', 'Brakes')], ['entretien', L('Entretien', 'Service')], ['budget', 'Budget']] : [['budget', 'Budget']];
+    var pills = rider ? [['garage', L('Véhicules', 'Vehicles')], ['entretien', L('Entretien', 'Service')], ['budget', 'Budget']] : [['budget', 'Budget']];
     // Liens d'avant (notifications : podium, trophées ; ancienne pastille Budget).
     if (pillState.stats === 'budget') { pillState.moi = 'budget'; pillState.stats = 'records'; }
     if (pillState.stats === 'podium' || pillState.stats === 'trophees') { pillState.moi = 'stats'; moiScrollTo = pillState.stats; pillState.stats = 'records'; }
+    // Pneus et Freins sont dans Entretien (anciens liens compris).
+    if (pillState.moi === 'pneus' || pillState.moi === 'freins') pillState.moi = 'entretien';
     var html = renderPills('moi', pills);
     if (pillState.moi === 'garage') return html + renderGarage();
     if (pillState.moi === 'budget') return html + renderBudgetTab();
-    if (pillState.moi === 'pneus') return html + renderGarageTyres();
-    if (pillState.moi === 'freins') return html + renderGarageBrakes();
-    if (pillState.moi === 'entretien') return html + renderGarageMaintenance();
+    if (pillState.moi === 'entretien') return html + renderGarageMaintenance() + renderGarageBrakes() + renderGarageTyres();
     return html;
   }
   // Perfs (records détaillés, podium) : dans Ma page › Perfs.

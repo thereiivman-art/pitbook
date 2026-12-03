@@ -6,6 +6,7 @@ Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est
 
 - Rappel de la veille d'un roulage : la météo du circuit pour le lendemain (ciel, températures, risque de pluie).
 - Liste d'attente : quand une place se libère sur un roulage où l'organisateur a mis des demandes en attente, le premier de la liste est prévenu, et l'organisateur avec son nom. Les demandes en attente sont rangées dans l'ordre d'arrivée, avec leur rang.
+- Mon garage : Pneus et Freins rejoignent Entretien (Véhicules, Entretien, Budget).
 - Mon garage › Entretien : vidange, chaîne, filtre à air, liquide de frein, révision ou autre. Date, jours de piste et km depuis, « à refaire tous les … jours de piste » si tu veux, « À prévoir » une fois le seuil atteint, rappelé dans Ma prépa.
 
 ## 2 décembre 2026 · chrono cible et abonnement agenda

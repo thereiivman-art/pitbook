@@ -27,7 +27,7 @@ const { chromium, BASE } = require('../lib');
   await p.fill('#maint-label', 'Bougies'); await p.fill('#maint-date', '2099-01-01'); await p.click('[data-maint-save]'); await p.waitForTimeout(600);
   const c2 = await card(); console.log('autre:', c2);
   if (!/Bougies/.test(c2)) fail('Autre : Bougies');
-  await p.screenshot({ path: require('path').join(__dirname, '..', '.sortie', 'entretien.png') });
+  await p.screenshot({ path: require('path').join(__dirname, '..', '.sortie', 'entretien.png'), fullPage: true });
   const saved = await p.evaluate(() => JSON.stringify(Object.values(window.__MOCK_DATA.userPrivate || {}).map(x => x.maintenance).filter(Boolean)));
   console.log('enregistré:', saved); if (!/vidange/.test(saved) || !/Bougies/.test(saved)) fail('enregistrement privé');
   // Rappel dans Ma prépa.

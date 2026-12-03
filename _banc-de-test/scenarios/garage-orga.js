@@ -9,7 +9,7 @@ const { chromium, BASE } = require('../lib');
   console.log('Carnet:', await p.$$eval('.subnav.main-subnav .subnav-btn', e => e.map(x => x.innerText).join(' / ')));
   await p.click('#header-me'); await p.waitForTimeout(400); await p.click('.subnav-btn[data-view="stats"]'); await p.waitForTimeout(400);
   const garage = await p.$eval('.vehicle-card', e => e.innerText.replace(/\n/g, ' ')).catch(() => 'absent');
-  await p.click('[data-pill-group="moi"][data-pill="pneus"]'); await p.waitForTimeout(400);
+  await p.click('[data-pill-group="moi"][data-pill="entretien"]'); await p.waitForTimeout(400);
   console.log('garage:', garage, '| pneus:', !!(await p.$('.tyre-card')));
   if (garage === 'absent') process.exitCode = 1;
   await p.click('.subnav-btn[data-view="social"]'); await p.waitForTimeout(400);
