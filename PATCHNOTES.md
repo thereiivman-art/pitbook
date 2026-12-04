@@ -4,7 +4,7 @@ Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est
 
 ## 5 décembre 2026 · cadres vibreur
 
-- Nouveaux cadres de fiche : un vibreur dans chaque virage, aux couleurs du circuit (classique, Le Mans, Mugello, Paul Ricard, Misano), sur ta page et sur celle d'un team.
+- Nouveaux cadres de fiche : un vibreur large dans chaque virage, 4 gros plots, aux couleurs du circuit (classique, Le Mans, Mugello, Paul Ricard, Misano), sur ta page et sur celle d'un team.
 - Mes pneus › Débloquer : les cadres reviennent, avec leur aperçu en pastille.
 
 ## 4 décembre 2026 · page de team épurée
