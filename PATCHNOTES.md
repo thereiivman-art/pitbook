@@ -2,6 +2,10 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · importer la liste des inscrits
+
+- Organisateurs : « Importer une liste » sur un roulage (Inscrits) lit l'export de ton outil (Superlaps, Billetweb, RideApp, Excel ou CSV). Les pilotes Pitbook reconnus par leur pseudo ou leur prénom et nom sont rangés dans leur groupe s'ils sont déjà inscrits, sinon invités (personne n'est inscrit sans son accord). Pour les autres, le groupe est gardé sans leur nom en clair : quand ils disent « J'y vais », ils arrivent directement dans leur groupe.
+
 ## 4 décembre 2026 · 18 nouveaux organisateurs
 
 - 18 organisateurs ajoutés avec leurs 66 dates : Slider Endurance (15), Moto Ain (12), Art Motor, Born To Run, TBO, APM Organisation, Moto Club Airbus Nantes, Action Racing Team, Activbike, Racing Team Expérience, Envie2Rouler, Paddock Academy, Aspi Racing, GRT Days, JL Racing, Sunday Ride Classic, Valentinos Trackdays, JMR Racing Events. Chacun peut réclamer sa fiche.

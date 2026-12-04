@@ -6422,3 +6422,9 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 
 /* Calendrier à intégrer (team PRO) */
 .embed-code { width: 100%; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; padding: 0.6rem; border-radius: 10px; margin: 0.4rem 0 0.8rem; resize: none; }
+
+/* Import de la liste des inscrits (orga) */
+.imp-sum { margin: 0.2rem 0 0.6rem; }
+.imp-list { max-height: 46vh; overflow-y: auto; margin-bottom: 0.7rem; border-top: 1px solid var(--border); }
+.imp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+.imp-state { margin-left: auto; }

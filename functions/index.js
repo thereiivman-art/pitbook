@@ -614,7 +614,7 @@ exports.eveReminder = functions.region('europe-west1').runWith({ memory: '256MB'
 // L'admin reconstruit tout depuis l'appli (catalog/meta.complete) ; ces
 // fonctions tiennent à jour (meta.live). Mêmes calculs que dans app.js.
 const FP = admin.firestore.FieldPath;
-const EV_HEAVY = ['horairesByDate', 'pitlaneByDate', 'groupSets', 'raceFormats', 'results', 'riderGroups', 'riderBikeNumbers', 'personalMediaLinks', 'reactions', 'riderRoles', 'practicalInfo', 'specialActivities', 'rentalMotos', 'rentalEquipement', 'horairesPhotoURL', 'briefing', 'bets'];
+const EV_HEAVY = ['importedGroups', 'horairesByDate', 'pitlaneByDate', 'groupSets', 'raceFormats', 'results', 'riderGroups', 'riderBikeNumbers', 'personalMediaLinks', 'reactions', 'riderRoles', 'practicalInfo', 'specialActivities', 'rentalMotos', 'rentalEquipement', 'horairesPhotoURL', 'briefing', 'bets'];
 function lightOf(d, drop) {
   const o = {};
   Object.keys(d || {}).forEach((k) => { const v = d[k]; if ((drop && drop.indexOf(k) !== -1) || (typeof v === 'string' && v.length > 1500)) return; o[k] = v; });

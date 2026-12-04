@@ -17512,6 +17512,7 @@
     if (!ev) return;
     var riders = (ev.riders || []).indexOf(req.from) === -1 ? (ev.riders || []).concat([req.from]) : (ev.riders || []);
     var upd = { riders: riders, lastJoinAccepted: req.from };
+    if (!req.group && importedGroupFor(ev, req.from)) req = Object.assign({}, req, { group: importedGroupFor(ev, req.from) });
     if (req.group) { var tmp = JSON.parse(JSON.stringify(ev)); setMyGroupAllDays(tmp, req.from, req.group); upd.riderGroups = tmp.riderGroups; }
     db.collection('events').doc(req.eventId).update(upd).then(function () {
       return db.collection('eventJoinRequests').doc(req.id).delete();
@@ -17590,7 +17591,8 @@
     db.collection('eventInvites').doc(inv.id).update({ status: 'accepted' }).then(function () {
       var ev = (STATE.events || []).filter(function (e) { return e.id === inv.eventId; })[0];
       if (!ev || (ev.riders || []).indexOf(me.name) !== -1) return;
-      return db.collection('events').doc(inv.eventId).update({ riders: (ev.riders || []).concat([me.name]) });
+      var ig = importedGroupFor(ev, me.name);
+      return db.collection('events').doc(inv.eventId).update({ riders: (ev.riders || []).concat([me.name]) }).then(function () { if (ig) return setOwnImportedGroup(ev, me.name, ig); });
     }).then(function () {
       showToast(tr('you_joined_prefix') + (inv.circuit || '') + tr('quote_close_period'), 'success');
       setTimeout(function () { maybePushNudgeSheet('ride'); }, 900);
@@ -28763,6 +28765,146 @@
     showToast(L('Roulage dupliqué : ' + formatEventRange(copy, true) + '. Vérifie les dates et le prix.', 'Trackday duplicated: ' + formatEventRange(copy, true) + '. Check dates and price.'), 'success');
   }
   // Liste des inscrits en CSV (pseudo ; numéro ; groupe du 1er jour ; rôle).
+  // ---- Import de la liste des inscrits (Superlaps, Billetweb, RideApp,
+  // Excel…) : l'orga garde son outil et dépose son export. Les pilotes
+  // Pitbook reconnus (pseudo, ou prénom + nom de leur fiche) sont invités
+  // (personne n'est inscrit sans son accord) ou, déjà inscrits, rangés dans
+  // leur groupe. Pour tous les autres, le groupe est gardé sous une forme
+  // illisible (ev.importedGroups { empreinte du nom: groupe }) : quand l'un
+  // d'eux dit « J'y vais », il arrive directement dans son groupe.
+  function importNameKey(s) {
+    var w = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
+    if (!w) return '';
+    var h = 2166136261; for (var i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return 'k' + h.toString(36);
+  }
+  function setOwnImportedGroup(ev, name, group) {
+    if (!group || /[.~*\/\[\]]/.test(name)) return Promise.resolve();
+    var tmp = { dateStart: ev.dateStart, dateEnd: ev.dateEnd, riderGroups: {} }, upd = {};
+    setMyGroupAllDays(tmp, name, group); upd['riderGroups.' + name] = tmp.riderGroups[name];
+    ev.riderGroups = Object.assign({}, ev.riderGroups || {}); ev.riderGroups[name] = tmp.riderGroups[name];
+    return db.collection('events').doc(ev.id).update(upd).catch(function () {});
+  }
+  function importedGroupFor(ev, name) {
+    var m = ev && ev.importedGroups; if (!m || !name) return '';
+    var u = (STATE.usersByName || {})[name] || (currentUserProfile && currentUserProfile.name === name ? currentUserProfile : {});
+    var keys = [importNameKey(name), importNameKey((u.firstName || '') + ' ' + (u.lastName || ''))];
+    for (var i = 0; i < keys.length; i++) if (keys[i] && m[keys[i]]) return m[keys[i]];
+    return '';
+  }
+  // Le groupe d'une ligne du fichier, ramené à un groupe du roulage (A, 2,
+  // « Groupe B », « Confirmés » s'il est le libellé d'un groupe…).
+  function importGroupCode(ev, raw) {
+    var v = String(raw || '').trim(); if (!v) return '';
+    var codes = rosterGroupsFor(ev).filter(function (c) { return c !== 'ORGA'; }), labels = (eventGroupSets(ev) || {}).labels || {};
+    var bare = v.replace(/^(groupe?s?|group|niveau|level|s[ée]rie)\s*/i, '').trim();
+    var hit = codes.filter(function (c) { return c.toLowerCase() === v.toLowerCase() || c.toLowerCase() === bare.toLowerCase(); })[0];
+    if (!hit) hit = codes.filter(function (c) { return labels[c] && labels[c].toLowerCase() === v.toLowerCase(); })[0];
+    return hit || '';
+  }
+  // Lignes d'un CSV (séparateur ; , ou tabulation, guillemets).
+  function parseCsvRows(text) {
+    text = String(text || '').replace(/^﻿/, '');
+    var first = text.split(/\r?\n/)[0] || '', sep = [';', '\t', ','].sort(function (a, b) { return first.split(b).length - first.split(a).length; })[0];
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; continue; }
+      if (c === '"') q = true; else if (c === sep) { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return String(x).trim(); }); });
+  }
+  function loadXlsxLib() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = function () { window.XLSX ? res(window.XLSX) : rej(new Error('xlsx')); }; s.onerror = rej; document.head.appendChild(s); });
+  }
+  function readImportFile(file) {
+    if (/\.(xlsx|xls|ods)$/i.test(file.name)) return file.arrayBuffer().then(function (buf) { return loadXlsxLib().then(function (X) {
+      var wb = X.read(buf, { type: 'array' }), sh = wb.Sheets[wb.SheetNames[0]];
+      return X.utils.sheet_to_json(sh, { header: 1, raw: false, defval: '' });
+    }); });
+    return file.text().then(parseCsvRows);
+  }
+  // Colonnes reconnues : pseudo / nom complet, prénom, nom, groupe.
+  function analyseImportRows(ev, rows) {
+    var norm = function (h) { return String(h || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var hi = -1, cols = null;
+    for (var r = 0; r < Math.min(rows.length, 8) && !cols; r++) {
+      var c = { name: -1, first: -1, last: -1, group: -1 };
+      rows[r].forEach(function (h, i) {
+        h = norm(h);
+        if (c.first < 0 && /^(prenom|first ?name|firstname|given name)$/.test(h)) c.first = i;
+        else if (c.last < 0 && /^(nom|nom de famille|last ?name|lastname|surname|family name)$/.test(h)) c.last = i;
+        else if (c.name < 0 && /^(pseudo|pilote|participant|nom complet|nom et prenom|nom prenom|prenom nom|name|full name|rider|driver|client)$/.test(h)) c.name = i;
+        else if (c.group < 0 && /^(groupe?|group|niveau|level|categorie|category|serie)( de niveau)?$/.test(h)) c.group = i;
+      });
+      if (c.name >= 0 || (c.first >= 0 && c.last >= 0) || c.last >= 0) { cols = c; hi = r; }
+    }
+    if (!cols) return null;
+    var index = {}, dup = {};
+    var addIdx = function (k, n) { if (!k) return; if (index[k] && index[k] !== n) dup[k] = 1; else index[k] = n; };
+    Object.keys(STATE.usersByName || {}).forEach(function (n) { var u = STATE.usersByName[n] || {}; addIdx(importNameKey(n), n); if (u.firstName && u.lastName) addIdx(importNameKey(u.firstName + ' ' + u.lastName), n); });
+    var out = [];
+    rows.slice(hi + 1).forEach(function (r) {
+      var full = cols.name >= 0 ? String(r[cols.name] || '').trim() : '';
+      var fl = ((cols.first >= 0 ? r[cols.first] : '') + ' ' + (cols.last >= 0 ? r[cols.last] : '')).trim();
+      var label = full || fl; if (!label) return;
+      var rawGroup = cols.group >= 0 ? String(r[cols.group] || '').trim() : '', group = importGroupCode(ev, rawGroup);
+      var keys = [importNameKey(full), importNameKey(fl)].filter(Boolean), user = null;
+      keys.forEach(function (k) { if (!user && index[k] && !dup[k]) user = index[k]; });
+      out.push({ label: label, keys: keys, group: group, rawGroup: rawGroup, user: user });
+    });
+    return { rows: out, hasGroup: cols.group >= 0 };
+  }
+  function openRidersImport(eventId) {
+    var ev = eventsList().filter(function (e) { return e.id === eventId; })[0]; if (!ev) return;
+    var input = document.createElement('input'); input.type = 'file'; input.accept = '.csv,.txt,.xlsx,.xls,.ods,text/csv';
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0]; if (!f) return;
+      readImportFile(f).then(function (rows) {
+        var a = analyseImportRows(ev, rows || []);
+        if (!a || !a.rows.length) { showToast(L('Colonnes non reconnues : il faut une colonne Nom (ou Pseudo), et si possible Prénom et Groupe.', 'Columns not recognised: a Name (or Nickname) column is needed, ideally First name and Group too.'), 'sticky'); return; }
+        showRidersImportSheet(ev, a);
+      }).catch(function () { showToast(L('Fichier illisible.', 'Unreadable file.'), 'error'); });
+    });
+    input.click();
+  }
+  function showRidersImportSheet(ev, a) {
+    var known = a.rows.filter(function (r) { return r.user; }), others = a.rows.length - known.length;
+    var badGroups = a.hasGroup ? a.rows.filter(function (r) { return r.rawGroup && !r.group; }).map(function (r) { return r.rawGroup; }) : [];
+    badGroups = badGroups.filter(function (g, i) { return badGroups.indexOf(g) === i; });
+    var line = function (r) { var inEv = (ev.riders || []).indexOf(r.user) !== -1; return '<div class="imp-row"><strong>' + escapeHtml(r.user) + '</strong>' + (r.label !== r.user ? ' <span class="help-text">' + escapeHtml(r.label) + '</span>' : '') + (r.group ? ' ' + groupChip(r.group) : '') + '<span class="help-text imp-state">' + (inEv ? L('inscrit', 'signed up') : L('invité', 'invited')) + '</span></div>'; };
+    openMiniSheet('<h2 class="section-title">' + L('Importer la liste', 'Import the list') + '</h2>' +
+      '<p class="imp-sum"><strong>' + a.rows.length + '</strong> ' + L('lignes', 'rows') + ' · <strong>' + known.length + '</strong> ' + L('sur Pitbook', 'on Pitbook') + ' · ' + others + ' ' + L('autres', 'others') + '</p>' +
+      (known.length ? '<div class="imp-list">' + known.map(line).join('') + '</div>' : '') +
+      (badGroups.length ? '<p class="help-text">' + L('Groupes inconnus de ce roulage : ', 'Groups unknown for this trackday: ') + escapeHtml(badGroups.slice(0, 6).join(', ')) + '</p>' : '') +
+      '<div class="chrono-target-actions"><button type="button" class="primary" data-imp-go>' + L('Importer', 'Import') + '</button><button type="button" class="ghost" data-mini-close>' + tr('cancel') + '</button></div>');
+    var sheet = document.getElementById('mini-sheet'); if (!sheet) return;
+    sheet.querySelector('[data-imp-go]').addEventListener('click', function () { sheet.remove(); applyRidersImport(ev, a); });
+  }
+  function applyRidersImport(ev, a) {
+    var groups = Object.assign({}, ev.importedGroups || {}), patch = {}, toInvite = [], placed = 0;
+    a.rows.forEach(function (r) { if (r.group) r.keys.forEach(function (k) { groups[k] = r.group; }); });
+    if (Object.keys(groups).length) patch.importedGroups = groups;
+    var tmp = { dateStart: ev.dateStart, dateEnd: ev.dateEnd, riderGroups: JSON.parse(JSON.stringify(ev.riderGroups || {})) };
+    a.rows.forEach(function (r) {
+      if (!r.user) return;
+      if ((ev.riders || []).indexOf(r.user) === -1) { if (toInvite.indexOf(r.user) === -1) toInvite.push(r.user); return; }
+      if (r.group) { setMyGroupAllDays(tmp, r.user, r.group); placed++; }
+    });
+    if (placed) patch.riderGroups = tmp.riderGroups;
+    var done = function () {
+      if (toInvite.length) inviteRidersToEvent(ev.id, toInvite);
+      showToast(L('Liste importée : ', 'List imported: ') + placed + L(' rangés dans leur groupe, ', ' placed in their group, ') + toInvite.length + L(' invités.', ' invited.'), 'success');
+    };
+    if (!Object.keys(patch).length) return done();
+    Object.assign(ev, patch);
+    db.collection('events').doc(ev.id).update(patch).then(function () { renderRoot(); done(); })
+      .catch(function (err) { showToast(tr('error_prefix') + ((err && err.message) || err), 'error'); });
+  }
   function exportEventRidersCsv(id) {
     var ev = eventsList().filter(function (e) { return e.id === id; })[0];
     if (!ev) return;
@@ -28873,7 +29015,7 @@
       riderRows += '<div class="help-text" style="margin-top:0.5rem;">' + L('Pointage au paddock : ', 'Paddock check-in: ') + nIn + ' / ' + riders.length + '</div>' +
         '<div style="margin-top:0.4rem; display:flex; gap:0.5rem; flex-wrap:wrap;"><button type="button" class="ghost" data-action="event-group" data-id="' + escapeHtml(ev.id) + '">' + L('Écrire aux inscrits', 'Message everyone') + '</button></div>';
     }
-    if (canEdit && riders.length) riderRows += '<div style="margin-top:0.6rem;"><button type="button" class="ghost" data-action="event-riders-csv" data-id="' + escapeHtml(ev.id) + '">' + L('Exporter la liste (CSV)', 'Export list (CSV)') + '</button></div>';
+    if (canEdit) riderRows += '<div style="margin-top:0.6rem; display:flex; gap:0.5rem; flex-wrap:wrap;">' + (riders.length ? '<button type="button" class="ghost" data-action="event-riders-csv" data-id="' + escapeHtml(ev.id) + '">' + L('Exporter la liste (CSV)', 'Export list (CSV)') + '</button>' : '') + '<button type="button" class="ghost" data-action="event-riders-import" data-id="' + escapeHtml(ev.id) + '">' + L('Importer une liste', 'Import a list') + '</button></div>';
     var participantsHtml = '<div class="card">' + riderRows + '</div>';
     // Easy per-rider chrono check right here, next to the roster --
     // renderEventCertificationSection already lets the leader verify (✓)
@@ -30749,11 +30891,14 @@
       var prevState = JSON.parse(JSON.stringify(STATE));
       ev.riders = (ev.riders || []).concat([me]);
       if (qrGroup && (!ev.teamId || isLeaderOfTeam(ev.teamId))) setMyGroupAllDays(ev, me, qrGroup);
-      persist(prevState);
+      var ig = !ev.riderGroups || !ev.riderGroups[me] ? importedGroupFor(ev, me) : '';
+      var saved = persist(prevState);
+      // Groupe de la liste importée par l'orga : une 2e écriture, une fois inscrit.
+      if (ig) Promise.resolve(saved).then(function (ok) { if (ok !== false) setOwnImportedGroup(ev, me, ig); });
       showToast((meIsNonRider() ? L('C\'est noté : tu accompagnes à ', 'Noted: you\'re coming along at ') : L('Inscrit à ', 'Booked for ')) + ev.circuit + '.', 'success');
     } else {
       var req = { eventId: ev.id, teamId: ev.teamId, circuit: ev.circuit, from: me, status: 'pending', fromUid: myUid() };
-      if (qrGroup) req.group = qrGroup;
+      if (qrGroup || importedGroupFor(ev, me)) req.group = qrGroup || importedGroupFor(ev, me);
       db.collection('eventJoinRequests').doc(ev.id + '_' + me).set(req).then(function () {
         showToast(L('Demande envoyée : le Team Leader doit valider.', 'Request sent: the Team Leader has to approve it.'), 'success');
       }).catch(function () { showToast('Impossible d\'envoyer la demande.'); });
@@ -32125,6 +32270,7 @@
     document.querySelectorAll('[data-checkin-ev]').forEach(function (cb) { cb.addEventListener('change', function () { toggleCheckin(cb.getAttribute('data-checkin-ev'), cb.getAttribute('data-checkin-name'), cb.checked); }); });
     document.querySelectorAll('[data-action="event-duplicate"]').forEach(function (b) { b.addEventListener('click', function () { duplicateEvent(b.getAttribute('data-id')); }); });
     document.querySelectorAll('[data-action="event-riders-csv"]').forEach(function (b) { b.addEventListener('click', function () { exportEventRidersCsv(b.getAttribute('data-id')); }); });
+    document.querySelectorAll('[data-action="event-riders-import"]').forEach(function (b) { b.addEventListener('click', function () { openRidersImport(b.getAttribute('data-id')); }); });
     document.querySelectorAll('[data-action="team-import-toggle"]').forEach(function (b) { b.addEventListener('click', function () {
       var id = b.getAttribute('data-team'); teamImportOpenFor = teamImportOpenFor === id ? null : id; eventImportPreview = null; eventImportText = null; renderRoot();
     }); });
@@ -37219,7 +37365,7 @@
     if (o.look && typeof o.look === 'object') { var lk = {}; Object.keys(o.look).forEach(function (k) { var v = o.look[k]; if (k === 'coverPhoto' || (typeof v === 'string' && v.length > 1500)) return; lk[k] = v; }); o.look = lk; }
     return o;
   }
-  var EV_HEAVY = ['horairesByDate', 'pitlaneByDate', 'groupSets', 'raceFormats', 'results', 'riderGroups', 'riderBikeNumbers', 'personalMediaLinks', 'reactions', 'riderRoles', 'practicalInfo', 'specialActivities', 'rentalMotos', 'rentalEquipement', 'horairesPhotoURL', 'briefing', 'bets'];
+  var EV_HEAVY = ['importedGroups', 'horairesByDate', 'pitlaneByDate', 'groupSets', 'raceFormats', 'results', 'riderGroups', 'riderBikeNumbers', 'personalMediaLinks', 'reactions', 'riderRoles', 'practicalInfo', 'specialActivities', 'rentalMotos', 'rentalEquipement', 'horairesPhotoURL', 'briefing', 'bets'];
   function applyCatalogTeams() {
     var byId = {};
     Object.keys(catTeams).forEach(function (id) { byId[id] = Object.assign({ id: id }, catTeams[id]); });

@@ -393,3 +393,13 @@ test('liste d\'attente : la demande porte sa date (ordre d\'attente), le Team Le
   await assertSucceeds(updateDoc(doc(ctx('lead'), 'eventJoinRequests/e1_Oto'), { status: 'waiting' }));
   await assertFails(updateDoc(doc(ctx('lead'), 'eventJoinRequests/e1_Oto'), { createdAt: 1 }));
 });
+
+test('liste importée : le Team Leader garde les groupes en empreintes, l\'inscrit pose ensuite son groupe (2 écritures)', async () => {
+  await assertSucceeds(updateDoc(doc(ctx('lead'), 'events/e1'), { importedGroups: { kabc: 'B' } }));
+  await assertFails(updateDoc(doc(ctx('other'), 'events/e1'), { importedGroups: { kabc: 'A' } }));
+  await env.withSecurityRulesDisabled(async (c) => { await updateDoc(doc(c.firestore(), 'events/e1'), { eventVisibility: 'ouvert' }); });
+  await assertFails(updateDoc(doc(ctx('rider'), 'events/e1'), { riders: ['Mo', 'Rik'], 'riderGroups.Rik': { '2026-12-01': { am: 'B', pm: 'B' } } }));
+  await assertSucceeds(updateDoc(doc(ctx('rider'), 'events/e1'), { riders: ['Mo', 'Rik'] }));
+  await assertSucceeds(updateDoc(doc(ctx('rider'), 'events/e1'), { 'riderGroups.Rik': { '2026-12-01': { am: 'B', pm: 'B' } } }));
+  await assertFails(updateDoc(doc(ctx('rider'), 'events/e1'), { 'riderGroups.Mo': { '2026-12-01': { am: 'A', pm: 'A' } } }));
+});
