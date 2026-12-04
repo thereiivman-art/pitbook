@@ -22573,7 +22573,8 @@
   // Couleurs foncées : texte blanc toujours lisible (contraste ≥ 4,5:1).
   // Vibreurs des circuits : liseré de fiche et style de bannière.
   var PNEUS_KERBS = function () { return [['k-classique', L('Vibreur classique', 'Classic kerb'), 400], ['k-lemans', L('Vibreur Le Mans', 'Le Mans kerb'), 500], ['k-mugello', L('Vibreur Mugello', 'Mugello kerb'), 500], ['k-ricard', L('Paul Ricard', 'Paul Ricard'), 500], ['k-misano', L('Misano', 'Misano'), 500]]; };
-  var PNEUS_BFRAMES = function () { return []; };
+  // Cadres de la fiche : les vibreurs des circuits, dans les 4 virages (D2).
+  var PNEUS_BFRAMES = PNEUS_KERBS;
   var PNEUS_BUBBLES = function () { return [['#1f4fb8', L('Bleu', 'Blue'), 450], ['#23702d', L('Vert', 'Green'), 450], ['#14161a', L('Encre', 'Ink'), 450], ['#6b3fc4', L('Violet', 'Purple'), 600], ['#8a6a12', L('Or', 'Gold'), 900]]; };
   function cosmeticOk(list, key) { return list.some(function (o) { return o[0] === key; }); }
   // Bulle de message aux couleurs de son auteur (débloquée).
@@ -25488,6 +25489,7 @@
     };
     // Fermé par défaut (Alexis : la liste de cadres à acheter, ouverte, faisait « boutique »).
     return '<details class="pneus-style"' + (pneusStyleOpen ? ' open' : '') + '><summary>' + L('Débloquer', 'Unlock') + '</summary>' +
+      '<span class="look-sub">' + L('Cadre de ta fiche', 'Profile frame') + '</span>' + chips('bannerFrame', PNEUS_BFRAMES(), function (o) { return '<span class="kerb-sw person-hero" data-bframe="' + escapeHtml(o[0]) + '"></span>' + escapeHtml(o[1]); }) +
       '<div class="pneus-preview">' +
       '<div class="dm-msg mine"' + bubbleStyle(me.name) + '><div class="dm-bubble">' + L('Salut, on roule samedi ?', 'Hi, riding on Saturday?') + '</div></div></div>' +
       '<span class="look-sub">' + L('Bulles', 'Bubbles') + '</span>' + chips('bubble', PNEUS_BUBBLES(), function (o) { return '<span class="bubble-dot" style="background:' + o[0] + '"></span>' + escapeHtml(o[1]); }) +

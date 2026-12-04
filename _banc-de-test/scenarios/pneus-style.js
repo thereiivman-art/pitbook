@@ -14,7 +14,11 @@ const { chromium, BASE } = require('../lib');
   if (!(await p.$('.pneus-earn'))) fail('barème en pastilles');
   if (!(await p.$('.pneus-style[open]'))) fail('Débloquer ouvert d\'office');
   // Décors retirés pour l'instant (4 décembre) : il ne reste que les bulles.
-  const nDeco = await p.$$eval('[data-pneus-set="cover"],[data-pneus-set="frame"],[data-pneus-set="bannerFrame"],[data-pneus-buy^="cover:"],[data-pneus-buy^="frame:"],[data-pneus-buy^="bannerFrame:"]', e => e.length);
+  const nDeco = await p.$$eval('[data-pneus-set="cover"],[data-pneus-set="frame"],[data-pneus-buy^="cover:"],[data-pneus-buy^="frame:"]', e => e.length);
+  // Cadres de la fiche : les 5 vibreurs de circuit (dans les virages), avec leur pastille.
+  const kerbs = await p.$$eval('.pneus-style [data-pneus-buy^="bannerFrame:k-"], .pneus-style [data-pneus-set="bannerFrame"][data-val^="k-"]', e => e.length);
+  const sw = await p.$$eval('.pneus-style .kerb-sw', e => e.filter(x => getComputedStyle(x).borderTopWidth === '3px').length);
+  console.log('cadres vibreur:', kerbs, '| pastilles dessinées:', sw); if (kerbs !== 5 || sw !== 5) fail('cadres vibreur');
   const nBulles = await p.$$eval('.pneus-style [data-pneus-set="bubble"], .pneus-style [data-pneus-buy^="bubble:"]', e => e.length);
   console.log('décors:', nDeco, '| bulles:', nBulles);
   if (nDeco) fail('décors retirés'); if (nBulles < 5) fail('bulles');
