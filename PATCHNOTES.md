@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · moins de décors
+
+- Image de ta saison : tu choisis le logo affiché (aucun, ou un de tes teams). Le choix est gardé.
+- Bannières hommage, cadres de photo et de bannière retirés pour l'instant, à retravailler. Mes pneus garde les couleurs de bulles.
+- « Ajouter des amis » masqué : il devient un cercle « Amis » à côté de ta story.
+
 ## 4 décembre 2026 · retours de Xav
 
 - Bilan de saison : plus de fenêtre à la connexion, il est dans Ma page › Saisons, à partager.

@@ -1,5 +1,4 @@
-// Mes pneus › Style : chaque cadre de photo et de bannière se voit (Carbone,
-// Or, Flammes, Néon : la règle « has-look » ne les efface plus) ; feuille
+// Mes pneus › Débloquer : seules les bulles restent (décors retirés) ;
 // sobre : solde, récolte, barème en pastilles, sans longs textes.
 const { chromium, BASE } = require('../lib');
 (async () => { const b = await chromium.launch(); const errs = [];
@@ -14,22 +13,10 @@ const { chromium, BASE } = require('../lib');
   if (/À quoi servent|gagnés au total|Comment gagner/.test(txt)) fail('textes longs retirés');
   if (!(await p.$('.pneus-earn'))) fail('barème en pastilles');
   if (!(await p.$('.pneus-style[open]'))) fail('Débloquer ouvert d\'office');
-  const nCovers = await p.$$eval('[data-pneus-set="cover"]', e => e.length); console.log('bannières à choisir:', nCovers);
-  if (nCovers < 20) fail('bannières (dont hommages) dans Mes pneus');
-  await p.click('[data-pneus-set="cover"][data-val="h-93"]'); await p.waitForTimeout(300);
-  if ((await p.$eval('.pneus-prev-banner', e => e.getAttribute('data-cover'))) !== 'h-93') fail('aperçu de la bannière');
-  const res = {};
-  for (const f of ['carbone', 'or', 'damier', 'flamme']) {
-    await p.click('[data-pneus-set="frame"][data-val="' + f + '"]'); await p.waitForTimeout(300);
-    res['photo ' + f] = await p.$eval('.pneus-prev-av .mini-avatar', e => { const c = getComputedStyle(e); return c.boxShadow !== 'none' && c.boxShadow.split('px').length > 6 || c.outlineStyle === 'dashed'; });
-  }
-  for (const f of ['carbone', 'or', 'damier', 'neon']) {
-    await p.click('[data-pneus-set="bannerFrame"][data-val="' + f + '"]'); await p.waitForTimeout(300);
-    res['bannière ' + f] = await p.$eval('.pneus-prev-banner', e => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) >= 3 || c.outlineStyle === 'dashed'; });
-  }
-  await p.click('[data-pneus-set="frame"][data-val="or"]'); await p.waitForTimeout(300);
-  await p.click('[data-pneus-set="bannerFrame"][data-val="or"]'); await p.waitForTimeout(300);
+  // Décors retirés pour l'instant (4 décembre) : il ne reste que les bulles.
+  const nDeco = await p.$$eval('[data-pneus-set="cover"],[data-pneus-set="frame"],[data-pneus-set="bannerFrame"],[data-pneus-buy^="cover:"],[data-pneus-buy^="frame:"],[data-pneus-buy^="bannerFrame:"]', e => e.length);
+  const nBulles = await p.$$eval('.pneus-style [data-pneus-set="bubble"], .pneus-style [data-pneus-buy^="bubble:"]', e => e.length);
+  console.log('décors:', nDeco, '| bulles:', nBulles);
+  if (nDeco) fail('décors retirés'); if (nBulles < 5) fail('bulles');
   await p.screenshot({ path: require('path').join(__dirname, '..', '.sortie', 'pneus-style.png') });
-  console.log('cadres visibles:', JSON.stringify(res));
-  if (Object.values(res).some(v => !v)) fail('tous les cadres visibles');
   console.log('errs', JSON.stringify(errs)); if (errs.length) process.exitCode = 1; await b.close(); })();

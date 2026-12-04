@@ -14,7 +14,7 @@ const { chromium, BASE } = require('../lib');
   // Suggestions masquées puis rouvertes
   await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(400); await p.click('.bottom-nav-btn:nth-child(3)'); await p.waitForTimeout(600);
   await p.evaluate(() => { localStorage.setItem('cdp-friend-sug-never', '1'); }); await p.click('.bottom-nav-btn:nth-child(1)'); await p.waitForTimeout(300); await p.click('.bottom-nav-btn:nth-child(3)'); await p.waitForTimeout(600);
-  console.log('masqué -> bouton:', !!(await p.$('[data-action="fsug-reopen"]')));
+  console.log('masqué -> cercle Amis dans les stories:', !!(await p.$('.stories-row .story-add-friends[data-action="fsug-reopen"]'))); if (!(await p.$('.stories-row .story-add-friends'))) process.exitCode = 1;
   await p.click('[data-action="fsug-reopen"]'); await p.waitForTimeout(500);
   console.log('rouvert:', !!(await p.$('.card.fsug')));
   console.log('errs', JSON.stringify(errs)); await b.close(); if (errs.length) process.exit(1);

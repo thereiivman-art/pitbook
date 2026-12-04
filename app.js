@@ -16946,8 +16946,30 @@
     var fav = u && u.look && (u.look.favTeams || [])[0];
     if (fav && withLogo(teamById(fav))) return teamById(fav);
     if (!me || (o.rider && o.rider !== me.name)) return null;
-    var mine = (STATE.myTeamMemberships || []).map(function (m) { return teamById(m.teamId); }).filter(withLogo);
+    var mine = (STATE.myTeamMemberships || []).map(function (m) { return teamById(m.teamId); }).filter(withLogo).filter(function (t) { return !isHeldTeam(t); });
     return mine.filter(function (t) { return t.teamPro; })[0] || mine[0] || null;
+  }
+  // Logo de mon image de saison : je choisis (aucun, ou un de mes teams avec
+  // un logo), le choix est gardé pour la fois suivante.
+  function seasonLogoChoices(name) {
+    var me = currentUserProfile, seen = {}, out = [];
+    var add = function (t) { if (t && t.logoURL && !seen[t.id] && !isHeldTeam(t)) { seen[t.id] = 1; out.push(t); } };
+    ((me && me.look && me.look.favTeams) || []).forEach(function (id) { add(teamById(id)); });
+    (STATE.myTeamMemberships || []).forEach(function (m) { add(teamById(m.teamId)); });
+    eventsList().filter(function (e) { return e.teamId && (e.riders || []).indexOf(name) !== -1; }).forEach(function (e) { add(teamById(e.teamId)); });
+    return out.slice(0, 8);
+  }
+  function pickSeasonLogo(name, cb) {
+    var list = seasonLogoChoices(name);
+    if (!list.length) return cb(null);
+    var last = ''; try { last = localStorage.getItem('pb-season-logo') || ''; } catch (e) {}
+    var btn = function (id, inner) { return '<button type="button" class="season-logo-opt' + (last === id ? ' on' : '') + '" data-season-logo="' + escapeHtml(id) + '">' + inner + '</button>'; };
+    var ov = openMiniSheet('<h2 class="section-title">' + L('Logo', 'Logo') + '</h2><div class="season-logo-grid">' + btn('none', '<span class="season-logo-none">' + L('Aucun', 'None') + '</span>') +
+      list.map(function (t) { return btn(t.id, '<img src="' + escapeHtml(t.logoURL) + '" alt=""><span>' + escapeHtml(t.name) + '</span>'); }).join('') + '</div>');
+    ov.querySelectorAll('[data-season-logo]').forEach(function (b) { b.addEventListener('click', function () {
+      var id = b.getAttribute('data-season-logo'); try { localStorage.setItem('pb-season-logo', id); } catch (e) {}
+      ov.remove(); cb(id === 'none' ? null : teamById(id));
+    }); });
   }
   // Logo top right of a story, as big as the corner allows.
   // headerText: the title drawn left of it (current font), kept clear.
@@ -22518,13 +22540,16 @@
     ['h-44', L('Hommage #44', 'Tribute #44'), 1200], ['h-1', L('Hommage #1', 'Tribute #1'), 1200], ['h-16', L('Hommage #16', 'Tribute #16'), 1200], ['h-grille', L('Grille de départ', 'Starting grid'), 1400],
     ['h-raid', L('Rallye-raid', 'Rally raid'), 1100]
   ]; };
-  var PNEUS_UNLOCK_COVERS = function () { return [['carbone', L('Carbone', 'Carbon'), 800], ['damier-anim', L('Damier animé', 'Waving flag'), 1100], ['nuit', L('Piste de nuit', 'Night track'), 1600]].concat(PNEUS_KERBS().map(function (k) { return [k[0], k[1], k[2] + 200]; })).concat(PNEUS_HOMMAGE_COVERS()); };
+  // Décors retirés pour l'instant (Xav, 4 décembre : à retravailler) : bannières
+  // spéciales, hommages, cadres de photo et de bannière. Ceux déjà choisis ne s'affichent plus.
+  var PNEUS_UNLOCK_COVERS = function () { return []; };
+  var PNEUS_UNLOCK_COVERS_OFF = function () { return [['carbone', L('Carbone', 'Carbon'), 800], ['damier-anim', L('Damier animé', 'Waving flag'), 1100], ['nuit', L('Piste de nuit', 'Night track'), 1600]].concat(PNEUS_KERBS().map(function (k) { return [k[0], k[1], k[2] + 200]; })).concat(PNEUS_HOMMAGE_COVERS()); };
   // Cosmétiques façon Discord : rien d'utile, juste montrer qu'on est actif.
-  var PNEUS_FRAMES = function () { return [['carbone', L('Carbone', 'Carbon'), 250], ['or', L('Or', 'Gold'), 500], ['damier', L('Damier', 'Chequered'), 900], ['flamme', L('Flammes', 'Flames'), 1400]]; };
+  var PNEUS_FRAMES = function () { return []; };
   // Couleurs foncées : texte blanc toujours lisible (contraste ≥ 4,5:1).
   // Vibreurs des circuits : liseré de fiche et style de bannière.
   var PNEUS_KERBS = function () { return [['k-classique', L('Vibreur classique', 'Classic kerb'), 400], ['k-lemans', L('Vibreur Le Mans', 'Le Mans kerb'), 500], ['k-mugello', L('Vibreur Mugello', 'Mugello kerb'), 500], ['k-ricard', L('Paul Ricard', 'Paul Ricard'), 500], ['k-misano', L('Misano', 'Misano'), 500]]; };
-  var PNEUS_BFRAMES = function () { return [['carbone', L('Carbone', 'Carbon'), 300], ['or', L('Or', 'Gold'), 600], ['damier', L('Damier', 'Chequered'), 1000], ['neon', L('Néon', 'Neon'), 1500]].concat(PNEUS_KERBS()); };
+  var PNEUS_BFRAMES = function () { return []; };
   var PNEUS_BUBBLES = function () { return [['#1f4fb8', L('Bleu', 'Blue'), 450], ['#23702d', L('Vert', 'Green'), 450], ['#14161a', L('Encre', 'Ink'), 450], ['#6b3fc4', L('Violet', 'Purple'), 600], ['#8a6a12', L('Or', 'Gold'), 900]]; };
   function cosmeticOk(list, key) { return list.some(function (o) { return o[0] === key; }); }
   // Bulle de message aux couleurs de son auteur (débloquée).
@@ -22592,7 +22617,8 @@
   // o: { backAttr, outline, plateHtml, avatar, nameHtml, subHtml, bio, acts }
   function renderLookHero(l, o) {
     var coverInner = l.cover === 'photo' && l.coverPhoto ? '<img class="ph-photo" src="' + escapeHtml(l.coverPhoto) + '" alt="">' : (o.outline ? '<img class="ph-trace" src="' + escapeHtml(o.outline) + '" alt="">' : '');
-    return '<div class="card person-hero" data-cover="' + escapeHtml(l.cover === 'photo' && !l.coverPhoto ? 'vibreur' : (l.cover || 'none')) + '" data-plate="' + escapeHtml(l.plate || '') + '"' + (l.bannerFrame && cosmeticOk(PNEUS_BFRAMES(), l.bannerFrame) ? ' data-bframe="' + l.bannerFrame + '"' : '') + ' style="' + lookStyle(l) + '">' +
+    var baseCover = lookCovers().some(function (c) { return c[0] === l.cover; }) ? l.cover : 'none';
+    return '<div class="card person-hero" data-cover="' + escapeHtml(l.cover === 'photo' && !l.coverPhoto ? 'vibreur' : (baseCover || 'none')) + '" data-plate="' + escapeHtml(l.plate || '') + '"' + (l.bannerFrame && cosmeticOk(PNEUS_BFRAMES(), l.bannerFrame) ? ' data-bframe="' + l.bannerFrame + '"' : '') + ' style="' + lookStyle(l) + '">' +
       '<div class="ph-cover"' + (o.ownCover ? ' data-own-cover="1" role="button" tabindex="0" aria-label="' + escapeHtml(L('Bannière : agrandir, recadrer ou changer', 'Banner: enlarge, crop or change')) + '"' : o.teamEdit ? ' data-team-cover="' + escapeHtml(o.teamEdit) + '" role="button" tabindex="0" aria-label="' + escapeHtml(L('Bannière du team : agrandir, recadrer, changer, style, couleur', 'Team banner: enlarge, crop, change, style, colour')) + '"' : '') + '>' + coverInner + '<button type="button" class="back-chevron ph-back" ' + o.backAttr + ' aria-label="' + L('Retour', 'Back') + '">‹</button>' + (o.plateHtml || '') + '</div>' +
       '<div class="ph-body"><div class="ph-id"><span class="person-avatar ph-avatar"' + (o.teamEdit ? ' data-team-avatar="' + escapeHtml(o.teamEdit) + '"' : o.ownCover ? ' data-action="look-edit" role="button" tabindex="0" title="' + escapeHtml(L('Modifier ma page', 'Edit my page')) + '"' : '') + '>' + o.avatar + '</span>' +
       '<span class="person-id"><strong class="person-name">' + o.nameHtml + '</strong><span class="help-text">' + o.subHtml + '</span></span>' + (o.idExtra || '') + '</div>' +
@@ -23785,14 +23811,16 @@
     var b = ov.querySelector('[data-recap-share]');
     if (b) b.addEventListener('click', function () { shareSeason(name, year); });
   }
+  var seasonLogoTeam = null;
   function shareSeason(name, year, direct) {
     if (!direct) return openShareChoice(function () {
       var se = riderSeason(name, year);
       return L('Saison ', 'Season ') + year + ' · ' + name + '\n' + [plural(se.days, L('jour de piste', 'day on track'), L('jours de piste', 'days on track')), plural(se.rides.length, L('roulage', 'trackday'), L('roulages', 'trackdays')), plural(se.circuits.length, 'circuit', 'circuits'), plural(se.records, L('record battu', 'record broken'), L('records battus', 'records broken'))].filter(function (x) { return !/^0\s/.test(x); }).join(' · ') + '\n' + pbCardLink({ pb: 'saison', u: name, y: year });
     }, function () { shareSeason(name, year, true); }, L('Image', 'Image'));
     var me = currentUserProfile, se = riderSeason(name, year), l = (me && me.look) || {};
+    if (direct !== 'logo') return pickSeasonLogo(name, function (team) { seasonLogoTeam = team; shareSeason(name, year, 'logo'); });
     showToast(L('Préparation de l\'image…', 'Preparing the image…'));
-    buildSeasonStoryCard({ head: L('MA SAISON', 'MY SEASON'), year: year, who: name, color: l.color, logoTeam: storyTeamFor({ rider: name }),
+    buildSeasonStoryCard({ head: L('MA SAISON', 'MY SEASON'), year: year, who: name, color: l.color, logoTeam: seasonLogoTeam,
       stats: [[se.days, L('jours de piste', 'days on track')], [se.rides.length, L('roulages', 'trackdays')], [se.circuits.length, L('circuits', 'circuits')], [se.records, L('records battus', 'records beaten')]],
       circuits: se.circuits.map(function (c) { return c.circuit; }) }).then(function (blob) {
       shareStoryBlob(blob, 'saison-' + year + '.png', L('Ma saison ', 'My season ') + year + ' — ' + (me ? referralLinkFor(me.name) : ''), 'story_season');
@@ -25436,11 +25464,8 @@
     };
     // Fermé par défaut (Alexis : la liste de cadres à acheter, ouverte, faisait « boutique »).
     return '<details class="pneus-style"' + (pneusStyleOpen ? ' open' : '') + '><summary>' + L('Débloquer', 'Unlock') + '</summary>' +
-      '<div class="pneus-preview"><div class="person-hero pneus-prev-banner" data-bframe="' + escapeHtml(l.bannerFrame || '') + '" data-cover="' + escapeHtml(l.cover || '') + '"><div class="ph-cover pneus-prev-cover"></div><div class="pneus-prev-id"><span class="pneus-prev-av">' + avatarHtml(u, me.name).replace(/ data-p[a-z-]*="[^"]*"/g, '') + '</span><span class="pneus-prev-name">' + escapeHtml(me.name) + '</span></div></div>' +
+      '<div class="pneus-preview">' +
       '<div class="dm-msg mine"' + bubbleStyle(me.name) + '><div class="dm-bubble">' + L('Salut, on roule samedi ?', 'Hi, riding on Saturday?') + '</div></div></div>' +
-      '<span class="look-sub">' + L('Bannière', 'Banner') + '</span>' + chips('cover', PNEUS_UNLOCK_COVERS(), null, true) +
-      '<span class="look-sub">' + L('Photo', 'Photo') + '</span>' + chips('frame', PNEUS_FRAMES()) +
-      '<span class="look-sub">' + L('Cadre de bannière', 'Banner frame') + '</span>' + chips('bannerFrame', PNEUS_BFRAMES()) +
       '<span class="look-sub">' + L('Bulles', 'Bubbles') + '</span>' + chips('bubble', PNEUS_BUBBLES(), function (o) { return '<span class="bubble-dot" style="background:' + o[0] + '"></span>' + escapeHtml(o[1]); }) +
       '</details>';
   }
@@ -25904,17 +25929,21 @@
       return { name: n, reason: reason, score: mutual * 3 + shared * 2 + (fo ? 4 : 0) + (fi ? 2 : 0) };
     }).sort(function (a, b) { return b.score - a.score || a.name.localeCompare(b.name); }).slice(0, max || 12);
   }
+  // « Masquer » : une semaine ; « Jamais » : pour de bon (sur cet appareil).
+  function fsugHidden() {
+    var r = { closed: false, never: false };
+    try { r.closed = Date.now() - Number(localStorage.getItem('cdp-friend-sug-closed') || 0) < 7 * 86400000; r.never = localStorage.getItem('cdp-friend-sug-never') === '1'; } catch (e) {}
+    return r;
+  }
   function renderFriendSuggestBar(me) {
     prefetchFriendsFollows(); // amis en commun : les abonnements de mes amis, chargés seulement quand ce bloc s'affiche
     var sug = friendSuggestions(me.name, 12);
     // Demandes reçues : en premier, et le bandeau reste ouvert tant qu'il y en a.
     var inc = incomingFriendRequests(me.name);
-    var closed = false, never = false;
-    // « Masquer » : une semaine ; « Jamais » : pour de bon (sur cet appareil).
-    try { closed = Date.now() - Number(localStorage.getItem('cdp-friend-sug-closed') || 0) < 7 * 86400000; never = localStorage.getItem('cdp-friend-sug-never') === '1'; } catch (e) {}
-    // Masqué (✕) : plus rien, sauf s'il y a des demandes d'ami à traiter.
-    // Masqué : un petit bouton pour le rouvrir (sinon impossible de retrouver les suggestions).
-    if ((closed || never) && !inc.length) return '<div class="fsug-reopen"><button type="button" class="ghost" data-action="fsug-reopen">+ ' + L('Ajouter des amis', 'Add friends') + '</button></div>';
+    var hid = fsugHidden(), closed = hid.closed, never = hid.never;
+    // Masqué : le bloc devient un cercle « Amis » dans la rangée des stories (renderStoriesRow),
+    // sauf s'il y a des demandes d'ami à traiter.
+    if ((closed || never) && !inc.length) return '';
     if (inc.length) { sug = never ? [] : sug; closed = false; }
     var head = '<div class="fsug-top"><span class="fsug-head"><strong>' + L('Qui suivre', 'Who to follow') + '</strong><span class="help-text">' + (inc.length ? '<span class="fsug-req-count">' + plural(inc.length, L('demande reçue', 'request received'), L('demandes reçues', 'requests received')) + '</span>' + (sug.length ? ' · ' : '') : '') + (sug.length ? plural(sug.length, L('suggestion', 'suggestion'), L('suggestions', 'suggestions')) : '') + '</span></span>' +
       '<button type="button" class="fsug-close" data-action="fsug-close" aria-label="' + escapeHtml(L('Masquer', 'Hide')) + '" title="' + escapeHtml(L('Masquer', 'Hide')) + '">✕</button></div>';
@@ -25948,8 +25977,12 @@
       '<button type="button" class="story-bubble story-me-btn' + (myIdx !== -1 && storySeen(list[myIdx]) ? ' seen' : '') + (myIdx === -1 ? ' no-story' : '') + '"' + (myIdx !== -1 ? ' data-action="open-story" data-index="' + myIdx + '"' : ' data-story-me-new="1"') + '>' +
         '<span class="story-ring' + (myIdx === -1 ? ' story-ring-add' : '') + '">' + avatarHtml(meU, me.name).replace(/ data-person="[^"]*"/, '') + (myLeft ? '<span class="story-left">' + myLeft + '</span>' : '') + '</span>' +
         '<span class="story-name">' + (myIdx !== -1 ? L('Ma story', 'My story') : L('Ta story', 'Your story')) + '</span></button>' +
-      '<button type="button" class="story-plus-btn" data-action="story-new" aria-label="' + escapeHtml(L('Ajouter à ma story', 'Add to my story')) + '">+</button></div>' +
-      '';
+      '<button type="button" class="story-plus-btn" data-action="story-new" aria-label="' + escapeHtml(L('Ajouter à ma story', 'Add to my story')) + '">+</button></div>';
+    // Bloc « Ajouter des amis » masqué : un cercle à côté de ma story pour le rouvrir.
+    var fh = fsugHidden();
+    if ((fh.closed || fh.never) && !incomingFriendRequests(me.name).length) add += '<button type="button" class="story-bubble story-add-friends" data-action="fsug-reopen">' +
+      '<span class="story-ring"><span class="story-add-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/><path d="M19 8v6M16 11h6"/></svg></span></span>' +
+      '<span class="story-name">' + L('Amis', 'Friends') + '</span></button>';
     return '<div class="stories-row">' + add + list.map(function (st, i) {
       if (i === myIdx) return '';
       if (st.teamId) {
@@ -31284,9 +31317,11 @@
     var draft = Object.assign({}, l, { cover: l.cover != null ? l.cover : 'vibreur', plate: o.plate ? (l.plate != null ? l.plate : 'course') : (l.plate || ''), bannerFrame: l.bannerFrame || '', color: safeColor(l.color) });
     // Style : vibreur, damier, tracé, photo. Cadre : damier et les vibreurs des circuits.
     var covers = [['vibreur', L('Vibreur', 'Kerb')], ['damier', L('Damier', 'Chequered')], ['trace', L('Tracé', 'Track')], ['photo', L('Photo', 'Photo')]];
-    if (!covers.some(function (c) { return c[0] === draft.cover; })) covers.unshift([draft.cover, (lookCovers().concat(PNEUS_UNLOCK_COVERS()).filter(function (c) { return c[0] === draft.cover; })[0] || [0, L('Aucun', 'None')])[1]]);
+    // Une bannière retirée (décors pneus) revient au vibreur ; « Aucune » reste proposée si c'était le choix.
+    if (!draft.cover) covers.unshift(['', L('Aucune', 'None')]);
+    else if (!covers.some(function (c) { return c[0] === draft.cover; })) draft.cover = 'vibreur';
     var frames = [['', L('Aucun', 'None')]].concat(PNEUS_BFRAMES().filter(function (f) { return (f[0] === 'damier' || /^k-/.test(f[0])) && (pneusOwned('bannerFrame:' + f[0]) || draft.bannerFrame === f[0]); }));
-    if (draft.bannerFrame && !frames.some(function (f) { return f[0] === draft.bannerFrame; })) frames.push([draft.bannerFrame, (PNEUS_BFRAMES().filter(function (f) { return f[0] === draft.bannerFrame; })[0] || [0, draft.bannerFrame])[1]]);
+    if (!frames.some(function (f) { return f[0] === draft.bannerFrame; })) draft.bannerFrame = '';
     var colors = LOOK_COLORS.concat(PNEUS_UNLOCK_COLORS.filter(function (c) { return pneusOwned('color:' + c[0]); }));
     var select = function (key, list) { return '<select class="look-select" data-look-pick="' + key + '">' + list.map(function (x) { return '<option value="' + escapeHtml(x[0]) + '"' + ((draft[key] || '') === x[0] ? ' selected' : '') + '>' + escapeHtml(x[1]) + '</option>'; }).join('') + '</select>'; };
     var swatches = function () {
@@ -31305,7 +31340,7 @@
       '<div class="banner-preview" id="banner-preview">' + preview() + '</div>' +
       '<div class="look-rows">' +
       '<label class="look-row"><span class="look-label">' + L('Style', 'Style') + '</span>' + select('cover', covers) + '</label>' +
-      '<label class="look-row"><span class="look-label">' + L('Cadre', 'Frame') + '</span>' + select('bannerFrame', frames) + '</label>' +
+      (frames.length > 1 ? '<label class="look-row"><span class="look-label">' + L('Cadre', 'Frame') + '</span>' + select('bannerFrame', frames) + '</label>' : '') +
       '<div class="look-row look-row-sw"><span class="look-label">' + (o.plate ? L('Plaque et couleur', 'Plate and colour') : L('Couleur', 'Colour')) + '</span><div class="look-swatches" id="look-sw-row">' + swatches() + '</div></div>' +
       '</div>' +
       '<div class="mini-sheet-actions"><button type="button" class="primary" id="banner-save">' + L('Enregistrer', 'Save') + '</button><button type="button" class="link-btn" data-mini-close>' + L('Annuler', 'Cancel') + '</button></div>' +
@@ -32208,6 +32243,7 @@
     document.querySelectorAll('[data-action="fsug-reopen"]').forEach(function (b) { b.addEventListener('click', function () {
       try { localStorage.removeItem('cdp-friend-sug-closed'); localStorage.removeItem('cdp-friend-sug-never'); localStorage.removeItem('cdp-friend-sug-hidden'); } catch (e) {}
       renderRoot();
+      setTimeout(function () { var c = document.querySelector('.card.fsug'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
     }); });
     document.querySelectorAll('[data-fsug-add]').forEach(function (b) { b.addEventListener('click', function () {
       var n = b.getAttribute('data-fsug-add'); sendFriendRequest(n);
