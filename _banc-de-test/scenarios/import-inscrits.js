@@ -35,4 +35,11 @@ const fs = require('fs'), path = require('path');
   if (!/"am":"B"/.test(r.sam)) fail('Sam (inscrit) rangé en B');
   if (!r.luca || /Luca/.test(r.riders)) fail('Luca invité, pas inscrit d\'office');
   if (r.keys !== 3 || r.vals !== 'A,B,C' || r.plain) fail('groupes gardés en empreintes, sans nom en clair');
+  // Même liste en Excel (.xlsx, lu sans bibliothèque) : même aperçu.
+  await o.evaluate(() => { const s = document.getElementById('mini-sheet'); if (s) s.remove(); });
+  const [fx] = await Promise.all([o.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), o.click('[data-action="event-riders-import"]')]);
+  if (fx) { await fx.setFiles(path.join(__dirname, '..', 'fichiers', 'inscrits.xlsx')); await o.waitForTimeout(800); }
+  const sx = await o.$eval('#mini-sheet', e => e.innerText.replace(/\s+/g, ' ')).catch(() => 'absent');
+  console.log('aperçu xlsx:', sx);
+  if (!/4 lignes · 2 sur Pitbook · 2 autres/.test(sx)) fail('lecture du fichier Excel');
   console.log('errs', JSON.stringify(errs)); if (errs.length) process.exitCode = 1; await b.close(); })();

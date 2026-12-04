@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · sécurité
+
+- Import de liste : les fichiers Excel (.xlsx) sont lus par Pitbook lui-même, sans bibliothèque externe (celle utilisée avait des failles connues). Fichiers de 5 Mo au plus.
+- Pitbook refuse de s'afficher dans le cadre d'un autre site (protection contre les pièges au clic).
+- Fonctions : nodemailer passe en version 10 (deux failles corrigées sur l'envoi des mails).
+
 ## 4 décembre 2026 · importer la liste des inscrits
 
 - Organisateurs : « Importer une liste » sur un roulage (Inscrits) lit l'export de ton outil (Superlaps, Billetweb, RideApp, Excel ou CSV). Les pilotes Pitbook reconnus par leur pseudo ou leur prénom et nom sont rangés dans leur groupe s'ils sont déjà inscrits, sinon invités (personne n'est inscrit sans son accord). Pour les autres, le groupe est gardé sans leur nom en clair : quand ils disent « J'y vais », ils arrivent directement dans leur groupe.

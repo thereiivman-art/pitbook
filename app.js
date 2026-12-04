@@ -28817,16 +28817,55 @@
     if (cur || row.length) { row.push(cur); rows.push(row); }
     return rows.filter(function (r) { return r.some(function (x) { return String(x).trim(); }); });
   }
-  function loadXlsxLib() {
-    if (window.XLSX) return Promise.resolve(window.XLSX);
-    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = function () { window.XLSX ? res(window.XLSX) : rej(new Error('xlsx')); }; s.onerror = rej; document.head.appendChild(s); });
+  // Lecteur XLSX intégré (pas de bibliothèque externe) : un .xlsx est un zip
+  // de fichiers XML. On lit l'annuaire du zip, on décompresse (navigateur :
+  // DecompressionStream) les textes partagés et la 1re feuille, et on en
+  // tire les lignes. Formules et mises en forme ignorées : les valeurs suffisent.
+  function readXlsxRows(buf) {
+    var u8 = new Uint8Array(buf), dv = new DataView(buf), eocd = -1;
+    for (var i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) return Promise.reject(new Error('zip'));
+    var n = dv.getUint16(eocd + 10, true), off = dv.getUint32(eocd + 16, true), files = {}, dec = new TextDecoder();
+    for (var k = 0; k < n && off + 46 <= u8.length; k++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      var method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true), nlen = dv.getUint16(off + 28, true), xlen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true), loc = dv.getUint32(off + 42, true);
+      files[dec.decode(u8.subarray(off + 46, off + 46 + nlen))] = { method: method, csize: csize, loc: loc };
+      off += 46 + nlen + xlen + clen;
+    }
+    var read = function (name) {
+      var f = files[name]; if (!f) return Promise.resolve('');
+      var start = f.loc + 30 + dv.getUint16(f.loc + 26, true) + dv.getUint16(f.loc + 28, true), data = u8.subarray(start, start + f.csize);
+      if (f.method === 0) return Promise.resolve(dec.decode(data));
+      if (f.method !== 8 || typeof DecompressionStream === 'undefined') return Promise.reject(new Error('inflate'));
+      return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    };
+    var sheet = files['xl/worksheets/sheet1.xml'] ? 'xl/worksheets/sheet1.xml' : Object.keys(files).filter(function (f) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(f); }).sort()[0];
+    if (!sheet) return Promise.reject(new Error('sheet'));
+    return Promise.all([read('xl/sharedStrings.xml'), read(sheet)]).then(function (r) {
+      var P = new DOMParser(), shared = [];
+      if (r[0]) Array.prototype.forEach.call(P.parseFromString(r[0], 'application/xml').getElementsByTagName('si'), function (si) {
+        shared.push(Array.prototype.map.call(si.getElementsByTagName('t'), function (t) { return t.textContent; }).join(''));
+      });
+      var col = function (ref) { var m = String(ref || '').match(/^[A-Z]+/), c = 0; if (!m) return -1; for (var j = 0; j < m[0].length; j++) c = c * 26 + m[0].charCodeAt(j) - 64; return c - 1; };
+      return Array.prototype.map.call(P.parseFromString(r[1], 'application/xml').getElementsByTagName('row'), function (row) {
+        var out = [];
+        Array.prototype.forEach.call(row.getElementsByTagName('c'), function (c, idx) {
+          var t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0], val = '';
+          if (t === 's' && v) val = shared[Number(v.textContent)] || '';
+          else if (t === 'inlineStr' && is) val = Array.prototype.map.call(is.getElementsByTagName('t'), function (x) { return x.textContent; }).join('');
+          else if (v) val = v.textContent;
+          var ci = col(c.getAttribute('r')); out[ci >= 0 ? ci : idx] = val;
+        });
+        for (var j = 0; j < out.length; j++) if (out[j] == null) out[j] = '';
+        return out;
+      }).slice(0, 5000);
+    });
   }
   function readImportFile(file) {
-    if (/\.(xlsx|xls|ods)$/i.test(file.name)) return file.arrayBuffer().then(function (buf) { return loadXlsxLib().then(function (X) {
-      var wb = X.read(buf, { type: 'array' }), sh = wb.Sheets[wb.SheetNames[0]];
-      return X.utils.sheet_to_json(sh, { header: 1, raw: false, defval: '' });
-    }); });
-    return file.text().then(parseCsvRows);
+    if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('size'));
+    if (/\.xlsx$/i.test(file.name)) return file.arrayBuffer().then(readXlsxRows);
+    if (/\.(xls|ods|numbers)$/i.test(file.name)) return Promise.reject(new Error('format'));
+    return file.text().then(function (t) { return parseCsvRows(t).slice(0, 5000); });
   }
   // Colonnes reconnues : pseudo / nom complet, prénom, nom, groupe.
   function analyseImportRows(ev, rows) {
@@ -28861,14 +28900,14 @@
   }
   function openRidersImport(eventId) {
     var ev = eventsList().filter(function (e) { return e.id === eventId; })[0]; if (!ev) return;
-    var input = document.createElement('input'); input.type = 'file'; input.accept = '.csv,.txt,.xlsx,.xls,.ods,text/csv';
+    var input = document.createElement('input'); input.type = 'file'; input.accept = '.csv,.txt,.xlsx,text/csv';
     input.addEventListener('change', function () {
       var f = input.files && input.files[0]; if (!f) return;
       readImportFile(f).then(function (rows) {
         var a = analyseImportRows(ev, rows || []);
         if (!a || !a.rows.length) { showToast(L('Colonnes non reconnues : il faut une colonne Nom (ou Pseudo), et si possible Prénom et Groupe.', 'Columns not recognised: a Name (or Nickname) column is needed, ideally First name and Group too.'), 'sticky'); return; }
         showRidersImportSheet(ev, a);
-      }).catch(function () { showToast(L('Fichier illisible.', 'Unreadable file.'), 'error'); });
+      }).catch(function () { showToast(L('Fichier illisible : enregistre-le en CSV ou en Excel (.xlsx).', 'Unreadable file: save it as CSV or Excel (.xlsx).'), 'sticky'); });
     });
     input.click();
   }
