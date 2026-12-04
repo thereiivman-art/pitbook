@@ -46,37 +46,61 @@
   ul.plus { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
   ul.plus li { display: block; padding-left: 16px; position: relative; }
   ul.plus li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
-  a.go + a.alt { display: block; text-align: center; margin-top: 10px; color: var(--ink); }
+  a.go + a.alt, a.alt + a.alt { display: block; text-align: center; margin-top: 10px; color: var(--ink); }
 </style>
 </head>
 <body>
 <main>
   <div class="brand"><img src="icons/icon-192.png" alt=""><strong style="font:700 1.4rem 'Barlow Condensed',sans-serif;">PITBOOK</strong></div>
   <h1 data-fr="Organisateurs de roulages" data-en="Trackday organisers">Organisateurs de roulages</h1>
-  <p class="lead" data-fr="Publie tes roulages là où tes pilotes notent leurs chronos. Gratuit." data-en="Publish your trackdays where your riders log their lap times. Free.">Publie tes roulages là où tes pilotes notent leurs chronos. Gratuit.</p>
+  <p class="lead" data-fr="Tes dates là où tes pilotes notent leurs chronos. Garde ton outil ou gère tout ici. Gratuit." data-en="Your dates where your riders log their lap times. Keep your tool or run everything here. Free.">Tes dates là où tes pilotes notent leurs chronos. Garde ton outil ou gère tout ici. Gratuit.</p>
   <section>
-    <h2 data-fr="Avec Pitbook" data-en="With Pitbook">Avec Pitbook</h2>
+    <h2 data-fr="Ta fiche est sans doute déjà prête" data-en="Your page is probably ready already">Ta fiche est sans doute déjà prête</h2>
+    <p style="margin:0" data-fr="Plus de 100 organisateurs ont déjà leur fiche avec leurs dates 2027 et leur lien de réservation. Cherche ton team dans <b>Teams › Découvrir</b> et touche <b>Réclamer</b>." data-en="Over 100 organisers already have their page with their 2027 dates and booking link. Find your team in <b>Teams › Discover</b> and tap <b>Claim</b>."></p>
+  </section>
+  <section>
+    <h2 data-fr="Tu gardes ton outil" data-en="You keep your tool">Tu gardes ton outil</h2>
+    <p class="after" style="margin:0 0 10px" data-fr="Superlaps, Billetweb, RideApp ou ton site : tes inscriptions et paiements restent chez toi." data-en="Superlaps, Billetweb, RideApp or your website: bookings and payments stay with you."></p>
     <ul class="plus">
-      <li data-fr="<b>Publie tes roulages</b> avec ton lien de réservation." data-en="<b>Publish your trackdays</b> with your booking link."></li>
-      <li data-fr="<b>Suis tes inscrits</b> par groupe, exporte-les, pointe-les au paddock." data-en="<b>Track your sign-ups</b> by group, export them, check them in at the paddock."></li>
-      <li data-fr="<b>Affiche les horaires</b> de chaque groupe et du pitlane." data-en="<b>Show the schedule</b> for each group and the pitlane."></li>
-      <li data-fr="<b>Préviens tes inscrits</b> d'un geste : horaire, météo, rappel." data-en="<b>Notify your riders</b> in one tap: schedule, weather, reminder."></li>
-      <li data-fr="<b>Affiche le QR paddock</b> : les pilotes rejoignent ton roulage." data-en="<b>Display the paddock QR</b>: riders join your trackday."></li>
-      <li data-fr="<b>Partage le podium du jour</b> et les chronos de tes pilotes." data-en="<b>Share the day's podium</b> and your riders' lap times."></li>
+      <li data-fr="<b>Rien à resaisir</b> : tes dates sont en ligne, « Réserver » renvoie vers ta billetterie." data-en="<b>Nothing to re-enter</b>: your dates are online, “Book” sends riders to your ticketing."></li>
+      <li data-fr="<b>Importe ta liste d'inscrits</b> (CSV ou Excel) : chaque pilote arrive dans son groupe." data-en="<b>Import your sign-up list</b> (CSV or Excel): each rider lands in their group."></li>
+      <li data-fr="<b>Tes pilotes se déclarent</b> d'un geste : « J'y vais »." data-en="<b>Your riders check in</b> with one tap: “I'm going”."></li>
+      <li data-fr="<b>Si tu as 5 minutes</b> : la photo des horaires et le QR paddock." data-en="<b>If you have 5 minutes</b>: a photo of the schedule and the paddock QR."></li>
+    </ul>
+  </section>
+  <section>
+    <h2 data-fr="Tu gères tout dans Pitbook" data-en="You run everything in Pitbook">Tu gères tout dans Pitbook</h2>
+    <ul class="plus">
+      <li data-fr="<b>Publie tes roulages</b> : circuit, dates, groupes, prix, lien." data-en="<b>Publish your trackdays</b>: circuit, dates, groups, price, link."></li>
+      <li data-fr="<b>Accepte, mets en attente ou refuse</b> les demandes, le pilote est prévenu." data-en="<b>Accept, hold or decline</b> requests, the rider is notified."></li>
+      <li data-fr="<b>Liste d'attente</b> : une place se libère, le premier est alerté." data-en="<b>Waiting list</b>: a spot opens up, the first in line is alerted."></li>
+      <li data-fr="<b>Groupes, export, pointage</b> au paddock, roulages réservés à tes adhérents." data-en="<b>Groups, export, check-in</b> at the paddock, trackdays for your members only."></li>
+      <li data-fr="<b>Horaires</b> de chaque groupe et du pitlane, <b>annonces</b> d'un geste." data-en="<b>Schedule</b> for each group and the pitlane, <b>announcements</b> in one tap."></li>
+    </ul>
+  </section>
+  <section>
+    <h2 data-fr="Dans les deux cas" data-en="Either way">Dans les deux cas</h2>
+    <ul class="plus">
+      <li data-fr="<b>Tes abonnés prévenus</b> de chaque nouvelle date." data-en="<b>Your followers notified</b> of every new date."></li>
+      <li data-fr="<b>Ton calendrier sur ton site</b> : bouton Intégrer, un copier-coller." data-en="<b>Your calendar on your website</b>: Embed button, one copy-paste."></li>
+      <li data-fr="<b>Rappel la veille</b> à tes pilotes, avec la météo du circuit." data-en="<b>Reminder the day before</b> to your riders, with the circuit weather."></li>
+      <li data-fr="<b>Podium du jour et stories</b> avec le nom de ton team." data-en="<b>Day's podium and stories</b> with your team's name."></li>
+      <li data-fr="<b>Coachs et photographe officiels</b> mis en avant sur ta page (Team PRO)." data-en="<b>Official coaches and photographer</b> featured on your page (Team PRO)."></li>
     </ul>
   </section>
   <section>
     <h2 data-fr="Démarrer en 3 étapes" data-en="Start in 3 steps">Démarrer en 3 étapes</h2>
     <ol>
       <li><span class="n">1</span><span data-fr="Crée ton compte <b>Organisateur</b>." data-en="Create an <b>Organiser</b> account."></span></li>
-      <li><span class="n">2</span><span data-fr="Crée ton <b>team</b>, puis publie tes roulages : circuit, dates, groupes, prix, lien." data-en="Create your <b>team</b>, then publish your trackdays: circuit, dates, groups, price, link."></span></li>
-      <li><span class="n">3</span><span data-fr="Le jour J, affiche le <b>QR paddock</b> à l'accueil." data-en="On the day, display the <b>paddock QR</b> at reception."></span></li>
+      <li><span class="n">2</span><span data-fr="<b>Réclame ta fiche</b>, ou crée ton team s'il n'y est pas." data-en="<b>Claim your page</b>, or create your team if it isn't there."></span></li>
+      <li><span class="n">3</span><span data-fr="Choisis : garde ton outil et importe ta liste, ou gère tes inscrits ici." data-en="Choose: keep your tool and import your list, or manage sign-ups here."></span></li>
     </ol>
   </section>
   <p class="why" data-fr="Une question, un besoin particulier ? Écris à contact@pitbook.fr." data-en="A question or a special need? Write to contact@pitbook.fr."></p>
   <a class="go" href="./?role=organisateur" data-fr="Créer mon compte" data-en="Create my account">Créer mon compte</a>
   <a class="alt" href="installer.html" data-fr="Installer l'appli sur mon téléphone" data-en="Install the app on my phone">Installer l'appli sur mon téléphone</a>
   <a class="alt" href="pilotes.html" data-fr="Le guide des pilotes" data-en="The riders' guide">Le guide des pilotes</a>
+  <a class="alt" href="coachs.html" data-fr="Le guide des coachs" data-en="The coaches' guide">Le guide des coachs</a>
 </main>
 <script src="installer.js"></script>
 </body>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="Pitbook for coaches">Pitbook pour les coachs</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pitbook">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Pitbook pour les coachs">
+<meta property="og:description" content="Propose tes séances de coaching et tes baptêmes sur les roulages de tes pilotes. Gratuit.">
+<meta property="og:url" content="https://pitbook.fr/coachs.html">
+<meta property="og:image" content="https://pitbook.fr/icons/og-pitbook.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pitbook, le carnet de bord de la piste">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Propose tes séances de coaching et tes baptêmes sur les roulages de tes pilotes. Gratuit.">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #f4f3ef; --ink: #14161a; --red: #c8261f; --muted: #5b5f66; --card: #fff; --line: #e2e0d9; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14161a; --ink: #f4f3ef; --muted: #a9adb4; --card: #1d2026; --line: #2c3038; --red: #f0544a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 Barlow, system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 16px 40px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .brand img { width: 44px; height: 44px; border-radius: 10px; }
+  h1 { font: 700 2rem/1.05 'Barlow Condensed', sans-serif; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.01em; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabs button { flex: 1; font: 600 1rem 'Barlow Condensed', sans-serif; text-transform: uppercase; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  section[hidden] { display: none; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  li { display: flex; gap: 12px; align-items: flex-start; }
+  .n { flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; font: 700 1.1rem 'Barlow Condensed', sans-serif; }
+  .ico { display: inline-block; vertical-align: -4px; }
+  .after { margin: 14px 0 0; color: var(--muted); font-size: 0.95rem; }
+  .why { margin-top: 18px; color: var(--muted); font-size: 0.95rem; }
+  a.go { display: block; text-align: center; margin-top: 18px; padding: 12px; border-radius: 12px; background: var(--red); color: #fff; text-decoration: none; font: 700 1.1rem 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+  section + section { margin-top: 14px; }
+  h2 { font: 700 1.25rem/1.1 'Barlow Condensed', sans-serif; text-transform: uppercase; margin: 0 0 12px; }
+  ul.plus { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  ul.plus li { display: block; padding-left: 16px; position: relative; }
+  ul.plus li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+  a.go + a.alt { display: block; text-align: center; margin-top: 10px; color: var(--ink); }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; }
+  .kpis div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; }
+  .kpis b { display: block; font: italic 800 1.25rem/1.05 'Barlow Condensed', sans-serif; color: var(--red); text-transform: uppercase; }
+  .kpis span { font-size: 0.82rem; color: var(--muted); line-height: 1.25; display: block; margin-top: 4px; }
+  .gains { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .gains li { display: flex; gap: 12px; align-items: flex-start; }
+  .gi { flex: 0 0 34px; height: 34px; border-radius: 10px; background: var(--bg); color: var(--red); display: grid; place-items: center; }
+  .gi svg { width: 20px; height: 20px; }
+  .gains b { display: block; }
+  .gains span.t { color: var(--muted); font-size: 0.95rem; }
+  ol.when li b { display: block; }
+  ul.not { margin: 0; padding-left: 18px; color: var(--muted); }
+  ul.not li { margin: 4px 0; display: list-item; }
+  .alt-links { text-align: center; margin-top: 12px; display: grid; gap: 8px; }
+  .alt-links a { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="icons/icon-192.png" alt=""><strong style="font:700 1.4rem 'Barlow Condensed',sans-serif;">PITBOOK</strong></div>
+  <h1 data-fr="Coachs" data-en="Coaches">Coachs</h1>
+  <p class="lead" data-fr="Propose tes séances de coaching et tes baptêmes sur les roulages de tes pilotes. Gratuit." data-en="Offer your coaching sessions and ride-alongs at your riders&#x27; trackdays. Free."></p>
+  <div class="kpis"><div><b data-fr="Badge Coach" data-en="Coach badge"></b><span data-fr="donné par l&#x27;admin ou un Team PRO" data-en="granted by the admin or a Team PRO"></span></div><div><b data-fr="Créneaux" data-en="Slots"></b><span data-fr="tes dispos, roulage par roulage" data-en="your availability, trackday by trackday"></span></div><div><b data-fr="0 paiement" data-en="0 payment"></b><span data-fr="ça se règle entre vous" data-en="settled between you"></span></div></div>
+  <section>
+    <h2 data-fr="Dans ton espace coaching" data-en="In your coaching space"></h2>
+    <ul class="gains">
+      <li><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M8 14h3"/></svg></span><span><b data-fr="Déclare tes dispos" data-en="Set your availability"></b><span class="t" data-fr="Sur chaque roulage, créneau par créneau, coaching et baptême à part." data-en="At each trackday, slot by slot, coaching and ride-alongs separately."></span></span></li>
+      <li><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg></span><span><b data-fr="Reçois des demandes" data-en="Get requests"></b><span class="t" data-fr="Un pilote touche un de tes créneaux : tu acceptes, refuses ou proposes un autre horaire." data-en="A rider taps one of your slots: you accept, decline or suggest another time."></span></span></li>
+      <li><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b data-fr="Propose toi-même" data-en="Offer it yourself"></b><span class="t" data-fr="Un coaching à un pilote, un baptême à un pilote ou un accompagnant." data-en="Coaching to a rider, a ride-along to a rider or a companion."></span></span></li>
+      <li><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16M7 15l3-4 3 2 4-6"/></svg></span><span><b data-fr="Suis tes pilotes" data-en="Follow your riders"></b><span class="t" data-fr="Un plan de travail par pilote et vos messages, d&#x27;un roulage à l&#x27;autre." data-en="A training plan per rider and your messages, from one trackday to the next."></span></span></li>
+      <li><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span><b data-fr="Sois mis en avant" data-en="Get featured"></b><span class="t" data-fr="Un Team PRO affiche jusqu&#x27;à 5 coachs sur sa page, ton badge est visible partout." data-en="A Team PRO shows up to 5 coaches on its page, your badge shows everywhere."></span></span></li>
+    </ul>
+  </section>
+  <section>
+    <h2 data-fr="Ta journée de coach" data-en="Your coaching day"></h2>
+    <ol class="when">
+      <li><span class="n">1</span><span><b data-fr="Avant" data-en="Before"></b><span data-fr="Rejoins le roulage et déclare tes créneaux libres." data-en="Join the trackday and set your free slots."></span></span></li>
+      <li><span class="n">2</span><span><b data-fr="Le matin" data-en="In the morning"></b><span data-fr="Ouvre l&#x27;espace coaching : demandes à traiter, pilotes du jour." data-en="Open the coaching space: requests to handle, today&#x27;s riders."></span></span></li>
+      <li><span class="n">3</span><span><b data-fr="Entre les sessions" data-en="Between sessions"></b><span data-fr="Note tes conseils dans le plan du pilote." data-en="Write your advice in the rider&#x27;s plan."></span></span></li>
+      <li><span class="n">4</span><span><b data-fr="Après" data-en="Afterwards"></b><span data-fr="Échangez par message, préparez le prochain roulage." data-en="Message each other, get ready for the next trackday."></span></span></li>
+    </ol>
+  </section>
+  <section>
+    <h2 data-fr="Bon à savoir" data-en="Good to know"></h2>
+    <ul class="not">
+      <li data-fr="Rien n&#x27;est réservé ni payé dans Pitbook : ça se règle entre vous." data-en="Nothing is booked or paid in Pitbook: it&#x27;s settled between you."></li>
+      <li data-fr="Le badge Coach est donné par l&#x27;admin ou le Team Leader d&#x27;un Team PRO." data-en="The Coach badge is granted by the admin or the leader of a Team PRO."></li>
+      <li data-fr="Un coach reste pilote : ton carnet de chronos est le même." data-en="A coach is still a rider: your lap time logbook stays the same."></li>
+    </ul>
+  </section>
+  <p class="why" data-fr="Pour obtenir le badge : demande au Team Leader de ton club, ou écris à contact@pitbook.fr." data-en="To get the badge: ask your club&#x27;s Team Leader, or write to contact@pitbook.fr."></p>
+  <a class="go" href="./" data-fr="Créer mon compte" data-en="Create my account">Créer mon compte</a>
+  <div class="alt-links"><a href="installer.html" data-fr="Installer l&#x27;appli sur mon téléphone" data-en="Install the app on my phone">Installer l'appli</a><a href="pilotes.html" data-fr="Le guide des pilotes" data-en="The riders&#x27; guide">Le guide des pilotes</a><a href="organisateurs.html" data-fr="Le guide des organisateurs" data-en="The organisers&#x27; guide">Le guide des organisateurs</a></div>
+</main>
+<script src="installer.js"></script>
+</body>
+</html>
