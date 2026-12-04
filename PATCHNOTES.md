@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · page de team épurée
+
+- « Ajouter un roulage » propose aussi d'importer une liste de dates : plus de bouton Importer à part.
+- « Écrire au team » : Message ou Sondage se choisit dans le formulaire.
+
 ## 4 décembre 2026 · logos et « vu » sur tous tes appareils
 
 - Logos et photos des teams : de retour partout (ils n'avaient pas disparu, ils n'étaient plus chargés).

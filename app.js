@@ -28599,9 +28599,9 @@
     // period -- only the ones that have something in them.
     var body = (editingEventId === 'new' && prefillEventTeamId === team.id)
       ? teamCard('', renderEventForm())
-      : (canMng ? '<div class="team-ev-actions"><button type="button" class="primary add-chrono-btn" data-action="team-event-add" data-team="' + escapeHtml(team.id) + '">+ ' + tr('add_event_heading') + '</button>' +
-        '<button type="button" class="ghost" data-action="team-import-toggle" data-team="' + escapeHtml(team.id) + '" aria-expanded="' + (teamImportOpenFor === team.id) + '">' + L('Importer', 'Import') + '</button></div>' +
-        (teamImportOpenFor === team.id ? '<div class="card">' + renderEventImportCard(team.id) + '</div>' : '') : '');
+      : (canMng ? '<div class="team-ev-actions"><button type="button" class="primary add-chrono-btn" data-action="team-event-add" data-team="' + escapeHtml(team.id) + '">+ ' + tr('add_event_heading') + '</button></div>' +
+        // Importer : depuis « Ajouter un roulage » (Partir de…), fermé par ✕.
+        (teamImportOpenFor === team.id ? '<div class="card team-import-card"><button type="button" class="fsug-close team-import-x" data-action="team-import-toggle" data-team="' + escapeHtml(team.id) + '" aria-label="' + escapeHtml(L('Fermer', 'Close')) + '">✕</button>' + renderEventImportCard(team.id) + '</div>' : '') : '');
     if (!all.length) {
       body += evCard('', '<div class="empty-state">' + tr('no_events_team') + '</div>');
       return body;
@@ -29312,6 +29312,10 @@
           '<option value="adherents">' + tr('adherents_only') + '</option>' +
           '</select>'
         : '';
+      var composerTabs = '<div class="seg-tabs team-composer-tabs">' + [['message', L('Message', 'Message')], ['poll', L('Sondage', 'Poll')]].map(function (m) {
+        return '<button type="button" data-action="team-composer-open" data-mode="' + m[0] + '" aria-pressed="' + (teamComposerMode === m[0]) + '">' + m[1] + '</button>';
+      }).join('') + '</div>';
+      if (teamComposerMode === 'message' || teamComposerMode === 'poll') composerHtml += composerTabs;
       if (teamComposerMode === 'message') {
         composerHtml += '<form class="team-feed-form" data-action="team-feed-form" data-team="' + escapeHtml(team.id) + '">' +
           '<input type="text" placeholder="' + tr('write_to_team_placeholder') + '" data-team-feed-input autofocus>' +
@@ -29342,8 +29346,8 @@
       } else {
         // Same pattern as everywhere: the main action as a big button on
         // top, the secondary one (poll) as a quiet link under it.
-        composerCta = '<button type="button" class="primary add-chrono-btn" data-action="team-composer-open" data-mode="message">+ Écrire au team</button>' +
-          '<div class="carnet-add-help team-composer-poll-link"><button type="button" class="link-btn" data-action="team-composer-open" data-mode="poll">ou lancer un sondage</button></div>';
+        // Un seul bouton : Message ou Sondage se choisit dans le formulaire.
+        composerCta = '<button type="button" class="primary add-chrono-btn" data-action="team-composer-open" data-mode="message">+ Écrire au team</button>';
       }
     }
     var bFil = (composerHtml ? teamCard('', composerHtml) : composerCta) + teamCard('', feedBody);
@@ -35576,6 +35580,11 @@
     var bind = function () {
       box.querySelectorAll('[data-wz-go]').forEach(function (b) { b.addEventListener('click', function () { read(); render(parseInt(b.getAttribute('data-wz-go'), 10)); }); });
       box.querySelectorAll('[data-wz-dup]').forEach(function (b) { b.addEventListener('click', function () { ov.remove(); duplicateEvent(b.getAttribute('data-wz-dup')); }); });
+      var imp = box.querySelector('[data-wz-import]');
+      if (imp) imp.addEventListener('click', function () {
+        ov.remove(); teamImportOpenFor = teamId; eventImportPreview = null; eventImportText = null; renderRoot();
+        setTimeout(function () { var c = document.querySelector('.team-import-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+      });
       var done = box.querySelector('[data-wz-create]'); if (done) done.addEventListener('click', function () { read(); create(); });
     };
     var read = function () {
@@ -35606,7 +35615,8 @@
       if (n === 0) {
         var own = (STATE.events || []).filter(function (e) { return e.teamId === teamId; }).sort(function (a, b) { return a.dateStart < b.dateStart ? 1 : -1; }).slice(0, 5);
         html += '<div class="mini-sheet-choices"><button type="button" class="primary" data-wz-go="1">' + L('Page vide', 'Blank page') + '</button>' +
-          own.map(function (e) { return '<button type="button" class="ghost" data-wz-dup="' + escapeHtml(e.id) + '">' + L('Dupliquer ', 'Duplicate ') + escapeHtml(e.circuit + ' · ' + formatEventRange(e, true)) + '</button>'; }).join('') + '</div>';
+          own.map(function (e) { return '<button type="button" class="ghost" data-wz-dup="' + escapeHtml(e.id) + '">' + L('Dupliquer ', 'Duplicate ') + escapeHtml(e.circuit + ' · ' + formatEventRange(e, true)) + '</button>'; }).join('') +
+          '<button type="button" class="ghost" data-wz-import>' + L('Importer une liste de dates', 'Import a list of dates') + '</button></div>';
       } else if (n === 1) {
         html += '<label for="wz-circuit">Circuit</label><select id="wz-circuit">' + circuitOptionsHtml(allCircuits(), w.circuit) + '</select>' +
           '<label for="wz-start">' + L('Début', 'Start') + '</label><input type="date" id="wz-start" value="' + escapeHtml(w.dateStart) + '">' +

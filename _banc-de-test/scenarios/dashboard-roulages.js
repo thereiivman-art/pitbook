@@ -15,9 +15,13 @@ const { chromium, BASE } = require('../lib');
     const p = await run(hash);
     console.log(label, 'pastilles:', await p.$$eval('.pill-btn', e => e.map(x => x.innerText).join('/')));
     const tl = p.locator('.mp-tabs [data-mp-tab="bientot"]'); if (await tl.count() && !(await p.$('[data-mp-sec="bientot"]:not([hidden])'))) { await tl.click(); await p.waitForTimeout(400); }
-    console.log(label, '| Importer:', !!(await p.$('[data-action="team-import-toggle"]')), '| + Ajouter:', !!(await p.$('[data-action="team-event-add"]')), '| À compléter:', !!(await p.$('[data-pill-group="teamev"][data-pill="completer"]')), '| puces:', await p.$$eval('.todo-chip', e => e.length));
+    console.log(label, '| bouton Importer à part:', !!(await p.$('[data-action="team-import-toggle"]')), '| + Ajouter:', !!(await p.$('[data-action="team-event-add"]')), '| À compléter:', !!(await p.$('[data-pill-group="teamev"][data-pill="completer"]')), '| puces:', await p.$$eval('.todo-chip', e => e.length));
+    if (await p.$('[data-action="team-import-toggle"]')) { console.log('ÉCHEC bouton Importer encore visible'); process.exitCode = 1; }
     if (label === 'organisateur leader') {
-      await p.click('[data-action="team-import-toggle"]'); await p.waitForTimeout(400);
+      // Importer : dans « Ajouter un roulage » › Partir de…
+      await p.click('[data-action="team-event-add"]'); await p.waitForTimeout(400);
+      await p.click('[data-wz-import]'); await p.waitForTimeout(500);
+      if (!(await p.$('.team-import-card #evimp-text'))) { console.log('ÉCHEC import depuis Ajouter'); process.exitCode = 1; }
       console.log(' carte import: preset', await p.$$eval('#evimp-preset option', e => e.map(x => x.innerText).join('/')), '| select team:', !!(await p.$('#evimp-team')));
       await p.fill('#evimp-text', '2027-05-01 | 2027-05-02 | Magny Cours | 200 € | https://example.com'); await p.click('[data-action="evimp-check"]'); await p.waitForTimeout(400);
       await p.click('[data-action="evimp-go"]'); await p.waitForTimeout(700);
