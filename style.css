@@ -6436,3 +6436,61 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .pneus-earn span { display: flex; flex-direction: column; align-items: center; padding: 0.45rem 0.3rem; border-radius: 0.7rem; background: var(--surface-alt); font-size: 0.8rem; color: var(--text-muted, var(--muted)); }
 .pneus-earn b { font-family: var(--font-display); font-style: italic; font-size: 1.15rem; color: var(--accent, #c8261f); line-height: 1.1; }
 .pneus-style { margin-top: 0.4rem; }
+
+/* Aide : bouton Guides bien visible, de l'air avant les partenaires */
+.guide-main { display: block; text-align: center; margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 12px; text-decoration: none; font-weight: 700; background: var(--accent); color: var(--accent-ink); }
+.guide-main:hover { background: var(--accent-strong); }
+.aide-gap { height: 1.2rem; }
+a.header-icon-btn { display: inline-grid; place-items: center; color: inherit; text-decoration: none; }
+
+/* ---- Passe d'aération (4 décembre 2026) : plus d'air entre les blocs,
+   les titres de section et les rangées de boutons. ---- */
+.card + .card { margin-top: 1.1rem; }
+.feed-day { margin: 1.8rem 0 0.7rem; }
+.rr-wrap { margin: 0.8rem 0 1.4rem; }
+.rr-wrap .feed-day { margin-top: 0.6rem; }
+.stories-row { padding-bottom: 1rem; margin-top: 0.3rem; }
+.set-group + .set-group { margin-top: 1.4rem; }
+.set-group-title { margin-bottom: 0.5rem; }
+.outing-actions, .mini-sheet-actions, .friend-row-actions, .chrono-target-actions { gap: 0.6rem; }
+.card .help-text + button, .card .help-text + .ghost, .card .help-text + .primary, .card p + button { margin-top: 0.7rem; }
+.look-sub { display: block; margin-top: 1rem; margin-bottom: 0.35rem; }
+.sub-pills { margin-bottom: 0.9rem; }
+.pill-tabs { margin-bottom: 1rem; }
+.friend-row + .friend-row { margin-top: 0.15rem; }
+.info-row { padding-block: 0.7rem; }
+
+/* ---- Bannières hommage : numéro + couleurs + motif, sans nom ni logo ---- */
+.person-hero[data-cover^="h-"] .ph-cover { overflow: hidden; }
+.person-hero[data-cover^="h-"] .ph-cover::after { position: absolute; right: 4%; bottom: -0.18em; font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 132px; line-height: 1; letter-spacing: -0.04em; pointer-events: none; }
+/* MotoGP */
+.person-hero[data-cover="h-20"] .ph-cover { background: linear-gradient(115deg, #0d1b4d 0 46%, #ffffff 46% 52%, #d7182a 52% 70%, #0d1b4d 70%); }
+.person-hero[data-cover="h-20"] .ph-cover::after { content: '20'; color: #ffffff; -webkit-text-stroke: 3px #d7182a; }
+.person-hero[data-cover="h-5"] .ph-cover { background: linear-gradient(90deg, #0b3fa8 0 33%, #ffffff 33% 66%, #d7182a 66%); }
+.person-hero[data-cover="h-5"] .ph-cover::after { content: '5'; color: #14161a; right: 40%; }
+.person-hero[data-cover="h-93"] .ph-cover { background: radial-gradient(circle at 85% 30%, rgba(255,214,0,0.35), transparent 40%), linear-gradient(135deg, #b5070f, #e01a22 60%, #7a0408); }
+.person-hero[data-cover="h-93"] .ph-cover::after { content: '93'; color: #ffd400; -webkit-text-stroke: 2px #14161a; }
+.person-hero[data-cover="h-46"] .ph-cover { background: radial-gradient(circle at 18% 50%, #ffb000 0 14%, transparent 15%), repeating-conic-gradient(from 0deg at 18% 50%, rgba(255,176,0,0.55) 0 8deg, transparent 8deg 20deg), #e8f20f; }
+.person-hero[data-cover="h-46"] .ph-cover::after { content: '46'; color: #1a3cc4; }
+/* Superbike et Coupe de France */
+.person-hero[data-cover="h-superbike"] .ph-cover { background: repeating-linear-gradient(135deg, #0a8a3a 0 26px, #ffffff 26px 52px); }
+.person-hero[data-cover="h-superbike"] .ph-cover::after { content: 'SUPERBIKE'; color: #14161a; font-size: 58px; background: #ffffff; padding: 0 0.12em; bottom: 0.12em; border-radius: 6px; }
+.person-hero[data-cover="h-france"] .ph-cover { background: linear-gradient(180deg, #0b3fa8 0 33%, #ffffff 33% 66%, #d7182a 66%); }
+.person-hero[data-cover="h-france"] .ph-cover::after { content: 'FR'; color: #ffffff; background: #0b3fa8; padding: 0 0.15em; border-radius: 8px; bottom: 0.12em; font-size: 100px; border: 4px solid #ffffff; }
+/* Endurance moto */
+.person-hero[data-cover="h-endurance"] .ph-cover { background: radial-gradient(ellipse at 12% 70%, rgba(255,220,60,0.9) 0 5%, rgba(255,220,60,0.25) 12%, transparent 30%), radial-gradient(ellipse at 22% 72%, rgba(255,220,60,0.85) 0 4%, transparent 22%), linear-gradient(180deg, #060810, #121a2e 75%, #23263a); }
+.person-hero[data-cover="h-endurance"] .ph-cover::after { content: '24H'; color: #ffd400; font-size: 108px; }
+.person-hero[data-cover="h-plaques"] .ph-cover { background: repeating-linear-gradient(90deg, #14161a 0 120px, #1d2026 120px 240px); }
+.person-hero[data-cover="h-plaques"] .ph-cover::after { content: '7  11  38'; white-space: pre; color: #14161a; background: #ffd400; padding: 0 0.15em; border-radius: 10px; font-size: 88px; bottom: 0.14em; }
+/* F1 */
+.person-hero[data-cover="h-44"] .ph-cover { background: linear-gradient(120deg, #2a0d4a, #6b21a8 55%, #c084fc); }
+.person-hero[data-cover="h-44"] .ph-cover::after { content: '44'; color: #ffffff; }
+.person-hero[data-cover="h-1"] .ph-cover { background: linear-gradient(120deg, #ff6a00, #ff8f1f 55%, #14161a 55% 60%, #ff6a00 60%); }
+.person-hero[data-cover="h-1"] .ph-cover::after { content: '1'; color: #14161a; }
+.person-hero[data-cover="h-16"] .ph-cover { background: linear-gradient(160deg, #d40000, #a80000 70%, #ffde00 70% 74%, #a80000 74%); }
+.person-hero[data-cover="h-16"] .ph-cover::after { content: '16'; color: #ffde00; }
+.person-hero[data-cover="h-grille"] .ph-cover { background: radial-gradient(circle at 14% 40%, #ff2a1a 0 7%, transparent 8%), radial-gradient(circle at 26% 40%, #ff2a1a 0 7%, transparent 8%), radial-gradient(circle at 38% 40%, #ff2a1a 0 7%, transparent 8%), radial-gradient(circle at 50% 40%, #ff2a1a 0 7%, transparent 8%), radial-gradient(circle at 62% 40%, #ff2a1a 0 7%, transparent 8%), linear-gradient(#14161a 0 70%, transparent 70%), conic-gradient(#ffffff 25%, #14161a 0 50%, #ffffff 0 75%, #14161a 0) 0 0 / 28px 28px; }
+/* Rallye-raid */
+.person-hero[data-cover="h-raid"] .ph-cover { background: radial-gradient(ellipse at 70% 120%, #c9862f 0 30%, transparent 31%), radial-gradient(ellipse at 20% 130%, #e3a54a 0 35%, transparent 36%), linear-gradient(180deg, #f6c46a, #f19a3e 60%, #c9862f); }
+.person-hero[data-cover="h-raid"] .ph-cover::after { content: 'RAID'; color: #ffffff; font-size: 100px; text-shadow: 0 3px 0 rgba(0,0,0,0.2); }
+@media (max-width: 420px) { .person-hero[data-cover^="h-"] .ph-cover::after { font-size: 104px; } .person-hero[data-cover="h-plaques"] .ph-cover::after { font-size: 64px; } .person-hero[data-cover="h-superbike"] .ph-cover::after, .person-hero[data-cover="h-france"] .ph-cover::after { font-size: 72px; } }

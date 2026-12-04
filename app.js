@@ -5964,17 +5964,15 @@
     html += '<div class="help-text">' + tr('about_text') + '</div>';
     html += '<div style="margin-top:1.1rem; display:flex; gap:0.5rem; flex-wrap:wrap;"><button type="button" class="ghost" id="tutorial-open-btn">' + tr('review_tutorial_btn') + '</button><button type="button" class="ghost" data-action="install-guide">' + L('Installer l\'appli', 'Install the app') + '</button></div>';
     // Guides en page web (plus de PDF) : à lire ou à envoyer à un ami.
-    var guideLink = function (page, label) { return '<a class="ghost guide-link" href="' + page + '.html?lang=' + currentLang() + '" target="_blank" rel="noopener">' + label + ' ↗</a>'; };
     // Un seul lien à envoyer : le menu des guides (pilote, accompagnant,
     // organisateur, installer), en français ou en anglais.
-    html += '<div class="guide-links"><div class="help-text">' + L('Les guides Pitbook, à lire ou à envoyer : pitbook.fr/guide.html', 'The Pitbook guides, to read or send: pitbook.fr/guide.html') + '</div>' +
-      '<div class="guide-links-row">' + guideLink('guide', L('Guides', 'Guides')) + '</div></div>';
+    html += '<a class="primary guide-main" href="guide.html?lang=' + currentLang() + '" target="_blank" rel="noopener">' + L('Guides', 'Guides') + '</a>';
     html = '<div class="app-version-row card"><span class="help-text">' + L('Version de l\'appli : ', 'App version: ') + escapeHtml(currentAppVersion()) + '</span>' +
       '<button type="button" class="ghost" data-action="open-patchnotes">' + L('Nouveautés', 'What\'s new') + '</button>' +
       '<button type="button" class="ghost" data-action="check-app-update">' + L('Mettre à jour', 'Update') + '</button></div>' +
       // Nos partenaires : dans sa propre carte (plus collée aux remerciements),
       // et modifiable ici même par l'admin.
-      renderSubPills('aidesub', [['apropos', 'À propos', html + renderPartnersCard() +
+      renderSubPills('aidesub', [['apropos', 'À propos', html + '<div class="aide-gap"></div>' + renderPartnersCard() +
         // Remerciements aux contributeurs de Pitbook.
         '<div class="card credits-card"><h2 class="section-title">' + L('Remerciements', 'Thanks') + '</h2><p class="help-text">' + L('Merci à Alexis, Maymay et Kévin pour leurs idées, leurs tests et le logo, et à tous les pilotes et accompagnants qui testent Pitbook.', 'Thanks to Alexis, Maymay and Kévin for their ideas, testing and the logo, and to every rider and companion testing Pitbook.') + '</p></div>'], ['badges', 'Badges', flatSections(renderBadgesLegend())],
       ['confidentialite', L('Confidentialité', 'Privacy'), renderPrivacyPolicyHtml()], ['mentions', L('Mentions légales', 'Legal'), renderLegalNoticeHtml()]]);
@@ -6103,6 +6101,7 @@
       (local ? '<br>' + L('Dernier échec de mail vu sur cet appareil : ', 'Last email failure seen on this device: ') + '<span style="word-break:break-all;">' + escapeHtml(local) + '</span>' : '') + '</p></div>';
   }
   function renderAdminTab() {
+    enableAdminLive();
     var asCard = function (h) { return h ? '<div class="card">' + h.replace('margin-top:1.2rem; border-top:1px solid var(--border); padding-top:0.9rem;', '') + '</div>' : ''; };
     if (allSessionsState !== 'done') ensureAllSessions();
     ensureAllEvents(); ensureAllFollows(); ensureAllUsers();
@@ -22510,7 +22509,16 @@
   // Personnalisation débloquée par les pneus (total atteint) : de
   // nouvelles couleurs et une bannière, sans rien retirer aux autres.
   var PNEUS_UNLOCK_COLORS = [['#3a3f47', 'Carbone', 150], ['#c9a227', 'Or', 300], ['#d63f8c', 'Rose', 600], ['#0f9fa8', 'Turquoise', 1000]];
-  var PNEUS_UNLOCK_COVERS = function () { return [['carbone', L('Carbone', 'Carbon'), 800], ['damier-anim', L('Damier animé', 'Waving flag'), 1100], ['nuit', L('Piste de nuit', 'Night track'), 1600]].concat(PNEUS_KERBS().map(function (k) { return [k[0], k[1], k[2] + 200]; })); };
+  // Bannières hommage : le numéro, les couleurs et un motif de l'idole ou de
+  // la discipline, sans nom, sans logo ni marque (droit à l'image, marques).
+  var PNEUS_HOMMAGE_COVERS = function () { return [
+    ['h-20', L('Hommage #20', 'Tribute #20'), 1200], ['h-5', L('Hommage #5', 'Tribute #5'), 1200], ['h-93', L('Hommage #93', 'Tribute #93'), 1200], ['h-46', L('Hommage #46', 'Tribute #46'), 1500],
+    ['h-superbike', L('Superbike', 'Superbike'), 1000], ['h-france', L('Coupe de France', 'French Cup'), 1000],
+    ['h-endurance', L('Endurance 24 h', '24h Endurance'), 1300], ['h-plaques', L('Plaques jaunes', 'Yellow plates'), 1100],
+    ['h-44', L('Hommage #44', 'Tribute #44'), 1200], ['h-1', L('Hommage #1', 'Tribute #1'), 1200], ['h-16', L('Hommage #16', 'Tribute #16'), 1200], ['h-grille', L('Grille de départ', 'Starting grid'), 1400],
+    ['h-raid', L('Rallye-raid', 'Rally raid'), 1100]
+  ]; };
+  var PNEUS_UNLOCK_COVERS = function () { return [['carbone', L('Carbone', 'Carbon'), 800], ['damier-anim', L('Damier animé', 'Waving flag'), 1100], ['nuit', L('Piste de nuit', 'Night track'), 1600]].concat(PNEUS_KERBS().map(function (k) { return [k[0], k[1], k[2] + 200]; })).concat(PNEUS_HOMMAGE_COVERS()); };
   // Cosmétiques façon Discord : rien d'utile, juste montrer qu'on est actif.
   var PNEUS_FRAMES = function () { return [['carbone', L('Carbone', 'Carbon'), 250], ['or', L('Or', 'Gold'), 500], ['damier', L('Damier', 'Chequered'), 900], ['flamme', L('Flammes', 'Flames'), 1400]]; };
   // Couleurs foncées : texte blanc toujours lisible (contraste ≥ 4,5:1).
@@ -30616,6 +30624,7 @@
             headerMeBtn() + '<button type="button" class="header-logo" data-action="brand-home" aria-label="' + escapeHtml(L('Accueil', 'Home')) + '">' + logoImgHtml() + '</button>' +
             '<div class="header-controls">' +
               '<button type="button" class="header-icon-btn desk-only" id="invite-qr-btn" aria-label="' + escapeHtml(L('Inviter un ami', 'Invite a friend')) + '" title="' + escapeHtml(L('Inviter un ami', 'Invite a friend')) + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg></button>' +
+              '<a class="header-icon-btn header-help" href="guide.html?lang=' + currentLang() + '" target="_blank" rel="noopener" aria-label="' + escapeHtml(L('Guides', 'Guides')) + '" title="' + escapeHtml(L('Guides', 'Guides')) + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><path d="M12 17.4h.01"/></svg></a>' +
               (gsearchInline.open && isDesktopNav() ? renderSearchInline() : '<button type="button" class="header-icon-btn" id="search-toggle" aria-label="' + escapeHtml(L('Rechercher', 'Search')) + '" title="' + escapeHtml(L('Rechercher', 'Search')) + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>') +
               '<button type="button" class="header-icon-btn' + (notificationsPanelOpen ? ' is-open' : '') + '" id="notifications-toggle" aria-label="' + tr('notifications_label') + '" title="' + tr('notifications_label') + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' +
                 (notifCount ? '<span class="notif-count">' + (notifCount > 9 ? '9+' : notifCount) + '</span>' : '') +
@@ -36250,7 +36259,8 @@
   // chargés, ceux du cache local comptent comme simples abonnements.
   function eventsWantedTeamGroups() {
     var m = {}, a = {}, f = {}, p = {}, tiers = STATE.myFollowedTeamTiers || {};
-    (STATE.myTeamMemberships || []).forEach(function (x) { if (x && x.teamId) m[x.teamId] = 1; });
+    var lite = isAdmin() && !adminLive();
+    (STATE.myTeamMemberships || []).forEach(function (x) { if (x && x.teamId && !(lite && isHeldTeam(teamById(x.teamId)))) m[x.teamId] = 1; });
     (STATE.myFollowedTeams || []).forEach(function (id) { if (!id || m[id]) return; if (tiers[id] === 'adherent') a[id] = 1; else f[id] = 1; });
     // Cache local pas encore confirmé : roulages publics seulement (une
     // requête plus large serait refusée si l'abonnement a disparu).
@@ -36259,8 +36269,22 @@
     if (myFollowsLoaded) { try { localStorage.setItem(eventsTeamsCacheKey(), JSON.stringify((STATE.myFollowedTeams || []).slice(0, 300))); } catch (e) {} }
     return out;
   }
+  // Mode admin léger : le compte admin se charge comme un pilote (ses
+  // roulages, ses teams à lui, ses amis). Tout en direct (catalogue complet,
+  // tous les roulages, pilotes et posts) seulement après l'ouverture de
+  // Réglages › Admin, pour cet onglet. Les teams gérés pour un organisateur
+  // ne sont plus suivis en direct : ils s'ouvrent depuis Découvrir.
+  var adminLiveOn = false;
+  try { adminLiveOn = sessionStorage.getItem('cdp-admin-live') === '1'; } catch (e) {}
+  function adminLive() { return isAdmin() && adminLiveOn; }
+  function enableAdminLive() {
+    if (adminLiveOn || !isAdmin()) return;
+    adminLiveOn = true;
+    try { sessionStorage.setItem('cdp-admin-live', '1'); } catch (e) {}
+    setTimeout(function () { try { stopSync(); startSync(); renderRoot(); } catch (e) {} }, 0);
+  }
   // Pour un compte autre que l'admin : seulement les roulages ouverts à tous.
-  function pubEvents(c) { return isAdmin() ? c : c.where('aud', '==', 'pub'); }
+  function pubEvents(c) { return adminLive() ? c : c.where('aud', '==', 'pub'); }
   function eventsAfterSync() {
     if (isAdmin()) runAdminSeeds();
     try { refreshRiderAnnouncementsSync(); } catch (e) {}
@@ -37440,7 +37464,7 @@
   }
   function subscribeCatalog() {
     catMode = ''; catTeams = {}; catLeaders = {}; catOverlay = {}; catOverlaySubs = {};
-    if (isAdmin()) { subscribeFullCatalog(); return; }
+    if (adminLive()) { subscribeFullCatalog(); return; }
     db.collection('catalog').doc('meta').get().then(function (m) {
       var meta = m.exists ? m.data() : null;
       if (!meta || !meta.complete || !meta.live) { subscribeFullCatalog(); return; }
@@ -37509,7 +37533,7 @@
     // Liste des pilotes (riders) : complète pour l'admin (gestion des
     // pilotes) ; pour les autres, seulement sa propre fiche (renommage).
     // Les pilotes connus viennent sinon de l'annuaire (knownRiderNames).
-    var ridersQ = isAdmin() || !(currentUserProfile && currentUserProfile.name) ? (isAdmin() ? db.collection('riders') : null) : db.collection('riders').where('name', '==', currentUserProfile.name);
+    var ridersQ = adminLive() || !(currentUserProfile && currentUserProfile.name) ? (adminLive() ? db.collection('riders') : null) : db.collection('riders').where('name', '==', currentUserProfile.name);
     if (ridersQ) unsubscribers.push(ridersQ.onSnapshot(function (snap) {
       STATE.riders = snap.docs.map(function (d) { return d.data().name; })
         .sort(function (a, b) { return a.localeCompare(b); });
@@ -38079,7 +38103,7 @@
   function teamFeedQueries(teamIds) {
     var full = [], open = [], tiers = STATE.myFollowedTeamTiers || {};
     var mine = (STATE.myTeamMemberships || []).map(function (m) { return m.teamId; });
-    teamIds.forEach(function (id) { (isAdmin() || mine.indexOf(id) !== -1 || tiers[id] === 'adherent' ? full : open).push(id); });
+    teamIds.forEach(function (id) { (adminLive() || mine.indexOf(id) !== -1 || tiers[id] === 'adherent' ? full : open).push(id); });
     var col = db.collection('teamFeed'), qs = [];
     if (full.length) qs.push(col.where('teamId', 'in', full).limit(200));
     if (open.length) qs.push(col.where('teamId', 'in', open).where('aud', '==', 'all').limit(200));
@@ -38188,7 +38212,7 @@
       }));
     };
     var base = db.collection(coll);
-    if (isAdmin()) { listen('all', base.orderBy('createdAt', 'desc').limit(lim), null); return; }
+    if (adminLive()) { listen('all', base.orderBy('createdAt', 'desc').limit(lim), null); return; }
     if (!myUid()) return;
     builders.forEach(function (b, i) {
       listen('q' + i, b(base).orderBy('createdAt', 'desc').limit(lim), b(base).limit(lim));

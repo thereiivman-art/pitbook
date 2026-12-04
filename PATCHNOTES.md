@@ -2,6 +2,14 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · plus léger, plus aéré
+
+- Bouton « ? » en haut de l'écran : les guides en un geste. Dans Aide, un vrai bouton Guides.
+- Guides : mode clair ou sombre au choix (celui du téléphone par défaut).
+- Plus d'air entre les cartes, les titres de section, les rangées de boutons et les lignes d'infos.
+- 13 bannières hommage à débloquer avec tes pneus : #20, #5, #93, #46, Superbike, Coupe de France, Endurance 24 h, Plaques jaunes, #44, #1, #16, Grille de départ, Rallye-raid.
+- Compte admin : chargé comme celui d'un pilote ; tout en direct seulement en ouvrant Admin.
+
 ## 4 décembre 2026 · Mes pneus plus clair
 
 - Cadres de photo Carbone, Or et Flammes, et de bannière Carbone, Or et Néon : ils s'affichent enfin (seul Damier marchait).

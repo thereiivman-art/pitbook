@@ -13,9 +13,25 @@
   var st = document.createElement('style');
   st.textContent = '.langs{margin-left:auto;display:flex;gap:4px}.langs a{font:700 .95rem "Barlow Condensed",sans-serif;padding:6px 10px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none}.langs a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hub-back{display:inline-block;margin:0 0 10px;color:var(--ink);text-decoration:none;font-weight:600}';
   document.head.appendChild(st);
+  // Thème clair ou sombre : celui de l'appareil par défaut, puis le choix
+  // fait ici (gardé d'une page à l'autre).
+  var th = document.createElement('style');
+  th.textContent = 'html[data-theme="light"]{color-scheme:light;--bg:#f4f3ef;--ink:#14161a;--red:#c8261f;--muted:#5b5f66;--card:#fff;--line:#e2e0d9}' +
+    'html[data-theme="dark"]{color-scheme:dark;--bg:#14161a;--ink:#f4f3ef;--muted:#a9adb4;--card:#1d2026;--line:#2c3038;--red:#f0544a}' +
+    '.theme-btn{display:grid;place-items:center;width:34px;height:31px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;padding:0}.theme-btn svg{width:18px;height:18px}';
+  document.head.appendChild(th);
+  var savedTheme = null; try { savedTheme = localStorage.getItem('pb-guide-theme'); } catch (e) {}
+  if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.setAttribute('data-theme', savedTheme);
+  var isDark = function () { var t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); };
+  var SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
   var brand = document.querySelector('.brand');
   if (brand) {
     var box = document.createElement('span'); box.className = 'langs';
+    var tb = document.createElement('button'); tb.type = 'button'; tb.className = 'theme-btn';
+    var paintBtn = function () { var d = isDark(); tb.innerHTML = d ? SUN : MOON; tb.setAttribute('aria-label', d ? (lang === 'en' ? 'Light mode' : 'Mode clair') : (lang === 'en' ? 'Dark mode' : 'Mode sombre')); tb.title = tb.getAttribute('aria-label'); };
+    tb.addEventListener('click', function () { var next = isDark() ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', next); try { localStorage.setItem('pb-guide-theme', next); } catch (e) {} paintBtn(); });
+    paintBtn(); box.appendChild(tb);
     ['fr', 'en'].forEach(function (lg) { var a = document.createElement('a'); a.href = withLang(location.href, lg); a.textContent = lg.toUpperCase(); if (lg === lang) a.className = 'on'; a.setAttribute('aria-current', lg === lang ? 'true' : 'false'); box.appendChild(a); });
     brand.appendChild(box);
     if (!document.body.hasAttribute('data-hub')) {
