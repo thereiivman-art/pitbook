@@ -62,7 +62,16 @@ const { chromium, BASE, openAdmin } = require('../lib');
   await p.waitForFunction(() => localStorage.getItem('cdp-import-esit27-2026-12-01') === '1', null, { timeout: 30000 }).catch(() => {});
   const es = await p.evaluate(() => { const e = Object.values(window.__MOCK_DATA.events), n = id => e.filter(x => x.teamId === id).length; return { me: n('motor-extremo'), mrr: n('motorraid'), rs: n('riderspirit'), pr: n('promo-racing'), sev: e.some(x => x.teamId === 'motor-extremo' && x.circuit === 'Sevilla'), lock: localStorage.getItem('cdp-import-esit27-2026-12-01') }; });
   console.log('import Espagne et Italie:', JSON.stringify(es));
-  if (es.lock !== '1' || es.me !== 45 || es.mrr !== 6 || es.rs !== 2 || es.pr !== 2 || !es.sev) fail('dates Espagne et Italie');
+  if (es.lock !== '1' || (es.me !== 45 && es.me !== 47) || es.mrr !== 6 || es.rs !== 2 || es.pr !== 2 || !es.sev) fail('dates Espagne et Italie');
+  // Mise à jour du 4 décembre : nouvelles dates des teams présents, et deux
+  // dates de Denis Bouan Sport à Lédenon avancées (pas d'inscrit).
+  await p.waitForFunction(() => localStorage.getItem('cdp-import-maj-2026-12-04') === '1', null, { timeout: 30000 }).catch(() => {});
+  const maj = await p.evaluate(() => { const e = Object.values(window.__MOCK_DATA.events), n = id => e.filter(x => x.teamId === id).length;
+    const db = e.filter(x => x.teamId === 'denis-bouan-sport' && /denon/.test(x.circuit) && x.dateStart >= '2027-10-01').map(x => x.dateStart).sort();
+    return { d2rs: n('d2rs'), box: n('box23'), bp: n('bike-promotion'), db: db.join(','), lock: localStorage.getItem('cdp-import-maj-2026-12-04'), moves: localStorage.getItem('cdp-moves-maj-2026-12-04') }; });
+  console.log('mise à jour du 4 décembre:', JSON.stringify(maj));
+  if (maj.lock !== '1' || maj.moves !== '1' || maj.d2rs !== 8 || maj.box !== 3 || maj.bp !== 3) fail('nouvelles dates importées');
+  if (maj.db !== '2027-10-03,2027-10-04') fail('dates de Lédenon déplacées, sans doublon');
   // L'outil d'import les voit déjà là.
   await openAdmin(p); await p.waitForTimeout(500);
   await p.selectOption('#evimp-preset', 'fr27_h2s-moto'); await p.waitForTimeout(300);

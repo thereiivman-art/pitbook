@@ -36353,6 +36353,7 @@
     try { autoImportInt27Once(); } catch (e) {}
     try { seedTeamListOnce(ES_IT_MOTO_TEAMS, ES_IT_MOTO_TEAMS_KEY, L('Teams moto Espagne et Italie créés', 'Spain and Italy moto teams created')); } catch (e) {}
     try { autoImportEsIt27Once(); } catch (e) {}
+    try { autoImportMaj1204Once(); } catch (e) {}
     try { seedFfm27RacesOnce(); } catch (e) {}
     try { seedRaceListOnce(INTL27_RACES, INTL27_RACES_KEY, L('Championnats étrangers 2027 : manches créées : ', 'Foreign 2027 championships: rounds created: ')); } catch (e) {}
     try { seedRaceListOnce(CIV27_RACES, CIV27_RACES_KEY, L('CIV 2027 : manches créées : ', 'CIV 2027: rounds created: ')); } catch (e) {}
@@ -36765,6 +36766,55 @@
     var t = INT_MOTO_TEAMS.concat(ES_IT_MOTO_TEAMS).filter(function (c) { return c.id === id; })[0] || {};
     EVENT_IMPORT_PRESETS['esit27_' + id] = { label: t.name + ' 2027', text: EVENT_IMPORT_ESIT27[id], team: { test: function (n) { return normTeamName(n) === normTeamName(t.name); } }, newTeam: t.name, vis: 'public', description: t.description || '' };
   });
+  // Mise à jour du 4 décembre 2026 : nouvelles dates relevées sur
+  // calendrier-piste.fr (teams déjà dans Pitbook, dont D2RS, Box23, Eybis,
+  // Rehm et Riding Sensation qui n'y étaient pas relevés) et sur
+  // todocircuito.com. Mêmes règles : même circuit et même début = déjà là.
+  // Avant : deux dates de Denis Bouan Sport à Lédenon avancées d'une semaine
+  // (déplacées si personne n'y est encore inscrit).
+  var EVENT_IMPORT_MAJ1204 = {
+    "AK Racing": "2027-06-13 | 2027-06-13 | Issoire | dès 349 € | https://ak-racing1.odoo.com/event/stage-de-pilotage-moto-circuit-de-issoire-180/register",
+    "Box23": "2027-03-05 | 2027-03-07 | Portimão | dès 870 € · 4 groupes | https://www.box23.fr/calendrier.php\n2027-03-20 | 2027-03-21 | Barcelone | dès 580 € · 4 groupes | https://www.box23.fr/calendrier.php\n2027-03-27 | 2027-03-28 | Valence | dès 570 € · 4 groupes | https://www.box23.fr/calendrier.php",
+    "de Radiguès Rider School (D2RS)": "2027-04-27 | 2027-04-28 | Bresse | dès 320 € · 3 groupes | http://www.d2rs-moto.com\n2027-05-04 | 2027-05-05 | Alès | dès 320 € · 3 groupes | http://www.d2rs-moto.com\n2027-05-31 | 2027-06-01 | Mirecourt | dès 320 € · 3 groupes | http://www.d2rs-moto.com\n2027-06-15 | 2027-06-16 | Magny Cours | dès 635 € · 3 groupes | http://www.d2rs-moto.com\n2027-06-28 | 2027-06-29 | Mettet | dès 320 € · 3 groupes | http://www.d2rs-moto.com\n2027-09-13 | 2027-09-13 | Mirecourt | dès 320 € · 3 groupes | http://www.d2rs-moto.com\n2027-09-14 | 2027-09-14 | Mirecourt | dès 320 € · 3 groupes | http://www.d2rs-moto.com\n2027-09-28 | 2027-09-29 | Alès | dès 320 € · 3 groupes | http://www.d2rs-moto.com",
+    "Denis Bouan Sport": "2027-10-03 | 2027-10-03 | Lédenon | dès 169 € · 4 groupes | https://denisbouan.fr/inscriptions-roulages-circuits-new/\n2027-10-04 | 2027-10-04 | Lédenon | dès 139 € · 4 groupes | https://denisbouan.fr/inscriptions-roulages-circuits-new/",
+    "Eybis": "2027-07-28 | 2027-07-29 | Le Mans | dès 459 € · 4 groupes | http://www.eybis.com",
+    "Rehm Race Days": "2027-03-26 | 2027-03-28 | Grobnik | dès 590 € · 4 groupes | https://www.rehmracedays.com",
+    "Riding Sensation": "2027-04-03 | 2027-04-04 | Croix-en-Ternois | dès 109 € · 4 groupes | https://www.riding-sensation.fr/circuit/croix-en-ternois/\n2027-04-03 | 2027-04-04 | Le Mans | dès 249 € · 4 groupes | https://www.riding-sensation.fr/circuit/circuit-buggati-le-mans/\n2027-04-04 | 2027-04-04 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-04-05 | 2027-04-05 | Carole | dès 119 € · 4 groupes | https://www.riding-sensation.fr/calendrier-2026/?avia_forced_reroute=1\n2027-04-10 | 2027-04-11 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-05-06 | 2027-05-07 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-05-24 | 2027-05-24 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-06-28 | 2027-06-28 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-07-03 | 2027-07-04 | Croix-en-Ternois | dès 109 € · 4 groupes | https://www.riding-sensation.fr/circuit/croix-en-ternois/\n2027-07-04 | 2027-07-05 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-07-17 | 2027-07-18 | Dijon-Prenois | dès 225 € · 3 groupes | https://www.riding-sensation.fr/circuit/dijon-prenois/\n2027-07-24 | 2027-07-25 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-08-15 | 2027-08-16 | Alès | dès 115 € · 4 groupes | https://www.riding-sensation.fr/circuit/pole-mecanique-dales/\n2027-08-21 | 2027-08-22 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-08-28 | 2027-08-29 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/\n2027-09-05 | 2027-09-06 | Alès | dès 115 € · 4 groupes | https://www.riding-sensation.fr/circuit/pole-mecanique-dales/\n2027-09-25 | 2027-09-25 | Carole | dès 129 € · 4 groupes | https://www.riding-sensation.fr/circuit/carole/",
+    "Starteam Racing": "2027-06-11 | 2027-06-12 | Spa-Francorchamps | dès 710 € · 4 groupes | https://starteam-racing.com/boutique/spa-francorchamps-11-12-juin-2027\n2027-09-10 | 2027-09-11 | Spa-Francorchamps | dès 785 € · 4 groupes | https://starteam-racing.com/boutique/spa-francorchamps-10-11-septembre-2027",
+    "Bike Promotion": "2026-12-04 | 2026-12-04 | Valence | roulage | https://www.bike-promotion.com/\n2026-12-06 | 2026-12-06 | Valence | roulage | https://www.bike-promotion.com/\n2026-12-14 | 2026-12-15 | Valence | roulage | https://www.bike-promotion.com/",
+    "Motor Extremo": "2027-02-06 | 2027-02-07 | Cartagena | roulage | https://www.motorextremo.es/\n2027-04-17 | 2027-04-18 | Jerez | roulage et stage · roulage | https://www.motorextremo.es/"
+  };
+  var MAJ1204_IMPORT_KEY = 'cdp-import-maj-2026-12-04', MAJ1204_MOVES_KEY = 'cdp-moves-maj-2026-12-04';
+  var MAJ1204_MOVES = [{ team: 'Denis Bouan Sport', circuit: 'Lédenon', from: '2027-10-10', to: '2027-10-03' }, { team: 'Denis Bouan Sport', circuit: 'Lédenon', from: '2027-10-11', to: '2027-10-04' }];
+  function autoImportMaj1204Once() {
+    var moved = false;
+    try { moved = !!localStorage.getItem(MAJ1204_MOVES_KEY); } catch (e) { return; }
+    if (!moved) {
+      // Après l'import d'origine (sinon rien à déplacer).
+      try { if (!localStorage.getItem(FR27_IMPORT_KEY)) return; } catch (e) { return; }
+      if (!isAdmin() || !(STATE.teams || []).length || calendarImportBusy[MAJ1204_MOVES_KEY]) return;
+      calendarImportBusy[MAJ1204_MOVES_KEY] = true;
+      var chain = Promise.resolve();
+      MAJ1204_MOVES.forEach(function (m) {
+        var team = teamByNormName(m.team); if (!team) return;
+        chain = chain.then(function () { return db.collection('events').where('teamId', '==', team.id).get(); }).then(function (snap) {
+          var d = snap.docs.filter(function (x) { var e = x.data(); return e.dateStart === m.from && circuitKey(e.circuit) === circuitKey(m.circuit) && !(e.riders || []).length; })[0];
+          if (!d) return;
+          var e = d.data(), shift = (parseLocalDate(m.to) - parseLocalDate(m.from));
+          var end = e.dateEnd ? dateKey(new Date(parseLocalDate(e.dateEnd).getTime() + shift)) : m.to;
+          return d.ref.update({ dateStart: m.to, dateEnd: end });
+        });
+      });
+      chain.then(function () { calendarImportBusy[MAJ1204_MOVES_KEY] = false; try { localStorage.setItem(MAJ1204_MOVES_KEY, '1'); } catch (e) {} autoImportMaj1204Once(); })
+        .catch(function (err) { calendarImportBusy[MAJ1204_MOVES_KEY] = false; showToast(L('Dates déplacées : échec · ', 'Moved dates: failed · ') + ((err && (err.code || err.message)) || ''), 'error'); });
+      return;
+    }
+    if (!isAdmin() || (STATE.teams || []).length < 20) return;
+    // Un team absent (renommé, supprimé) ne bloque pas les autres.
+    var jobs = Object.keys(EVENT_IMPORT_MAJ1204).map(function (n) { return { name: n, team: function () { return teamByNormName(n); }, text: EVENT_IMPORT_MAJ1204[n] }; });
+    var missing = jobs.filter(function (j) { return !j.team(); }).map(function (j) { return j.name; });
+    autoImportCalendarsOnce(MAJ1204_IMPORT_KEY, null, jobs.filter(function (j) { return j.team(); }), L('Nouvelles dates importées', 'New dates imported') + (missing.length ? L(' (teams absents : ', ' (missing teams: ') + missing.join(', ') + ')' : ''));
+  }
   // Teams que l'admin gère en attendant leur organisateur (imports) : hors
   // de « Mes teams » et de sa page, visibles dans Découvrir comme les autres.
   // Il en reste Team Leader : ouvertes depuis Découvrir, sa fiche de gestion.

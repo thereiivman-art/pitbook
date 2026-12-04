@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · calendriers mis à jour
+
+- 45 nouvelles dates de roulage relevées sur calendrier-piste.fr et todocircuito.com pour les teams déjà dans Pitbook : D2RS (8), Riding Sensation (17), Box23 (3), Starteam Racing à Spa (2), Bike Promotion à Valence (3), Motor Extremo (2), AK Racing, Eybis, Rehm Race Days, Denis Bouan Sport.
+- Denis Bouan Sport : les deux dates d'octobre à Lédenon avancées d'une semaine (3 et 4 octobre 2027).
+
 ## 3 décembre 2026 · nouveaux roulages notifiés, calendrier à intégrer
 
 - Nouveau roulage d'un Team PRO : ses abonnés sont prévenus (ses adhérents seulement pour un roulage qui leur est réservé), comme le promettait le réglage « Nouveau roulage organisé par un Team PRO… », qui ne déclenchait encore rien. Une notification par team toutes les 6 h au plus.
