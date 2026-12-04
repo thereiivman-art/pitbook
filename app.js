@@ -25425,12 +25425,12 @@
       }).join('') + '</div>';
     };
     // Fermé par défaut (Alexis : la liste de cadres à acheter, ouverte, faisait « boutique »).
-    return '<details class="pneus-style"' + (pneusStyleOpen ? ' open' : '') + '><summary>' + L('Cadres et couleurs', 'Frames and colours') + '</summary>' +
+    return '<details class="pneus-style"' + (pneusStyleOpen ? ' open' : '') + '><summary>' + L('Style', 'Style') + '</summary>' +
       '<div class="pneus-preview"><div class="person-hero pneus-prev-banner" data-bframe="' + escapeHtml(l.bannerFrame || '') + '"><span class="pneus-prev-av">' + avatarHtml(u, me.name).replace(/ data-p[a-z-]*="[^"]*"/g, '') + '</span><span class="pneus-prev-name">' + escapeHtml(me.name) + '</span></div>' +
       '<div class="dm-msg mine"' + bubbleStyle(me.name) + '><div class="dm-bubble">' + L('Salut, on roule samedi ?', 'Hi, riding on Saturday?') + '</div></div></div>' +
-      '<span class="look-sub">' + L('Cadre de ta photo', 'Photo frame') + '</span>' + chips('frame', PNEUS_FRAMES()) +
-      '<span class="look-sub">' + L('Cadre de ta bannière', 'Banner frame') + '</span>' + chips('bannerFrame', PNEUS_BFRAMES()) +
-      '<span class="look-sub">' + L('Couleur de tes bulles de message', 'Message bubble colour') + '</span>' + chips('bubble', PNEUS_BUBBLES(), function (o) { return '<span class="bubble-dot" style="background:' + o[0] + '"></span>' + escapeHtml(o[1]); }) +
+      '<span class="look-sub">' + L('Photo', 'Photo') + '</span>' + chips('frame', PNEUS_FRAMES()) +
+      '<span class="look-sub">' + L('Bannière', 'Banner') + '</span>' + chips('bannerFrame', PNEUS_BFRAMES()) +
+      '<span class="look-sub">' + L('Bulles', 'Bubbles') + '</span>' + chips('bubble', PNEUS_BUBBLES(), function (o) { return '<span class="bubble-dot" style="background:' + o[0] + '"></span>' + escapeHtml(o[1]); }) +
       '</details>';
   }
   // Présentation : un toucher sur le texte de ma fiche, et on écrit.
@@ -25475,21 +25475,14 @@
       var meIdx = board.map(function (r) { return r.n; }).indexOf(me.name);
       var shownBoard = pneusBoardAll ? board.slice(0, 50) : board.slice(0, 3).concat(meIdx > 2 ? [board[meIdx]] : []);
       return '<h2 class="section-title">' + L('Mes pneus', 'My tyres') + '</h2>' +
-        '<div class="pneus-total">' + TYRE_SVG + '<b>' + pneusBalance() + '</b><span class="help-text">' + L('à dépenser · ', 'to spend · ') + pneusTotal() + ' ' + L('gagnés au total', 'earned in total') + ' (' + p.bank + ' ' + L('activité', 'activity') + ', ' + prof + ' ' + L('profil', 'profile') + ', ' + tro + ' ' + L('trophées', 'trophies') + ')' + (p.spent ? ' · ' + p.spent + ' ' + L('dépensés', 'spent') : '') + '</span></div>' +
-        '<div class="pneus-cal-head"><strong>' + L('Récolte de la semaine', 'Weekly collection') + '</strong><span class="help-text">' + (can ? L('Ta récolte du jour t\'attend.', 'Today\'s tyres are waiting.') : L('Prochaine récolte à minuit.', 'Next collection at midnight.')) + '</span></div>' +
+        '<div class="pneus-total">' + TYRE_SVG + '<b>' + pneusBalance() + '</b></div>' +
+        '<div class="pneus-cal-head"><strong>' + L('Récolte', 'Collection') + '</strong>' + (can ? '' : '<span class="help-text">' + L('Demain', 'Tomorrow') + '</span>') + '</div>' +
         '<div class="pneus-cal">' + cells + '</div>' +
-        '<details class="pneus-why"><summary>' + L('À quoi servent les pneus ?', 'What are tyres for?') + '</summary><p>' + L('La monnaie de Pitbook. Gagne des pneus en roulant, en publiant, en encourageant tes amis. Monte au classement entre amis et débloque des styles pour ta page.', 'Pitbook\'s currency. Earn tyres by riding, posting, cheering your friends. Climb the friends\' ranking and unlock styles for your page.') + '</p></details>' +
+        // Le barème en pastilles : on comprend sans lire.
+        '<div class="pneus-earn">' + [[L('Jour', 'Day'), '+10'], [L('Chrono', 'Lap'), '+10'], [L('Post', 'Post'), '+10'], [L('Ami', 'Friend'), '+10'], [L('Like reçu', 'Like'), '+2'], [L('Filleul', 'Referral'), '+100']]
+          .map(function (x) { return '<span><b>' + x[1] + '</b>' + x[0] + '</span>'; }).join('') + '</div>' +
         pneusStyleSection(me) +
-        '<details class="pneus-how"><summary>' + L('Comment gagner des pneus', 'How to earn tyres') + '</summary><ul>' +
-          '<li>' + L('Chaque jour : 10, et 50 le 7e jour.', 'Every day: 10, and 50 on day 7.') + '</li>' +
-          '<li>' + L('Publier +10, liker +1, commenter +1, nouvel ami ou abonné +10, chrono +10 (100 max par jour).', 'Post +10, like +1, comment +1, new friend or follower +10, lap time +10 (100 max per day).') + '</li>' +
-          '<li>' + L('Like reçu +2, commentaire reçu +3 (sans limite).', 'Like received +2, comment received +3 (no limit).') + '</li>' +
-          '<li>' + L('Parrainage : +100 par ami inscrit avec ton lien, +1000 au 5e filleul.', 'Referrals: +100 per mate who signs up with your link, +1000 at the 5th.') + '</li>' +
-          '<li>' + L('Profil : +5 par élément rempli (présentation, sponsors, bannière, photo, moto, numéro, pays, liens).', 'Profile: +5 per filled item (bio, sponsors, banner, photo, bike, number, country, links).') + '</li>' +
-          '<li>' + L('Trophées : 10, 25, 50, 100, 200 puis 400 par niveau.', 'Trophies: 10, 25, 50, 100, 200 then 400 per level.') + '</li>' +
-          '<li>' + L('Dépense-les en style : couleurs et cadres de bannière, vibreurs de circuits, cadres de photo, bulles de message, bannières spéciales. Un achat est gardé pour toujours. Touche un choix verrouillé pour l\'acheter.', 'Spend them on style: banner colours and frames, circuit kerbs, photo frames, message bubbles, special banners. A purchase is yours for good. Tap a locked choice to buy it.') + '</li>' +
-        '</ul></details>' +
-        (board.length > 1 ? '<div class="pneus-board"><strong>' + L('Classement entre amis', 'Friends leaderboard') + '</strong>' + shownBoard.map(function (r) {
+        (board.length > 1 ? '<div class="pneus-board"><strong>' + L('Amis', 'Friends') + '</strong>' + shownBoard.map(function (r) {
           return '<div class="pneus-row' + (r.n === me.name ? ' me' : '') + '"><span class="pneus-rank">' + (board.indexOf(r) + 1) + '</span>' + avatarHtml((STATE.usersByName || {})[r.n] || {}, r.n).replace(/ data-person="[^"]*"/, '') + '<span class="pneus-name">' + escapeHtml(r.n) + '</span><b>' + r.t + '</b></div>';
         }).join('') + (!pneusBoardAll && board.length > shownBoard.length ? '<button type="button" class="link-btn pneus-more" data-pneus="more" aria-label="' + escapeHtml(L('Voir tout le classement', 'See the whole leaderboard')) + '">…</button>' : '') + '</div>' : '') +
         // Pied fixe : Récolter et Fermer restent visibles même sur un petit écran.

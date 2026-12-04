@@ -4925,10 +4925,10 @@ body.budget-masked .budget-season strong, body.budget-masked .budget-row .carnet
 .pneus-buy-price svg { width: 1.6rem; height: 1.6rem; }
 /* Cadre de bannière (acheté avec les pneus) : un liseré autour de toute la
    carte de la fiche, qui suit ses coins arrondis et ne passe jamais sur les photos. */
-.person-hero[data-bframe="carbone"] { box-shadow: 0 0 0 2px #2b2f36, 0 0 0 3px #6b717b; }
-.person-hero[data-bframe="or"] { box-shadow: 0 0 0 2px #c9a227, 0 4px 18px rgba(201,162,39,0.35); }
+.person-hero[data-bframe="carbone"] { border: 4px solid #2b2f36; box-shadow: inset 0 0 0 1px #6b717b; }
+.person-hero[data-bframe="or"] { border: 4px solid #c9a227; box-shadow: 0 4px 18px rgba(201,162,39,0.35); }
 .person-hero[data-bframe="damier"] { outline: 3px dashed #14161a; outline-offset: 3px; }
-.person-hero[data-bframe="neon"] { box-shadow: 0 0 0 1.5px #ff3d7f, 0 0 14px rgba(255,61,127,0.45); }
+.person-hero[data-bframe="neon"] { border: 3px solid #ff3d7f; box-shadow: 0 0 16px rgba(255,61,127,0.55); }
 /* Moi : une page qui défile, avec raccourcis */
 .moi-jumps { display: flex; gap: 0.4rem; margin: 0 0 0.6rem; flex-wrap: wrap; }
 .moi-jump { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
@@ -5060,7 +5060,7 @@ body.budget-masked .budget-season strong, body.budget-masked .budget-row .carnet
 /* Avatars : un seul rond à la fois. Pas de bordure de base ; story active =
    anneau doré (gris une fois vue), qui remplace le cadre acheté le temps de
    la story ; sinon le cadre acheté s'il y en a un. */
-.mini-avatar.has-look { box-shadow: none; }
+.mini-avatar.has-look:not([class*="frame-"]) { box-shadow: none; }
 .ph-avatar .mini-avatar { box-shadow: 0 0 0 3px var(--surface); }
 .mini-avatar.has-story, .mini-avatar.has-story[class*="frame-"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px #fb8500 !important; outline: none !important; }
 .mini-avatar.has-story.story-seen, .mini-avatar.has-story.story-seen[class*="frame-"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--border) !important; }
@@ -6190,7 +6190,8 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .social-row > .soc-share { order: 5; margin-left: auto !important; }
 /* Bannière : aperçu en direct de ma page dans le menu. */
 .banner-preview { pointer-events: none; margin: 0.2rem 0 0.8rem; border-radius: 14px; overflow: hidden; }
-.banner-preview .person-hero { margin: 0; box-shadow: none; }
+.banner-preview .person-hero { margin: 0; }
+.banner-preview .person-hero:not([data-bframe]), .banner-preview .person-hero[data-bframe=""] { box-shadow: none; }
 .banner-preview .ph-bio-edit.empty, .banner-preview .outing-actions { display: none; }
 .banner-sheet .mini-sheet { max-height: 92vh; overflow-y: auto; }
 .banner-preview .back-chevron, .banner-preview .ph-back { display: none !important; }
@@ -6428,3 +6429,10 @@ details.pneus-style[open] > summary { margin-bottom: 0.4rem; }
 .imp-list { max-height: 46vh; overflow-y: auto; margin-bottom: 0.7rem; border-top: 1px solid var(--border); }
 .imp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
 .imp-state { margin-left: auto; }
+
+/* Mes pneus : barème en pastilles, de l'air sous la récolte */
+.pneus-cal { margin-bottom: 1rem; }
+.pneus-earn { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; margin: 0 0 1rem; }
+.pneus-earn span { display: flex; flex-direction: column; align-items: center; padding: 0.45rem 0.3rem; border-radius: 0.7rem; background: var(--surface-alt); font-size: 0.8rem; color: var(--text-muted, var(--muted)); }
+.pneus-earn b { font-family: var(--font-display); font-style: italic; font-size: 1.15rem; color: var(--accent, #c8261f); line-height: 1.1; }
+.pneus-style { margin-top: 0.4rem; }

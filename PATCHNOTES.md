@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · Mes pneus plus clair
+
+- Cadres de photo Carbone, Or et Flammes, et de bannière Carbone, Or et Néon : ils s'affichent enfin (seul Damier marchait).
+- Mes pneus : le solde, la récolte, le barème en pastilles (Jour +10, Chrono +10, Post +10…), ton style et le classement des amis. Plus de longs textes.
+
 ## 4 décembre 2026 · sécurité
 
 - Import de liste : les fichiers Excel (.xlsx) sont lus par Pitbook lui-même, sans bibliothèque externe (celle utilisée avait des failles connues). Fichiers de 5 Mo au plus.
