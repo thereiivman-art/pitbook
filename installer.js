@@ -11,7 +11,7 @@
   // langue choisie suit d'une page à l'autre.
   var withLang = function (href, lg) { var u = new URL(href, location.href); u.searchParams.set('lang', lg); return u.pathname.split('/').pop() + u.search + u.hash; };
   var st = document.createElement('style');
-  st.textContent = '.langs{margin-left:auto;display:flex;gap:4px}.langs a{font:700 .95rem "Barlow Condensed",sans-serif;padding:6px 10px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none}.langs a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hub-back{display:inline-block;margin:0 0 10px;color:var(--ink);text-decoration:none;font-weight:600}';
+  st.textContent = '.langs{margin-left:auto;display:flex;gap:4px}.langs a{font:700 .95rem "Barlow Condensed",sans-serif;padding:6px 10px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none}.langs a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.top-back{display:grid;place-items:center;width:36px;height:36px;margin-right:2px;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;flex:none}.brand-home{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}';
   document.head.appendChild(st);
   // Thème clair ou sombre : celui de l'appareil par défaut, puis le choix
   // fait ici (gardé d'une page à l'autre).
@@ -34,11 +34,21 @@
     paintBtn(); box.appendChild(tb);
     ['fr', 'en'].forEach(function (lg) { var a = document.createElement('a'); a.href = withLang(location.href, lg); a.textContent = lg.toUpperCase(); if (lg === lang) a.className = 'on'; a.setAttribute('aria-current', lg === lang ? 'true' : 'false'); box.appendChild(a); });
     brand.appendChild(box);
-    if (!document.body.hasAttribute('data-hub')) {
-      var back = document.createElement('a'); back.className = 'hub-back'; back.href = 'guide.html?lang=' + lang;
-      back.textContent = lang === 'en' ? '‹ All guides' : '‹ Tous les guides';
-      brand.parentNode.insertBefore(back, brand);
-    }
+    // Retour en haut à gauche (page précédente, sinon le menu des guides ou
+    // Pitbook) ; le logo ramène à l'accueil de Pitbook.
+    var hub = document.body.hasAttribute('data-hub');
+    var back = document.createElement('a'); back.className = 'top-back';
+    back.href = hub ? './' : 'guide.html?lang=' + lang;
+    back.setAttribute('aria-label', lang === 'en' ? 'Back' : 'Retour');
+    back.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+    back.addEventListener('click', function (e) {
+      var same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (x) {}
+      if (same && history.length > 1) { e.preventDefault(); history.back(); }
+    });
+    brand.insertBefore(back, brand.firstChild);
+    var home = document.createElement('a'); home.className = 'brand-home'; home.href = './'; home.setAttribute('aria-label', 'Pitbook');
+    Array.prototype.slice.call(brand.querySelectorAll('img, strong')).forEach(function (el) { home.appendChild(el); });
+    brand.insertBefore(home, back.nextSibling);
   }
   document.querySelectorAll('a[href]').forEach(function (a) {
     var h = a.getAttribute('href');

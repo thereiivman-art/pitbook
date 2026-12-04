@@ -23750,7 +23750,9 @@
   function seasonRecapYear() { var d = new Date(); return d.getMonth() === 11 ? String(d.getFullYear()) : d.getMonth() === 0 ? String(d.getFullYear() - 1) : null; }
   function maybeSeasonRecap(tries) {
     var me = currentUserProfile, force = /[?&]bilan=1/.test(location.search), year = force ? String(new Date().getFullYear()) : seasonRecapYear();
-    if (!me || !year) return;
+    // Plus de pop-up à la connexion (Xav) : le bilan est dans Ma page ›
+    // Saison, à partager. Seul le lien ?bilan=1 l'ouvre encore d'office.
+    if (!me || !year || !force) return;
     var key = 'pb_bilan_' + year;
     try { if (!force && localStorage.getItem(key)) return; } catch (e) { return; }
     if (onboardingOpen || tutorialOpen || document.getElementById('mini-sheet') || document.querySelector('.setup-sheet') || !(STATE.sessions || []).length) {
@@ -24096,7 +24098,7 @@
         html += mpTilesHtml(nfItems.slice().sort(function (a, b) { return ['bientot', 'perfs', 'saisons', 'photos', 'circuits', 'reseau'].indexOf(a[0]) - ['bientot', 'perfs', 'saisons', 'photos', 'circuits', 'reseau'].indexOf(b[0]); }), { name: name, u: u, look: netLook, isMe: false, pilote: isPilote, ach: [] }) ;
         var nfNet = socialsBarHtml(netLook, false);
         var nfPosts = '<div class="mp-sec mp-posts-all" data-mp-sec="posts"' + (myPageTab === 'posts' ? '' : ' hidden') + '><h2 class="section-title">Posts</h2>' + (visiblePosts.length ? visiblePosts.slice(0, 30).map(function (p) { return '<div class="card feed-card"' + viewAttrs(p.id, p.author) + '>' + renderWallPost(p) + '</div>'; }).join('') : '<div class="card help-text">' + L('Pas encore de post visible.', 'No visible post yet.') + '</div>') + '</div>';
-        if (upcomingVisible(u, name)) html += nfSec('bientot', personUpcomingHtml(name));
+        if (upcomingVisible(u, name)) html += nfSec('bientot', personUpcomingHtml(name) + personPastRidesHtml(name));
         if (nfFav) html += nfSec('circuits', renderFavourites(name, look, 'circuits'));
         html += nfSec('reseau', renderPersonTeams(name, look));
         html += '<div class="card"><div class="empty-state">' + escapeHtml(isPilote ? L('Suivez-vous l\'un l\'autre pour voir ses roulages, ses records et ses trophées.', 'Follow each other to see their trackdays, records and trophies.') : L('Suivez-vous l\'un l\'autre pour voir toute sa page.', 'Follow each other to see their whole profile.')) + '</div></div>';
@@ -24163,7 +24165,7 @@
     if (gridMode && !isMe) {
       var otherPosts = (typeof visiblePosts !== 'undefined' ? visiblePosts : []).slice(0, 30);
       netBar = socialsBarHtml(netLook, false); html += mpNav + W('posts', otherPosts.map(function (p) { return '<div class="card feed-card"' + viewAttrs(p.id, p.author) + '>' + renderWallPost(p) + '</div>'; }).join('')) +
-        (upcomingVisible(u, name) ? W('bientot', personUpcomingHtml(name)) : '') + W('teams', renderPersonTeams(name, look)) +
+        (upcomingVisible(u, name) ? W('bientot', personUpcomingHtml(name) + personPastRidesHtml(name)) : '') + W('teams', renderPersonTeams(name, look)) +
         (isPilote && u.shareSorties !== false ? W('saisons', renderRiderSeasons(name, look, false) + (look && lookShows(look, 'season') ? renderSeasonGrid(name, look) : '')) : '');
     }
     if (isMe && (isPilote || withFeed)) {
@@ -24184,13 +24186,13 @@
         // Partager : sur la ligne du titre « À venir », à droite.
         if (mineUp0) mineUp0 = mineUp0.replace('<div class="feed-record-label">' + L('À venir', 'Upcoming') + '</div>', '<div class="feed-upcoming-head"><div class="feed-record-label">' + L('À venir', 'Upcoming') + '</div><button type="button" class="ghost mp-share-btn" data-action="share-my-upcoming">' + L('Partager', 'Share') + '</button></div>');
         var shareUpBtn = '';
-        netBar = socialsBarHtml(netLook, true); html += mpNav + W('bientot', shareUpBtn + (mineUp0 ? mineUp0.replace('</div>', '</div>' + shareSel0) : '<div class="card help-text">' + L('Aucun roulage prévu pour l\'instant.', 'No trackday planned yet.') + '</div>'));
+        netBar = socialsBarHtml(netLook, true); html += mpNav + W('bientot', shareUpBtn + (mineUp0 ? mineUp0.replace('</div>', '</div>' + shareSel0) : '<div class="card help-text">' + L('Aucun roulage prévu pour l\'instant.', 'No trackday planned yet.') + '</div>') + personPastRidesHtml(name));
         myPageTail = W('posts', '<div class="mypage-composer">' + renderWallComposer() + '</div>' + renderMyFeedTab(u, true)) +
           (isPilote ? W('saisons', renderRiderSeasons(name, look, true) + (look && lookShows(look, 'season') ? renderSeasonGrid(name, look) : '')) + W('perfs', renderPerfsHtml() + raceSummaryHtml(name)) : '');
       } else html += renderPills('person', personPills);
       if (pillState.person === 'fil' && !isMe) return html + (theirPosts.length ? theirPosts.slice(0, 30).map(function (p) { return '<div class="card feed-card"' + viewAttrs(p.id, p.author) + '>' + renderWallPost(p) + '</div>'; }).join('') : '<div class="card help-text">' + L('Aucune publication pour l\'instant.', 'No posts yet.') + '</div>') + '</div>';
       if (pillState.person === 'saisons' && !withFeed) return html + renderRiderSeasons(name, look, isMe) + '</div>';
-      if (pillState.person === 'bientot' && !isMe) return html + (personUpcomingHtml(name) || '<div class="card help-text">' + L('Aucun roulage prévu pour l\'instant.', 'No trackday planned yet.') + '</div>') + '</div>';
+      if (pillState.person === 'bientot' && !isMe) return html + (personUpcomingHtml(name) || '<div class="card help-text">' + L('Aucun roulage prévu pour l\'instant.', 'No trackday planned yet.') + '</div>') + personPastRidesHtml(name) + '</div>';
       if (pillState.person === 'monfil' && withFeed && false) return html + renderMyFeedTab(u) + '</div>';
       // Ma fiche : d'abord MES prochains roulages (tels que les autres les
       // voient, selon mon réglage Amis / Public), puis ceux de mes potes.
@@ -25421,23 +25423,24 @@
     return '<button type="button" class="pneus-chip ' + (cls || '') + (pneusCanCollect() ? ' can-collect' : '') + '" data-action="pneus-open" title="' + escapeHtml(L('Mes pneus', 'My tyres')) + '" aria-label="' + escapeHtml(L('Mes pneus', 'My tyres')) + '">' + TYRE_SVG + '<b>' + pneusBalance() + '</b></button>';
   }
   // Menu Pneus › Personnaliser : cadres et couleur des bulles, avec un aperçu qui suit chaque choix.
-  var pneusStyleOpen = false;
+  var pneusStyleOpen = true;
   document.addEventListener('toggle', function (e) { if (e.target && e.target.classList && e.target.classList.contains('pneus-style')) pneusStyleOpen = e.target.open; }, true);
   function pneusStyleSection(me) {
     var l = me.look || {}, u = Object.assign({}, me, { look: l });
-    var chips = function (key, list, render) {
-      return '<div class="look-pins unlock-chips"><button type="button" data-pneus-set="' + key + '" data-val="" aria-pressed="' + !l[key] + '">' + L('Aucun', 'None') + '</button>' + list.map(function (o) {
+    var chips = function (key, list, render, noNone) {
+      return '<div class="look-pins unlock-chips">' + (noNone ? '' : '<button type="button" data-pneus-set="' + key + '" data-val="" aria-pressed="' + !l[key] + '">' + L('Aucun', 'None') + '</button>') + list.map(function (o) {
         var ok = pneusOwned(key + ':' + o[0]), inner = render ? render(o) : escapeHtml(o[1]);
         return ok ? '<button type="button" data-pneus-set="' + key + '" data-val="' + escapeHtml(o[0]) + '" aria-pressed="' + (l[key] === o[0]) + '">' + inner + '</button>'
           : '<button type="button" class="locked"' + pneusBuyAttrs(key + ':' + o[0], o[2], o[1]) + '>' + LOCK_SVG + ' ' + inner + ' · ' + o[2] + '</button>';
       }).join('') + '</div>';
     };
     // Fermé par défaut (Alexis : la liste de cadres à acheter, ouverte, faisait « boutique »).
-    return '<details class="pneus-style"' + (pneusStyleOpen ? ' open' : '') + '><summary>' + L('Style', 'Style') + '</summary>' +
-      '<div class="pneus-preview"><div class="person-hero pneus-prev-banner" data-bframe="' + escapeHtml(l.bannerFrame || '') + '"><span class="pneus-prev-av">' + avatarHtml(u, me.name).replace(/ data-p[a-z-]*="[^"]*"/g, '') + '</span><span class="pneus-prev-name">' + escapeHtml(me.name) + '</span></div>' +
+    return '<details class="pneus-style"' + (pneusStyleOpen ? ' open' : '') + '><summary>' + L('Débloquer', 'Unlock') + '</summary>' +
+      '<div class="pneus-preview"><div class="person-hero pneus-prev-banner" data-bframe="' + escapeHtml(l.bannerFrame || '') + '" data-cover="' + escapeHtml(l.cover || '') + '"><div class="ph-cover pneus-prev-cover"></div><div class="pneus-prev-id"><span class="pneus-prev-av">' + avatarHtml(u, me.name).replace(/ data-p[a-z-]*="[^"]*"/g, '') + '</span><span class="pneus-prev-name">' + escapeHtml(me.name) + '</span></div></div>' +
       '<div class="dm-msg mine"' + bubbleStyle(me.name) + '><div class="dm-bubble">' + L('Salut, on roule samedi ?', 'Hi, riding on Saturday?') + '</div></div></div>' +
+      '<span class="look-sub">' + L('Bannière', 'Banner') + '</span>' + chips('cover', PNEUS_UNLOCK_COVERS(), null, true) +
       '<span class="look-sub">' + L('Photo', 'Photo') + '</span>' + chips('frame', PNEUS_FRAMES()) +
-      '<span class="look-sub">' + L('Bannière', 'Banner') + '</span>' + chips('bannerFrame', PNEUS_BFRAMES()) +
+      '<span class="look-sub">' + L('Cadre de bannière', 'Banner frame') + '</span>' + chips('bannerFrame', PNEUS_BFRAMES()) +
       '<span class="look-sub">' + L('Bulles', 'Bubbles') + '</span>' + chips('bubble', PNEUS_BUBBLES(), function (o) { return '<span class="bubble-dot" style="background:' + o[0] + '"></span>' + escapeHtml(o[1]); }) +
       '</details>';
   }
@@ -25925,9 +25928,13 @@
         '<button type="button" class="fsug-who" data-person-link="' + escapeHtml(sg.name) + '">' + avatarHtml(u, sg.name).replace(/ data-person="[^"]*"/, '') + '<strong>' + escapeHtml(sg.name) + '</strong><span class="help-text">' + escapeHtml(sg.reason) + '</span></button>' +
         followBtnHtml(sg.name, true).replace('follow-btn', 'follow-btn fsug-add') + '</div>';
     }).join('');
-    // Inviter des amis qui ne sont pas encore sur l'appli.
-    cards += '<div class="fsug-card fsug-invite"><span class="fsug-invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><strong>' + L('Tes amis', 'Your mates') + '</strong><span class="help-text">' + L('+100 pneus par filleul', '+100 tyres per referral') + '</span><button type="button" class="ghost fsug-add" data-action="invite-qr">' + L('Inviter', 'Invite') + '</button></div>';
-    return '<div class="card fsug">' + head + '<div class="fsug-row">' + cards + '</div></div>';
+    // Inviter des amis pas encore sur l'appli : une bannière franche, pas une tuile perdue au bout de la liste.
+    var invite = '<div class="fsug-invite-banner">' +
+      '<span class="fib-art" aria-hidden="true">' + [['#c8261f', '#ffffff'], ['#f4f3ef', '#14161a'], ['#1f4fb8', '#ffffff']].map(function (c, n) { return '<span class="fib-helmet" style="--h:' + c[0] + ';--c:' + c[1] + ';--i:' + n + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.2C3.5 10 7.6 5.5 13 5.5c4.6 0 7.8 3.2 7.8 7.5 0 1-.2 2-.6 2.9l-.6 1.4a2 2 0 0 1-1.8 1.2H5.6a2.1 2.1 0 0 1-2.1-2.1z"/><path d="M12.5 10h7.6a8 8 0 0 1 .7 3.3H14a1.5 1.5 0 0 1-1.5-1.5z"/></svg></span>'; }).join('') + '<span class="fib-plus">+100</span></span>' +
+      '<span class="fib-txt"><strong>' + L('Roule avec tes potes', 'Ride with your mates') + '</strong><span>' + L('+100 pneus par ami inscrit', '+100 tyres per mate who joins') + '</span></span>' +
+      '<button type="button" class="primary fib-go" data-action="invite-qr">' + L('Inviter', 'Invite') + '</button></div>';
+    if (!cards) return '<div class="card fsug fsug-solo">' + invite + '<button type="button" class="fsug-close fib-close" data-action="fsug-close" aria-label="' + escapeHtml(L('Masquer', 'Hide')) + '">✕</button></div>';
+    return '<div class="card fsug">' + head + '<div class="fsug-row">' + cards + '</div>' + invite + '</div>';
   }
   function renderStoriesRow(me) {
     var list = storyItems(me);
@@ -27010,19 +27017,27 @@
     });
     return out.sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : 0; }).slice(0, 12);
   }
-  function renderRecentRidesRail(me) {
-    if (!me) return '';
-    recentRidesData = recentRidesList(me);
-    if (!recentRidesData.length) return '';
-    return '<div class="rr-wrap"><div class="feed-day rr-title">' + L('Derniers roulages', 'Latest trackdays') + '</div><div class="rr-rail">' + recentRidesData.map(function (d, i) {
+  function rrTilesHtml(list, meName) {
+    return '<div class="rr-rail">' + list.map(function (d, i) {
       var days = d.rows.map(function (x) { return x.date; }).sort();
       var when = formatEventRange({ dateStart: days[0], dateEnd: days[days.length - 1] }, true);
       return '<div class="rr-tile" role="button" tabindex="0" data-rr="' + i + '">' + shareIcoBtnHtml('data-rr-share="' + i + '"') + '<span class="rr-head"><span class="outing-thumb rr-thumb">' + circuitThumbHtml(d.circuit) + '</span>' +
         '<span class="rr-name"><strong>' + escapeHtml(d.circuit) + '</strong><small>' + escapeHtml(when) + '</small></span></span>' +
         '<span class="rr-rows">' + d.rows.slice(0, 3).map(function (x, j) {
-          return '<span class="rr-row' + (x.rider === me.name ? ' me' : '') + '"><b>' + (d.rows.length > 1 ? (j + 1) : '') + '</b><span>' + escapeHtml(x.rider) + '</span><em>' + formatTime(x.best) + '</em></span>';
+          return '<span class="rr-row' + (x.rider === meName ? ' me' : '') + '"><b>' + (d.rows.length > 1 ? (j + 1) : '') + '</b><span>' + escapeHtml(x.rider) + '</span><em>' + formatTime(x.best) + '</em></span>';
         }).join('') + (d.rows.length > 3 ? '<span class="rr-more">+' + (d.rows.length - 3) + '</span>' : '') + '</span></div>';
-    }).join('') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  // Roulages passés d'un pilote (sa fiche › Roulages), en mini-fiches : avec
+  // ses amis présents le même jour, le plus récent d'abord (plus dans le fil Social).
+  function personPastRidesHtml(name) {
+    var me = currentUserProfile; if (!me || !name) return '';
+    var u = (STATE.usersByName || {})[name] || {};
+    if (name !== me.name && u.shareSorties === false) return '';
+    var list = recentRidesList({ name: name }).filter(function (d) { return d.rows.some(function (x) { return x.rider === name; }); });
+    if (!list.length) return '';
+    recentRidesData = list;
+    return '<div class="card rr-card"><div class="feed-record-label">' + L('Passés', 'Past') + '</div>' + rrTilesHtml(list, me.name) + '</div>';
   }
   // Partager un roulage de la bande : la carte « entre amis », ou le chrono si j'étais seul.
   function shareRecentRide(d) {
@@ -28049,7 +28064,6 @@
       // Recherche tout en haut, au-dessus des stories (retour d'Alexis).
       html += wallSearchBarHtml();
       if (!wallSearch) html += renderStoriesRow(me);
-      if (!wallSearch) html += renderRecentRidesRail(me);
       html += renderWallComposer();
       if (!wallSearch) html += pushNudgeHtml() + renderFriendSuggestBar(me);
       html += wallSearch ? renderWallSearch(me) : renderWallFeed(me);

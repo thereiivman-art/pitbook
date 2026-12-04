@@ -12,7 +12,7 @@ const { chromium, BASE } = require('../lib');
   await p.click('.hub a[href^="accompagnants.html"]'); await p.waitForTimeout(400);
   const h = await p.$eval('h1', e => e.innerText); console.log('guide ouvert:', h, p.url().replace(/.*\//, ''));
   if (!/companions/i.test(h)) process.exitCode = 1;
-  await p.click('.hub-back'); await p.waitForTimeout(400);
+  await p.click('.top-back'); await p.waitForTimeout(400);
   console.log('retour:', p.url().replace(/.*\//, '')); if (!/guide\.html\?lang=en/.test(p.url())) process.exitCode = 1;
   console.log('largeur', await p.evaluate(() => document.documentElement.scrollWidth));
   console.log('errs', JSON.stringify(errs)); if (errs.length) process.exitCode = 1; await b.close(); })();

@@ -13,7 +13,11 @@ const { chromium, BASE } = require('../lib');
   console.log('feuille:', txt.slice(0, 220));
   if (/À quoi servent|gagnés au total|Comment gagner/.test(txt)) fail('textes longs retirés');
   if (!(await p.$('.pneus-earn'))) fail('barème en pastilles');
-  await p.click('.pneus-style > summary'); await p.waitForTimeout(300);
+  if (!(await p.$('.pneus-style[open]'))) fail('Débloquer ouvert d\'office');
+  const nCovers = await p.$$eval('[data-pneus-set="cover"]', e => e.length); console.log('bannières à choisir:', nCovers);
+  if (nCovers < 20) fail('bannières (dont hommages) dans Mes pneus');
+  await p.click('[data-pneus-set="cover"][data-val="h-93"]'); await p.waitForTimeout(300);
+  if ((await p.$eval('.pneus-prev-banner', e => e.getAttribute('data-cover'))) !== 'h-93') fail('aperçu de la bannière');
   const res = {};
   for (const f of ['carbone', 'or', 'damier', 'flamme']) {
     await p.click('[data-pneus-set="frame"][data-val="' + f + '"]'); await p.waitForTimeout(300);

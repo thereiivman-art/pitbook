@@ -1,5 +1,5 @@
-// Fil : « Derniers roulages » sous les stories (le plus récent d'abord, roulage seul compris),
-// un toucher ouvre le récap ; dans le fil, un récap est daté du roulage, pas du dernier chrono saisi.
+// Ma page › Roulages : sous « À venir », les roulages passés en mini-fiches (le plus récent
+// d'abord, roulage seul compris ; plus dans le fil Social), un toucher ouvre le récap ; dans le fil, un récap est daté du roulage, pas du dernier chrono saisi.
 const { chromium, BASE } = require('../lib');
 (async () => {
   const b = await chromium.launch(); const errs = [];
@@ -8,12 +8,14 @@ const { chromium, BASE } = require('../lib');
     const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme }); p.on('pageerror', e => errs.push(e.message));
     await p.goto(BASE + 'index.html#lang=fr'); await p.waitForTimeout(1600);
     await p.click('.bottom-nav-btn:nth-child(3)'); await p.waitForTimeout(700);
+    if (await p.$('.rr-tile')) fail('plus de bande dans le fil Social');
+    await p.click('#header-me'); await p.waitForTimeout(600);
+    await p.click('.mp-tabs [data-mp-tab="bientot"]'); await p.waitForTimeout(500);
     const tiles = await p.$$eval('.rr-tile', e => e.map(x => x.querySelector('strong').innerText + ' ' + x.querySelector('small').innerText + ' [' + x.querySelectorAll('.rr-row').length + ']'));
     console.log(scheme, 'tuiles:', tiles.join(' ; '));
     if (!tiles.length) fail('pas de bande');
-    // Sous les stories, au-dessus du composer.
-    const order = await p.evaluate(() => { const s = document.querySelector('.stories-row'), r = document.querySelector('.rr-wrap'), c = document.querySelector('.wall-composer, .composer-cta, [data-action="open-composer"]'); return !!(s && r && (s.compareDocumentPosition(r) & 4)) && (!c || !!(r.compareDocumentPosition(c) & 4)); });
-    console.log('placement:', order); if (!order) fail('placement de la bande');
+    const order = await p.evaluate(() => { const up = document.querySelector('[data-mp-sec="bientot"] .feed-upcoming'), r = document.querySelector('[data-mp-sec="bientot"] .rr-card'); return !!(r && (!up || (up.compareDocumentPosition(r) & 4))); });
+    console.log('placement (sous À venir):', order); if (!order) fail('placement des mini-fiches');
     // Ordre : du plus récent au plus ancien.
     const lasts = await p.evaluate(() => (window.__rrLast || null));
     await p.screenshot({ path: __dirname + '/../.sortie/derniers-roulages-' + scheme + '.png' });

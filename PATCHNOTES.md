@@ -2,6 +2,14 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · retours de Xav
+
+- Bilan de saison : plus de fenêtre à la connexion, il est dans Ma page › Saisons, à partager.
+- Mes pneus : « Débloquer » ouvert d'office, avec les bannières (dont les hommages), les cadres et les bulles ; l'aperçu reste visible en défilant.
+- Derniers roulages : quittent le fil Social pour ta page › Roulages, sous « À venir » (Passés), en mini-fiches.
+- Social : inviter ses potes en bannière (+100 pneus par ami inscrit).
+- Guides : bouton retour en haut à gauche, le logo ramène à Pitbook.
+
 ## 4 décembre 2026 · plus léger, plus aéré
 
 - Bouton « ? » en haut de l'écran : les guides en un geste. Dans Aide, un vrai bouton Guides.
