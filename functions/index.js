@@ -618,6 +618,9 @@ const EV_HEAVY = ['importedGroups', 'horairesByDate', 'pitlaneByDate', 'groupSet
 function lightOf(d, drop) {
   const o = {};
   Object.keys(d || {}).forEach((k) => { const v = d[k]; if ((drop && drop.indexOf(k) !== -1) || (typeof v === 'string' && v.length > 1500)) return; o[k] = v; });
+  // Logo et photo trop lourds : leur taille reste (l'appli lit l'image à part).
+  if (d && typeof d.logoURL === 'string' && d.logoURL.length > 1500) o.hasLogo = d.logoURL.length;
+  if (d && typeof d.photoURL === 'string' && d.photoURL.length > 1500) o.hasPhoto = d.photoURL.length;
   if (o.look && typeof o.look === 'object') { const lk = {}; Object.keys(o.look).forEach((k) => { const v = o.look[k]; if (k === 'coverPhoto' || (typeof v === 'string' && v.length > 1500)) return; lk[k] = v; }); o.look = lk; }
   return o;
 }
@@ -636,7 +639,7 @@ async function setOrDelete(ref, field, key, value) {
 }
 exports.syncCatalogTeams = fn.firestore.document('teams/{id}').onWrite(async (change, ctx) => {
   await markCatalogLive();
-  const b = change.before.exists ? lightOf(change.before.data()) : null, a = change.after.exists ? lightOf(change.after.data()) : null;
+  const b = change.before.exists ? Object.assign(lightOf(change.before.data()), { imgv: 1 }) : null, a = change.after.exists ? Object.assign(lightOf(change.after.data()), { imgv: 1 }) : null;
   if (b && a && stableJson(b) === stableJson(a)) return null;
   await setOrDelete(db.collection('catalog').doc('teams'), 't', ctx.params.id, a);
   return null;

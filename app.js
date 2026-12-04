@@ -2552,7 +2552,7 @@
   // Same base64-data-URL-on-the-doc approach as savePhoto (users) -- no
   // Firebase Storage setup, resized client-side first.
   function saveTeamPhoto(teamId, dataUrl) {
-    db.collection('teams').doc(teamId).set({ photoURL: dataUrl || null }, { merge: true }).catch(function (err) {
+    db.collection('teams').doc(teamId).set({ photoURL: dataUrl || null }, { merge: true }).then(function () { refreshTeamImages(teamId); showToast(L('Enregistré', 'Saved'), 'success'); }).catch(function (err) {
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
   }
@@ -2560,7 +2560,7 @@
   // unreadable sliver by the round badge crop -- kept as its own field,
   // shown full-width, uncropped, on the Team's own profile.
   function saveTeamLogo(teamId, dataUrl) {
-    db.collection('teams').doc(teamId).set({ logoURL: dataUrl || null }, { merge: true }).catch(function (err) {
+    db.collection('teams').doc(teamId).set({ logoURL: dataUrl || null }, { merge: true }).then(function () { refreshTeamImages(teamId); showToast(L('Enregistré', 'Saved'), 'success'); }).catch(function (err) {
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
   }
@@ -6791,10 +6791,30 @@
     if (currentUserProfile && !currentUserProfile.notifSeenAt) {
       // Premier passage sur ce compte : ce qui existe déjà compte comme lu.
       activityItems().forEach(function (it) { notifSeen.keys[it.key] = 1; (it.keys || []).forEach(function (k) { notifSeen.keys[k] = 1; }); });
+      syncNotifKeys(Object.keys(notifSeen.keys));
       setNotifSeenAt(Date.now());
       saveNotifSeen();
     }
     return notifSeen;
+  }
+  // Clés sans date fiable (amis qui viennent à un roulage, trophées) : aussi
+  // gardées sur le compte (userPrivate.notifKeys), sinon elles reviennent
+  // comme nouvelles sur chaque navigateur ou appareil.
+  var notifKeysTimer = null, notifKeysPending = {};
+  function syncNotifKeys(keys) {
+    keys.forEach(function (k) { if (/^(going|troph):/.test(k)) notifKeysPending[k] = 1; });
+    if (!Object.keys(notifKeysPending).length) return;
+    clearTimeout(notifKeysTimer);
+    notifKeysTimer = setTimeout(function () {
+      var uid = auth.currentUser && auth.currentUser.uid, part = notifKeysPending; notifKeysPending = {};
+      if (uid && Object.keys(part).length) db.collection('userPrivate').doc(uid).set({ notifKeys: part }, { merge: true }).catch(function () {});
+    }, 1500);
+  }
+  function mergeNotifKeysFromAccount(remote) {
+    if (!remote || typeof remote !== 'object' || !myUid()) return;
+    var seen = loadNotifSeen();
+    Object.keys(remote).forEach(function (k) { seen.keys[k] = 1; });
+    saveNotifSeen();
   }
   function saveNotifSeen() {
     try {
@@ -6823,8 +6843,9 @@
     var seen = loadNotifSeen();
     notifSeenOnOpen = Object.assign({}, seen.keys);
     notifSeenAtOnOpen = (currentUserProfile && currentUserProfile.notifSeenAt) || 0;
-    activityItems().forEach(function (it) { seen.keys[it.key] = 1; (it.keys || []).forEach(function (k) { seen.keys[k] = 1; }); });
-    saveNotifSeen();
+    var added = [];
+    activityItems().forEach(function (it) { [it.key].concat(it.keys || []).forEach(function (k) { if (!seen.keys[k]) added.push(k); seen.keys[k] = 1; }); });
+    saveNotifSeen(); syncNotifKeys(added);
     setNotifSeenAt(Date.now());
   }
   function activityTimeLabel(it) {
@@ -11558,6 +11579,8 @@
       myPressures = (doc.exists && doc.data().pressures) || [];
       mergeDmReadFromAccount(doc.exists && doc.data().dmRead);
       mergeHiddenFeedFromAccount(doc.exists && doc.data().hiddenFeed);
+      mergeStorySeenFromAccount(doc.exists && doc.data().storySeen);
+      mergeNotifKeysFromAccount(doc.exists && doc.data().notifKeys);
       renderRoot();
     }).catch(function () {});
   }
@@ -22482,6 +22505,7 @@
   var personView = null; // { name, from }
   // Avatar d'un team : même rendu, sans lien vers une fiche pilote.
   function teamAvatarRaw(t, name) {
+    ensureTeamImages(t);
     var initial = escapeHtml((name || '?').trim().charAt(0).toUpperCase() || '?');
     var look = lookOf(t);
     return '<span class="mini-avatar' + (look ? ' has-look' : '') + '"' + (look ? ' style="--ring:' + safeColor(look.color) + '"' : '') + '>' +
@@ -25851,6 +25875,24 @@
   // Avatar d'un team sans lien vers une fiche pilote.
   function teamAvatarHtml(tm) { return avatarHtml(tm, tm.name).replace(/ data-person="[^"]*"/, ''); }
   function storySeen(st) { try { return localStorage.getItem('cdp-story-' + st.who) === String(st.at); } catch (e) { return false; } }
+  // Stories vues : aussi sur le compte (userPrivate.storySeen), pour tous les appareils.
+  var storySeenTimer = null, storySeenPending = {};
+  function markStorySeen(st) {
+    try { localStorage.setItem('cdp-story-' + st.who, String(st.at)); } catch (e) {}
+    storySeenPending[st.who] = String(st.at);
+    clearTimeout(storySeenTimer);
+    storySeenTimer = setTimeout(function () {
+      var uid = auth.currentUser && auth.currentUser.uid, part = storySeenPending; storySeenPending = {};
+      if (uid && Object.keys(part).length) db.collection('userPrivate').doc(uid).set({ storySeen: part }, { merge: true }).catch(function () {});
+    }, 2000);
+  }
+  function mergeStorySeenFromAccount(remote) {
+    if (!remote || typeof remote !== 'object') return;
+    Object.keys(remote).forEach(function (who) {
+      var at = String(remote[who]);
+      try { var cur = localStorage.getItem('cdp-story-' + who); if (!cur || Number(cur) < Number(at)) localStorage.setItem('cdp-story-' + who, at); } catch (e) {}
+    });
+  }
   // ---- Présence : en ligne (vert), actif il y a moins de 2 h (orange),
   // sinon gris. lastSeen posé sur mon profil toutes les 2 min quand l'appli
   // est ouverte, sauf si je masque ma présence (Réglages › Vie privée).
@@ -26148,7 +26190,7 @@
       var st = list[i];
       if (!st) return close();
       ov.classList.remove('story-playing');
-      try { localStorage.setItem('cdp-story-' + st.who, String(st.at)); } catch (e) {}
+      markStorySeen(st);
       var u = (STATE.usersByName || {})[st.who] || {}, body;
       var tm = st.teamId ? (teamById(st.teamId) || { name: 'Team' }) : null;
       var mine = tm ? st.post.author === me.name : st.who === me.name;
@@ -29206,6 +29248,7 @@
     // A wide logo (e.g. "Mototeam95") shown full-width, uncropped -- the
     // round avatar above is for badges everywhere else, this is the one
     // place it's shown properly.
+    ensureTeamImages(team);
     if (team.logoURL) html += '<div class="team-logo-frame"><img class="team-logo-img" src="' + escapeHtml(team.logoURL) + '" alt="Logo ' + escapeHtml(team.name) + '"></div>';
     if (team.description) html += '<p class="team-slogan">' + escapeHtml(team.description) + '</p>';
     html += '%%TEAM_ACTIONS%%';
@@ -36556,11 +36599,12 @@
       r[0].docs.forEach(function (d) { if (d.id === 'meta') meta = d.data(); else oldCat.push(d.id); });
       r[1].docs.forEach(function (d) { if (d.id === 'meta') recMeta = d.data(); else oldRec.push(d.id); });
       var fresh = function (m) { return m && m.complete && Date.now() - (m.builtAt || 0) < 7 * 864e5; };
-      if (fresh(meta) && fresh(recMeta)) { done(); return null; }
+      // v 2 : teams avec hasLogo / hasPhoto / imgv (logos lus à part).
+      if (fresh(meta) && (meta.v || 0) >= 2 && fresh(recMeta)) { done(); return null; }
       return Promise.all([db.collection('events').where('aud', '==', 'pub').get(), db.collection('sessions').get()]).then(function (q) {
         var docs = {}, at = Date.now();
         var t = {}, l = {}, c = {};
-        (STATE.teams || []).forEach(function (x) { if (x && x.id) t[x.id] = lightOfDoc(x); });
+        (STATE.teams || []).forEach(function (x) { if (x && x.id) t[x.id] = Object.assign(lightOfDoc(x), { imgv: 1 }); });
         (STATE.allTeamLeaders || []).forEach(function (m) { if (m && m.teamId && m.name) (l[m.teamId] = l[m.teamId] || []).push(m.name); });
         Object.keys(l).forEach(function (k) { l[k].sort(); });
         Object.keys(STATE.circuits || {}).forEach(function (n) { var x = STATE.circuits[n]; if (x && !x._light) c[safeDocId(n)] = lightOfDoc(Object.assign({}, x, { name: n })); });
@@ -36579,7 +36623,7 @@
         Object.keys(docs).forEach(function (k) { var p = k.split('/'); ops.push(function (b) { b.set(db.collection(p[0]).doc(p[1]), docs[k]); }); });
         oldCat.forEach(function (id) { if (!docs['catalog/' + id]) ops.push(function (b) { b.delete(db.collection('catalog').doc(id)); }); });
         oldRec.forEach(function (id) { if (!docs['records/' + id]) ops.push(function (b) { b.delete(db.collection('records').doc(id)); }); });
-        ops.push(function (b) { b.set(db.collection('catalog').doc('meta'), { complete: true, builtAt: at }, { merge: true }); });
+        ops.push(function (b) { b.set(db.collection('catalog').doc('meta'), { complete: true, builtAt: at, v: 2 }, { merge: true }); });
         ops.push(function (b) { b.set(db.collection('records').doc('meta'), { complete: true, builtAt: at }, { merge: true }); });
         var chain = Promise.resolve();
         for (var i = 0; i < ops.length; i += 100) (function (part) { chain = chain.then(function () { var b = db.batch(); part.forEach(function (f) { f(b); }); return b.commit(); }); })(ops.slice(i, i + 100));
@@ -37468,13 +37512,54 @@
   function lightOfDoc(d, drop) {
     var o = {};
     Object.keys(d || {}).forEach(function (k) { var v = d[k]; if ((drop && drop.indexOf(k) !== -1) || (typeof v === 'string' && v.length > 1500)) return; o[k] = v; });
+    // Logo et photo d'un team trop lourds pour le catalogue : leur taille
+    // reste (hasLogo, hasPhoto), l'image se lit à part (ensureTeamImages).
+    if (d && typeof d.logoURL === 'string' && d.logoURL.length > 1500) o.hasLogo = d.logoURL.length;
+    if (d && typeof d.photoURL === 'string' && d.photoURL.length > 1500) o.hasPhoto = d.photoURL.length;
     if (o.look && typeof o.look === 'object') { var lk = {}; Object.keys(o.look).forEach(function (k) { var v = o.look[k]; if (k === 'coverPhoto' || (typeof v === 'string' && v.length > 1500)) return; lk[k] = v; }); o.look = lk; }
     return o;
   }
   var EV_HEAVY = ['importedGroups', 'horairesByDate', 'pitlaneByDate', 'groupSets', 'raceFormats', 'results', 'riderGroups', 'riderBikeNumbers', 'personalMediaLinks', 'reactions', 'riderRoles', 'practicalInfo', 'specialActivities', 'rentalMotos', 'rentalEquipement', 'horairesPhotoURL', 'briefing', 'bets'];
+  // Images des teams du catalogue (logo, photo), lues à leur premier
+  // affichage puis gardées sur l'appareil tant que leur taille ne change pas.
+  var teamImgs = {}, teamImgAsked = {}, teamImgQueue = {}, teamImgTimer = null;
+  function teamImgCacheGet(id, t) {
+    try { var c = JSON.parse(localStorage.getItem('pb-timg-' + id) || 'null'); } catch (e) { return null; }
+    if (!c) return null;
+    if ((c.logoURL || '').length !== (t.hasLogo || 0) || (c.photoURL || '').length !== (t.hasPhoto || 0)) return null;
+    return c;
+  }
+  function ensureTeamImages(t) {
+    if (!t || !t.id || !catalogOn() || catOverlay[t.id] || teamImgAsked[t.id] || !db) return;
+    // Catalogue récent : on sait si le team a une image ; ancien : on vérifie.
+    if (t.logoURL || t.photoURL || (t.imgv && !t.hasLogo && !t.hasPhoto)) return;
+    teamImgAsked[t.id] = 1;
+    var c = teamImgCacheGet(t.id, t);
+    if (c) { teamImgs[t.id] = c; scheduleApplyTeams(); return; }
+    teamImgQueue[t.id] = 1;
+    if (teamImgTimer) return;
+    teamImgTimer = setTimeout(function () {
+      teamImgTimer = null;
+      var ids = Object.keys(teamImgQueue); teamImgQueue = {};
+      Promise.all(ids.map(function (id) {
+        return db.collection('teams').doc(id).get().then(function (d) {
+          var x = d.exists ? d.data() : {}, img = { logoURL: x.logoURL || '', photoURL: x.photoURL || '' };
+          teamImgs[id] = img;
+          try { localStorage.setItem('pb-timg-' + id, JSON.stringify(img)); } catch (e) {}
+        }).catch(function () { delete teamImgAsked[id]; });
+      })).then(scheduleApplyTeams);
+    }, 60);
+  }
+  var applyTeamsTimer = null;
+  function scheduleApplyTeams() { if (applyTeamsTimer) return; applyTeamsTimer = setTimeout(function () { applyTeamsTimer = null; applyCatalogTeams(); }, 30); }
+  // Après un changement de logo ou de photo : relire l'image de ce team.
+  function refreshTeamImages(id) { delete teamImgAsked[id]; delete teamImgs[id]; try { localStorage.removeItem('pb-timg-' + id); } catch (e) {} var t = teamById(id); if (t) { t = Object.assign({}, t); delete t.logoURL; delete t.photoURL; delete t.imgv; ensureTeamImages(t); } }
   function applyCatalogTeams() {
     var byId = {};
-    Object.keys(catTeams).forEach(function (id) { byId[id] = Object.assign({ id: id }, catTeams[id]); });
+    Object.keys(catTeams).forEach(function (id) {
+      byId[id] = Object.assign({ id: id }, catTeams[id]);
+      var im = teamImgs[id]; if (im) { if (im.logoURL) byId[id].logoURL = im.logoURL; if (im.photoURL) byId[id].photoURL = im.photoURL; }
+    });
     Object.keys(catOverlay).forEach(function (id) { if (catOverlay[id]) byId[id] = catOverlay[id]; else delete byId[id]; });
     STATE.teams = Object.keys(byId).map(function (id) { return byId[id]; });
     STATE.teams.forEach(function (t) { if (t.look && t.look.coverMedia && !t.look.coverPhoto && teamCoverCache[t.id]) t.look.coverPhoto = teamCoverCache[t.id]; });

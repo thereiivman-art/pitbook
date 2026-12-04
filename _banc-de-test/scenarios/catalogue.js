@@ -10,7 +10,7 @@ const { chromium, BASE } = require('../lib');
   await p.addInitScript(() => {
     let v; Object.defineProperty(window, '__MOCK_DATA', { configurable: true, get() { return v; }, set(x) {
       x.teams = x.teams || {}; x.events = x.events || {}; x.sessions = x.sessions || {};
-      x.teams.cpro = { id: 'cpro', name: 'Catalogue Pro', teamPro: true, visibility: 'all', discipline: 'moto', country: 'ES', memberCount: 1 };
+      x.teams.cpro = { id: 'cpro', logoURL: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#c8261f"/><!--' + 'x'.repeat(2000) + '--></svg>'), name: 'Catalogue Pro', teamPro: true, visibility: 'all', discipline: 'moto', country: 'ES', memberCount: 1 };
       x.events.cev = { id: 'cev', teamId: 'cpro', circuit: 'Jerez', dateStart: '2027-03-10', dateEnd: '2027-03-11', riders: [], eventVisibility: 'public', discipline: 'moto', practicalInfo: 'Accueil 7h, paddock B' };
       x.sessions.crec = { id: 'crec', rider: 'Sam', date: '2026-10-02', circuit: 'Carole', laps: [58.4, 57.9], certifiedBy: 'Lea', createdAt: 1 };
       v = x;
@@ -26,6 +26,13 @@ const { chromium, BASE } = require('../lib');
   await p.click('[data-pill-group="teams"][data-pill="discover"]').catch(() => {}); await p.waitForTimeout(500);
   const disc = await p.evaluate(() => document.body.innerText); console.log('Découvrir : Catalogue Pro', /Catalogue Pro/.test(disc));
   if (!/Catalogue Pro/.test(disc)) fail('team du catalogue dans Découvrir');
+  // Logo trop lourd pour le catalogue : lu à part au premier affichage, puis gardé sur l'appareil.
+  await p.waitForTimeout(600);
+  const logo = await p.evaluate(() => [...document.querySelectorAll('img')].some(i => /^data:image\/svg/.test(i.src) && i.offsetParent));
+  const logoGets = await p.evaluate(() => (window.__mockDocGets || {})['teams/cpro'] || 0);
+  const cached = await p.evaluate(() => !!localStorage.getItem('pb-timg-cpro'));
+  console.log('logo du team affiché:', logo, '| lu à part:', logoGets, '| gardé:', cached);
+  if (!logo || !logoGets || !cached) fail('logo des teams du catalogue');
   await p.click('.subnav-btn[data-view="carnet"]').catch(() => {}); await p.waitForTimeout(300);
   await p.click('.pill-btn[data-cards-mode="tous"]'); await p.waitForTimeout(800);
   const tous = await p.$$eval('.outings-card .event-row', e => e.map(x => x.innerText.replace(/\n+/g, ' ')).join(' ; ')); console.log('Tous :', tous.slice(0, 120));

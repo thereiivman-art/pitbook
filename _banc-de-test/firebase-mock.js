@@ -9,7 +9,12 @@
     if (catBuilt || !/cat=1/.test(location.hash)) return; catBuilt = true;
     fillAud('events'); fillAud('teams');
     var t = {}, l = {}, c = {}, ev = {}, rec = {};
-    Object.keys(DATA.teams || {}).forEach(function (id) { t[id] = clone(DATA.teams[id]); });
+    Object.keys(DATA.teams || {}).forEach(function (id) {
+      // Comme syncCatalogTeams : images lourdes retirées, leur taille gardée.
+      var x = clone(DATA.teams[id]), o = { imgv: 1 };
+      Object.keys(x).forEach(function (k) { var v = x[k]; if (typeof v === 'string' && v.length > 1500) { if (k === 'logoURL') o.hasLogo = v.length; if (k === 'photoURL') o.hasPhoto = v.length; return; } o[k] = v; });
+      t[id] = o;
+    });
     Object.keys(DATA.teamMembers || {}).forEach(function (id) { var m = DATA.teamMembers[id]; if (m && m.role === 'leader' && m.teamId) (l[m.teamId] = l[m.teamId] || []).push(m.name); });
     Object.keys(DATA.circuits || {}).forEach(function (id) { c[id] = clone(DATA.circuits[id]); });
     Object.keys(DATA.events || {}).forEach(function (id) { var e = DATA.events[id]; if (!e || e.aud !== 'pub' || !e.dateStart) return; var k = 'ev-' + e.dateStart.slice(0, 7); (ev[k] = ev[k] || { e: {} }).e[id] = clone(e); });

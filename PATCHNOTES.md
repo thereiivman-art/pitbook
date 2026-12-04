@@ -2,6 +2,13 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · logos et « vu » sur tous tes appareils
+
+- Logos et photos des teams : de retour partout (ils n'avaient pas disparu, ils n'étaient plus chargés).
+- Changer le logo d'un team : enregistré et affiché tout de suite, avec confirmation.
+- Stories vues et notifications lues : gardées sur ton compte, elles ne reviennent plus sur un autre navigateur ou appareil.
+- Ordinateur : « Guides » aligné avec les autres onglets.
+
 ## 4 décembre 2026 · moins de décors
 
 - Image de ta saison : tu choisis le logo affiché (aucun, ou un de tes teams). Le choix est gardé.
