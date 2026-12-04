@@ -6494,3 +6494,14 @@ a.header-icon-btn { display: inline-grid; place-items: center; color: inherit; t
 .person-hero[data-cover="h-raid"] .ph-cover { background: radial-gradient(ellipse at 70% 120%, #c9862f 0 30%, transparent 31%), radial-gradient(ellipse at 20% 130%, #e3a54a 0 35%, transparent 36%), linear-gradient(180deg, #f6c46a, #f19a3e 60%, #c9862f); }
 .person-hero[data-cover="h-raid"] .ph-cover::after { content: 'RAID'; color: #ffffff; font-size: 100px; text-shadow: 0 3px 0 rgba(0,0,0,0.2); }
 @media (max-width: 420px) { .person-hero[data-cover^="h-"] .ph-cover::after { font-size: 104px; } .person-hero[data-cover="h-plaques"] .ph-cover::after { font-size: 64px; } .person-hero[data-cover="h-superbike"] .ph-cover::after, .person-hero[data-cover="h-france"] .ph-cover::after { font-size: 72px; } }
+/* Petits téléphones : l'en-tête garde toutes ses icônes (dont « ? ») à l'écran. */
+@media (max-width: 400px) {
+  .page-head-row .header-controls { gap: 0.1rem; }
+  .page-head-row .header-icon-btn { width: 1.95rem; height: 1.95rem; }
+  .page-head-row .header-icon-btn svg { width: 18px; height: 18px; }
+  .page-head-row .header-logo img { width: 92px; height: auto; }
+}
+@media (max-width: 345px) {
+  .page-head-row .header-icon-btn { width: 1.75rem; height: 1.75rem; }
+  .page-head-row .header-logo img { width: 54px; }
+}

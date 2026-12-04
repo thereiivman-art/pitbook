@@ -13,7 +13,7 @@ var chromium = {
 async function openAdmin(p) {
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.click('#settings-side'); await p.waitForTimeout(400);
-  await p.click('[data-settings-go="@admin"]'); await p.waitForTimeout(800);
+  await p.click('[data-settings-go="@admin"]'); await p.waitForTimeout(1600); // Admin : la synchro repasse en tout direct (mode admin léger)
 }
 
 module.exports = { chromium: chromium, BASE: BASE, openAdmin: openAdmin };

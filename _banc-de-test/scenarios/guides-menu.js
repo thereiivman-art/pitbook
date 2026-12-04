@@ -6,7 +6,7 @@ const { chromium, BASE } = require('../lib');
   await p.goto(BASE + 'guide.html?lang=fr'); await p.waitForTimeout(400);
   console.log('menu fr:', (await p.$eval('main', e => e.innerText)).replace(/\n+/g, ' | ').slice(0, 260));
   await p.screenshot({ path: __dirname + '/../traces/guides-menu-fr.png' });
-  await p.click('.langs a:nth-child(2)'); await p.waitForTimeout(400);
+  await p.click('.langs a:nth-of-type(2)'); await p.waitForTimeout(400);
   const en = await p.$eval('h1', e => e.innerText); console.log('après EN:', en, p.url().replace(/.*\//, ''));
   if (!/guides/i.test(en) || !/lang=en/.test(p.url())) process.exitCode = 1;
   await p.click('.hub a[href^="accompagnants.html"]'); await p.waitForTimeout(400);
