@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 4 décembre 2026 · 18 nouveaux organisateurs
+
+- 18 organisateurs ajoutés avec leurs 66 dates : Slider Endurance (15), Moto Ain (12), Art Motor, Born To Run, TBO, APM Organisation, Moto Club Airbus Nantes, Action Racing Team, Activbike, Racing Team Expérience, Envie2Rouler, Paddock Academy, Aspi Racing, GRT Days, JL Racing, Sunday Ride Classic, Valentinos Trackdays, JMR Racing Events. Chacun peut réclamer sa fiche.
+- Nouveau circuit : La Châtre (Indre).
+
 ## 4 décembre 2026 · calendriers mis à jour
 
 - 45 nouvelles dates de roulage relevées sur calendrier-piste.fr et todocircuito.com pour les teams déjà dans Pitbook : D2RS (8), Riding Sensation (17), Box23 (3), Starteam Racing à Spa (2), Bike Promotion à Valence (3), Motor Extremo (2), AK Racing, Eybis, Rehm Race Days, Denis Bouan Sport.

@@ -11,11 +11,12 @@ const { chromium, BASE, openAdmin } = require('../lib');
       x.teams = x.teams || {}; x.teams.pl = { id: 'pl', name: 'Piste libre', createdBy: 'Sam', memberCount: 1 }; v = x;
     } });
   });
+  await p.addInitScript(() => { window.__newOrgIds = ['slider-endurance', 'moto-ain', 'born-to-run', 'tbo', 'mc-airbus-nantes', 'action-racing-team', 'activbike', 'racing-team-experience', 'envie2rouler', 'paddock-academy', 'aspi-racing', 'grt-days', 'jl-racing', 'sunday-ride-classic']; });
   await p.goto(BASE + 'index.html#lang=fr&admin=1'); await p.waitForTimeout(6000);
   const r = await p.evaluate(() => {
     const t = window.__MOCK_DATA.teams, m = window.__MOCK_DATA.teamMembers || {};
     const ids = ['acces-piste-moto', 'team-lh-racing', 'h2s-moto', 'team-18-sapeurs-pompiers', 'tt-superpole'];
-    return { n: Object.keys(t).filter(k => t[k].country === 'FR' && t[k].discipline === 'moto').length,
+    return { n: Object.keys(t).filter(k => t[k].country === 'FR' && t[k].discipline === 'moto' && !(window.__newOrgIds || []).includes(k)).length,
       ok: ids.every(id => t[id] && t[id].teamPro === true && /^https:/.test(t[id].website || '') && t[id].visibility === 'all'),
       leader: !!m['h2s-moto_' + (Object.values(window.__MOCK_DATA.users).find(u => u.email === 'admin@example.com') || {}).name] || Object.values(m).some(x => x.teamId === 'h2s-moto' && x.role === 'leader'),
       dup: !!t['piste-libre'], lock: localStorage.getItem('cdp-seed-fr-moto-teams-2026-11-30') };
@@ -28,7 +29,7 @@ const { chromium, BASE, openAdmin } = require('../lib');
   if (r.lock !== '1') fail('verrou posé');
   // Teams étrangers (Benelux, Suisse, Autriche, Allemagne, Espagne, Italie, Pologne, Andorre, Royaume-Uni).
   await p.waitForFunction(() => localStorage.getItem('cdp-seed-int-moto-teams-2026-11-30') === '1' && localStorage.getItem('cdp-seed-es-it-moto-teams-2026-12-01') === '1', null, { timeout: 30000 }).catch(() => {});
-  const intl = await p.evaluate(() => { const t = Object.values(window.__MOCK_DATA.teams).filter(x => x.country && x.country !== 'FR'); const by = {}; t.forEach(x => { by[x.country] = (by[x.country] || 0) + 1; }); return { n: t.length, by, pro: t.every(x => x.teamPro && x.heldForOrganizer && /^https?:/.test(x.website || '')) }; });
+  const intl = await p.evaluate(() => { const t = Object.values(window.__MOCK_DATA.teams).filter(x => x.country && x.country !== 'FR' && !['art-motor', 'apm-organisation', 'jmr-racing-events'].includes(x.id)); const by = {}; t.forEach(x => { by[x.country] = (by[x.country] || 0) + 1; }); return { n: t.length, by, pro: t.every(x => x.teamPro && x.heldForOrganizer && /^https?:/.test(x.website || '')) }; });
   console.log('teams étrangers:', intl.n, JSON.stringify(intl.by), '| PRO + site:', intl.pro);
   if (intl.n !== 49 || !intl.pro) fail('49 teams étrangers (26 + 23 Espagne et Italie)');
   if (intl.by.ES !== 16 || intl.by.IT !== 10) fail('Espagne 16, Italie 10');
@@ -72,6 +73,14 @@ const { chromium, BASE, openAdmin } = require('../lib');
   console.log('mise à jour du 4 décembre:', JSON.stringify(maj));
   if (maj.lock !== '1' || maj.moves !== '1' || maj.d2rs !== 8 || maj.box !== 3 || maj.bp !== 3) fail('nouvelles dates importées');
   if (maj.db !== '2027-10-03,2027-10-04') fail('dates de Lédenon déplacées, sans doublon');
+  // Nouveaux organisateurs du 4 décembre (18) et leurs dates.
+  await p.waitForFunction(() => localStorage.getItem('cdp-import-new-orgs-2026-12-04') === '1', null, { timeout: 30000 }).catch(() => {});
+  const no = await p.evaluate(() => { const t = window.__MOCK_DATA.teams, e = Object.values(window.__MOCK_DATA.events), n = id => e.filter(x => x.teamId === id).length;
+    const ids = ['slider-endurance', 'moto-ain', 'art-motor', 'born-to-run', 'tbo', 'apm-organisation', 'mc-airbus-nantes', 'action-racing-team', 'activbike', 'racing-team-experience', 'envie2rouler', 'paddock-academy', 'aspi-racing', 'grt-days', 'jl-racing', 'sunday-ride-classic', 'valentinos-trackdays', 'jmr-racing-events'];
+    return { teams: ids.filter(id => t[id] && t[id].teamPro && t[id].heldForOrganizer).length, slider: n('slider-endurance'), ain: n('moto-ain'), total: ids.reduce((a, id) => a + n(id), 0),
+      chatre: e.filter(x => x.circuit === 'La Châtre').length, lock: localStorage.getItem('cdp-import-new-orgs-2026-12-04') }; });
+  console.log('nouveaux organisateurs:', JSON.stringify(no));
+  if (no.teams !== 18 || no.lock !== '1' || no.slider !== 15 || no.ain !== 12 || no.total !== 66 || no.chatre !== 4) fail('18 organisateurs et 66 dates');
   // L'outil d'import les voit déjà là.
   await openAdmin(p); await p.waitForTimeout(500);
   await p.selectOption('#evimp-preset', 'fr27_h2s-moto'); await p.waitForTimeout(300);
