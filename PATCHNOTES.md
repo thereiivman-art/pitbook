@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 5 décembre 2026 · Mon compte rangé
+
+- « Suivre Pitbook » (Instagram, TikTok, YouTube) quitte Aide : c'est maintenant un groupe de Mon compte, entre Admin et Connexion.
+- Partenaires et remerciements ont leur propre page, dans ce même groupe. Aide ne garde que la version, les guides, les badges et le légal.
+
 ## 5 décembre 2026 · réseaux de Pitbook
 
 - Aide › À propos : nouvelle carte « Suivre Pitbook » avec Instagram, TikTok et YouTube.

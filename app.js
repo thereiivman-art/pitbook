@@ -2583,8 +2583,8 @@
   // rather than an add/remove-row widget, consistent with how riders/
   // horaires are typed elsewhere in this app.
   // "Nos partenaires de Pitbook" -- one shared doc
-  // (settings/partners), admin-only (Xavier), shown in Profil > Aide >
-  // À propos. Not to be confused with a Team's own Partenaires (see
+  // (settings/partners), admin-only (Xavier), shown in Mon compte > Partenaires et remerciements.
+  // Not to be confused with a Team's own Partenaires (see
   // renderTeamPartnersSection below) -- that one's per-Team, set by that
   // Team's own Leader, a completely separate list.
   function savePartners(raw) {
@@ -2600,7 +2600,7 @@
       showToast(tr('error_prefix') + (err && err.message ? err.message : err));
     });
   }
-  // editable: the admin form (Aide → Admin only); À propos shows the list.
+  // editable: the admin form (admin only); Partenaires et remerciements shows the list.
   function renderPartnersCard() {
     var h = renderPartnersSection(isAdmin());
     return h ? '<div class="card partners-card">' + h.replace('<div style="margin-top:1.2rem; border-top:1px solid var(--border); padding-top:0.9rem;">', '<div>') + '</div>' : '';
@@ -5885,6 +5885,7 @@
     dot: '<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>',
+    heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><circle cx="12" cy="17.5" r=".6"/>',
@@ -5930,6 +5931,9 @@
         row('@suggestion', 'idea', L('Suggestion', 'Suggestion'), '', L('idée bug retour', 'idea bug feedback')) +
         '') +
       (isAdmin() ? group('Admin', row('@admin', 'star', L('Admin', 'Admin'), '', L('gestion des comptes outils options statistiques données', 'account management tools options stats data'))) : '') +
+      // Pitbook lui-même : ses réseaux, puis partenaires et remerciements.
+      group(L('Suivre Pitbook', 'Follow Pitbook'), pitbookSocialsSetRows() +
+        row('@merci', 'heart', L('Partenaires et remerciements', 'Partners and thanks'), '', L('partenaires sponsors remerciements merci contributeurs', 'partners sponsors thanks contributors'))) +
       group(L('Connexion', 'Login'),
         row('#compte-switch-btn', 'swap', L('Changer de compte', 'Switch account'), email, L('connexion', 'login')) +
         row('#logout-btn', 'logout', L('Se déconnecter', 'Log out'), '', L('déconnexion', 'logout'), ' set-danger')) +
@@ -5973,18 +5977,22 @@
     return html + '</div>';
   }
 
-  // Les comptes de Pitbook sur les réseaux : Aide › À propos et pied de
-  // la colonne de droite sur PC.
+  // Les comptes de Pitbook sur les réseaux : Mon compte (groupe Pitbook,
+  // entre Admin et Connexion) et pied de la colonne de droite sur PC.
   var PITBOOK_SOCIALS = [['instagram', 'Instagram', '@pitbook.fr', 'https://www.instagram.com/pitbook.fr'], ['tiktok', 'TikTok', '@pitbook.fr', 'https://www.tiktok.com/@pitbook.fr'], ['youtube', 'YouTube', '@pitbookfr', 'https://www.youtube.com/@pitbookfr']];
-  function renderPitbookSocialsCard() {
-    return '<div class="card socials-card"><h2 class="section-title">' + L('Suivre Pitbook', 'Follow Pitbook') + '</h2><p class="help-text">' + L('Nouveautés, coulisses et vidéos de roulage.', 'News, behind the scenes and trackday videos.') + '</p>' + PITBOOK_SOCIALS.map(function (x) {
-      return '<button type="button" class="ph-link" data-action="open-external-url" data-url="' + x[3] + '"><span class="ph-link-ico">' + brandIconHtml(x[0]) + '</span><span class="ph-link-main"><strong>' + x[1] + '</strong><span class="help-text">' + x[2] + '</span></span><span class="ph-link-go">↗</span></button>';
-    }).join('') + '</div>';
+  function pitbookSocialsSetRows() {
+    return PITBOOK_SOCIALS.map(function (x) {
+      return '<button type="button" class="set-row set-social" data-action="open-external-url" data-url="' + x[3] + '" data-set-keys="' + (x[1] + ' ' + x[2] + ' réseaux suivre pitbook socials follow').toLowerCase() + '"><span class="set-ico">' + brandIconHtml(x[0]) + '</span><span class="set-label">' + x[1] + '</span><span class="set-value">' + x[2] + '</span><span class="set-chev" aria-hidden="true">↗</span></button>';
+    }).join('');
   }
   function pitbookSocialsIconsHtml() {
     return '<span class="socials-mini">' + PITBOOK_SOCIALS.map(function (x) {
       return '<button type="button" class="socials-mini-btn" data-action="open-external-url" data-url="' + x[3] + '" aria-label="Pitbook ' + x[1] + '" title="' + x[1] + ' ' + x[2] + '">' + brandIconHtml(x[0]) + '</button>';
     }).join('') + '</span>';
+  }
+  function renderMerciTab() {
+    return renderPartnersCard() +
+      '<div class="card credits-card"><h2 class="section-title">' + L('Remerciements', 'Thanks') + '</h2><p class="help-text">' + L('Merci à Alexis, Maymay et Kévin pour leurs idées, leurs tests et le logo, et à tous les pilotes et accompagnants qui testent Pitbook.', 'Thanks to Alexis, Maymay and Kévin for their ideas, testing and the logo, and to every rider and companion testing Pitbook.') + '</p></div>';
   }
   function renderProfileAideTab(p) {
     var html = '';
@@ -5997,11 +6005,8 @@
     html = '<div class="app-version-row card"><span class="help-text">' + L('Version de l\'appli : ', 'App version: ') + escapeHtml(currentAppVersion()) + '</span>' +
       '<button type="button" class="ghost" data-action="open-patchnotes">' + L('Nouveautés', 'What\'s new') + '</button>' +
       '<button type="button" class="ghost" data-action="check-app-update">' + L('Mettre à jour', 'Update') + '</button></div>' +
-      // Nos partenaires : dans sa propre carte (plus collée aux remerciements),
-      // et modifiable ici même par l'admin.
-      renderSubPills('aidesub', [['apropos', 'À propos', html + '<div class="aide-gap"></div>' + renderPitbookSocialsCard() + renderPartnersCard() +
-        // Remerciements aux contributeurs de Pitbook.
-        '<div class="card credits-card"><h2 class="section-title">' + L('Remerciements', 'Thanks') + '</h2><p class="help-text">' + L('Merci à Alexis, Maymay et Kévin pour leurs idées, leurs tests et le logo, et à tous les pilotes et accompagnants qui testent Pitbook.', 'Thanks to Alexis, Maymay and Kévin for their ideas, testing and the logo, and to every rider and companion testing Pitbook.') + '</p></div>'], ['badges', 'Badges', flatSections(renderBadgesLegend())],
+      // Partenaires et remerciements : leur propre page (Mon compte › Pitbook).
+      renderSubPills('aidesub', [['apropos', 'À propos', html], ['badges', 'Badges', flatSections(renderBadgesLegend())],
       ['confidentialite', L('Confidentialité', 'Privacy'), renderPrivacyPolicyHtml()], ['mentions', L('Mentions légales', 'Legal'), renderLegalNoticeHtml()]]);
     return html;
   }
@@ -6277,7 +6282,7 @@
     // Plus de barre d'onglets : tout part de la liste des Réglages ; les
     // autres pages ont une flèche de retour vers cette liste.
     if (profileSubTab === 'plus' && plusHidden()) profileSubTab = 'compte';
-    var subTitles = { compte: L('Compte', 'Account'), plus: 'Pitbook+', audience: L('Audience', 'Audience'), aide: tr('tab_aide'), suggestion: tr('tab_suggestion'), admin: 'Admin' };
+    var subTitles = { compte: L('Compte', 'Account'), plus: 'Pitbook+', audience: L('Audience', 'Audience'), aide: tr('tab_aide'), suggestion: tr('tab_suggestion'), admin: 'Admin', merci: L('Partenaires et remerciements', 'Partners and thanks') };
     if (profileSubTab === 'parrainage' || profileSubTab === 'moto' || profileSubTab === 'profil') profileSubTab = 'compte';
     if (profileSubTab !== 'reglages' && subTitles[profileSubTab]) html += '<div class="settings-page-head"><button type="button" class="back-chevron settings-back" data-settings-go="@reglages" aria-label="' + escapeHtml(L('Retour', 'Back')) + '">‹</button><h2 class="section-title">' + subTitles[profileSubTab] + '</h2></div>';
     html += '<div class="profile-tab-body">';
@@ -6289,6 +6294,7 @@
     else if (profileSubTab === 'reglages') html += renderProfileReglagesTab(p);
     else if (profileSubTab === 'compte') html += renderProfileProfilTab(p) + cpillSection('profil', 'identite') + renderProfileReglagesTab(p, 'compte') + '</div>';
     else if (profileSubTab === 'aide') html += renderProfileAideTab(p);
+    else if (profileSubTab === 'merci') html += renderMerciTab();
     else if (profileSubTab === 'admin' && isAdmin()) html += renderAdminTab();
     else if (profileSubTab === 'suggestion') html += '<div class="card">' + renderProfileSuggestionTab(p) + '</div>';
     else html += renderProfileProfilTab(p) + cpillSection('profil', 'identite') + renderProfileReglagesTab(p, 'compte') + '</div>';
@@ -24802,7 +24808,8 @@
       ['@aide', L('Aide', 'Help'), L('tutoriel guide faq', 'tutorial guide faq')],
       ['@suggestion', L('Suggestion', 'Suggestion'), L('idée bug retour', 'idea bug feedback')],
       ['@aide', L('Légal (confidentialité, mentions)', 'Legal (privacy, notice)'), 'rgpd gdpr politique mentions légales'],
-      ['@aide', L('Version et nouveautés', 'Version and what\'s new'), L('version mise à jour nouveautés', 'version update news')]
+      ['@aide', L('Version et nouveautés', 'Version and what\'s new'), L('version mise à jour nouveautés', 'version update news')],
+      ['@merci', L('Partenaires et remerciements', 'Partners and thanks'), L('partenaires sponsors remerciements merci', 'partners sponsors thanks')]
     ].filter(function (x) { return !(plusHidden() && x[0] === '@plus'); });
   }
   function openSettingsAt(go) {

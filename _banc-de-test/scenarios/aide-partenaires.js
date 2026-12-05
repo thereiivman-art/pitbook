@@ -1,4 +1,4 @@
-// Aide › À propos : « Nos partenaires » dans sa carte, séparée des
+// Mon compte › Partenaires et remerciements : « Nos partenaires » dans sa carte, séparée des
 // remerciements ; l'admin les modifie ici (plus dans Réglages › Admin).
 const { chromium, BASE } = require('../lib');
 (async () => { const b = await chromium.launch(); const errs = [];
@@ -6,7 +6,7 @@ const { chromium, BASE } = require('../lib');
   await p.goto(BASE + 'index.html#lang=fr&admin=1'); await p.waitForTimeout(1500);
   await p.click('#header-me').then(() => p.waitForTimeout(300)).then(() => p.click('#settings-side')); await p.waitForTimeout(400);
   await p.evaluate(() => { const d = document.querySelector('details.set-more'); if (d) d.open = true; });
-  await p.click('[data-settings-go="@aide"]').catch(() => {}); await p.waitForTimeout(500);
+  await p.click('[data-settings-go="@merci"]').catch(() => {}); await p.waitForTimeout(500);
   const card = await p.$('.partners-card'); console.log('carte partenaires:', !!card, '| formulaire admin:', !!(await p.$('.partners-card #partners-form')));
   if (!card || !(await p.$('.partners-card #partners-form'))) process.exitCode = 1;
   const gap = await p.evaluate(() => { const a = document.querySelector('.partners-card'), c = document.querySelector('.credits-card'); if (!a || !c) return -1; return Math.round(c.getBoundingClientRect().top - a.getBoundingClientRect().bottom); });
