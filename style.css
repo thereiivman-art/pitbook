@@ -3612,6 +3612,8 @@ span.ph-sponsor { cursor: default; }
 .season-stats > div { background: rgba(255,255,255,0.16); border-radius: 12px; padding: 0.55rem 0.7rem; display: flex; flex-direction: column; }
 .season-stats b { font-family: var(--font-display); font-style: italic; font-weight: 800; font-size: 2rem; line-height: 1; }
 .season-stats span { font-size: 0.78rem; opacity: 0.9; }
+.season-stats b small { font-size: 0.5em; font-weight: 700; opacity: 0.8; margin-left: 0.1em; }
+.season-stats span em { display: block; font-style: normal; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .season-share { margin-top: 0.9rem; align-self: flex-start; font: 700 0.9rem var(--font-body); padding: 0.55rem 1rem; border-radius: 999px; border: 0; background: var(--sig-ink, #fff); color: var(--sig, var(--accent)); cursor: pointer; }
 .season-circuits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
 .season-circuit { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.2rem; min-width: 0; }

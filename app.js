@@ -23735,6 +23735,25 @@
     if (!upcomingVisible(u, name)) return [];
     return eventsList().filter(function (ev) { return (ev.riders || []).indexOf(name) !== -1 && ev.dateStart && (ev.dateEnd || ev.dateStart) >= today; }).sort(function (a, b) { return a.dateStart < b.dateStart ? -1 : 1; });
   }
+  // Saisons › récap : courses, podiums, victoires et classement de l'année
+  // (mêmes chiffres que Perfs › Résultats). Rien si le pilote n'a pas couru.
+  function riderSeasonRaces(name, year) {
+    var champs = riderChampKeys(name).filter(function (x) { return x.key.split('|')[2] === year; });
+    if (!champs.length) return null;
+    var o = { races: 0, podiums: 0, wins: 0, best: null };
+    champs.forEach(function (x) { o.races += x.r.races; o.podiums += x.r.podiums; o.wins += x.r.wins; if (!o.best || x.pos < o.best.pos) o.best = x; });
+    o.champs = champs.length;
+    return o;
+  }
+  function seasonRaceStatsHtml(name, year) {
+    var o = riderSeasonRaces(name, year); if (!o) return '';
+    var b = o.best, champ = b.key.split('|')[0];
+    var cell = function (v, lbl, cls, data) { return '<div class="season-race-stat' + (cls ? ' ' + cls : '') + '"' + (data || '') + '><b>' + v + '</b><span>' + lbl + '</span></div>'; };
+    return cell(o.races, L(o.races > 1 ? 'courses' : 'course', o.races > 1 ? 'races' : 'race')) +
+      cell(o.podiums, L(o.podiums > 1 ? 'podiums' : 'podium', o.podiums > 1 ? 'podiums' : 'podium')) +
+      cell(o.wins, L(o.wins > 1 ? 'victoires' : 'victoire', o.wins > 1 ? 'wins' : 'win')) +
+      cell(ordinal(b.pos) + '<small>/' + b.of + '</small>', (o.champs > 1 ? L('meilleur classement', 'best standing') : L('classement', 'standing')) + '<em>' + escapeHtml(champ) + '</em>', 'season-race-rank', ' title="' + escapeHtml(champLabel(b.key)) + '"');
+  }
   function renderRiderSeasons(name, l, isMe) {
     var planned = riderPlanned(name), ysAll = {};
     riderSeasonYears(name).concat(planned.map(function (ev) { return ev.dateStart.slice(0, 4); })).forEach(function (y) { ysAll[y] = 1; });
@@ -23757,7 +23776,8 @@
       '<div class="season-stats"><div><b>' + se.days + '</b><span>' + L(se.days > 1 ? 'jours de piste' : 'jour de piste', se.days > 1 ? 'days on track' : 'day on track') + '</span></div>' +
       '<div><b>' + se.rides.length + '</b><span>' + L(se.rides.length > 1 ? 'roulages' : 'roulage', se.rides.length > 1 ? 'trackdays' : 'trackday') + '</span></div>' +
       '<div><b>' + se.circuits.length + '</b><span>' + L(se.circuits.length > 1 ? 'circuits' : 'circuit', se.circuits.length > 1 ? 'circuits' : 'circuit') + '</span></div>' +
-      '<div><b>' + se.records + '</b><span>' + L(se.records > 1 ? 'records battus' : 'record battu', se.records > 1 ? 'records beaten' : 'record beaten') + '</span></div></div>' +
+      '<div><b>' + se.records + '</b><span>' + L(se.records > 1 ? 'records battus' : 'record battu', se.records > 1 ? 'records beaten' : 'record beaten') + '</span></div>' +
+      seasonRaceStatsHtml(name, year) + '</div>' +
       (isMe ? '<button type="button" class="season-share" data-action="share-season" data-name="' + escapeHtml(name) + '" data-year="' + year + '">' + L('Partager ma saison', 'Share my season') + '</button>' : '') + '</div>';
     html += '<div class="card"><h2 class="section-title">' + L('Circuits', 'Circuits') + '</h2><div class="season-circuits">' + se.circuits.map(function (c) {
       return '<span class="season-circuit"><span class="outing-thumb">' + circuitThumbHtml(c.circuit) + '</span><strong>' + escapeHtml(c.circuit) + '</strong><span class="carnet-time">' + (c.best !== null ? formatTime(c.best) : '') + '</span><span class="help-text">' + c.days + L(c.days > 1 ? ' roulages' : ' roulage', c.days > 1 ? ' trackdays' : ' trackday') + '</span></span>';
