@@ -30702,8 +30702,8 @@
       root.innerHTML =
         // Accueil (connexion, création de compte) : logo, langue, clair / sombre, guides.
         '<header class="page-head auth-head"><div class="page-head-inner">' +
-          '<div class="auth-tools">' + guestLangToggle() + renderThemeToggle() + '</div>' +
           '<h1 class="title auth-logo">' + logoImgHtml() + '</h1><p class="app-tagline">' + L('Le carnet de bord de tes roulages', 'Your trackday logbook') + '</p>' +
+          '<div class="auth-tools">' + guestLangToggle() + renderThemeToggle() + '</div>' +
           '<a class="auth-guides" href="guide.html?lang=' + currentLang() + '" target="_blank" rel="noopener">' + L('Guides', 'Guides') + '</a>' +
         '</div></header>' +
         '<div class="auth-screen">' + authBody + '</div>';

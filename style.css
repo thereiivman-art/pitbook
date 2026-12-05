@@ -6567,8 +6567,8 @@ a.header-icon-btn { display: inline-grid; place-items: center; color: inherit; t
 .rr-cell.podium { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .rr-round-pts { font: 800 italic 1.1rem var(--font-display); color: var(--accent); min-width: 2.2rem; text-align: right; }
 /* Accueil (connexion, création de compte) : logo, langue, clair / sombre, guides. */
-.auth-head .page-head-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding-top: 3.2rem; text-align: center; }
-.auth-tools { position: absolute; top: 0.7rem; right: 0.9rem; display: flex; gap: 0.4rem; }
+.auth-head .page-head-inner { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding-top: 1.6rem; padding-bottom: 1.1rem; text-align: center; }
+.auth-tools { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 0.4rem; }
 .auth-logo { margin: 0; line-height: 0; }
 .auth-logo .logo-light, .auth-logo .logo-dark { height: 40px; }
 .auth-guides { margin-top: 0.3rem; padding: 0.35rem 0.9rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text); font-weight: 700; font-size: 0.85rem; text-decoration: none; background: var(--surface); }
@@ -6576,3 +6576,7 @@ a.header-icon-btn { display: inline-grid; place-items: center; color: inherit; t
 .auth-last .mini-avatar { width: 44px; height: 44px; flex: none; }
 .auth-last-who { display: flex; flex-direction: column; min-width: 0; text-align: left; }
 .auth-last-who .help-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Liens sous les formulaires de connexion : plus d'air. */
+.auth-card .help-text { margin-top: 1.4rem !important; line-height: 1.7; }
+.auth-card .help-text + .help-text { margin-top: 0.9rem !important; }
+.auth-card .help-text .auth-link { margin-top: 0.15rem; }

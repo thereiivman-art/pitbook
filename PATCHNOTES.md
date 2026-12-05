@@ -4,7 +4,7 @@ Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est
 
 ## 5 décembre 2026 · page d'accueil
 
-- Page de connexion : logo Pitbook, langue (français, anglais), clair ou sombre, bouton Guides.
+- Page de connexion : logo Pitbook, puis langue (français, anglais) et clair ou sombre centrés sous l'accroche, bouton Guides ; liens du bas plus aérés.
 - Se déconnecter : à ton retour, « Te reconnecter » avec ton compte déjà rempli, il ne reste que le mot de passe.
 - Changer de compte : un formulaire vide, rien n'est retenu.
 

@@ -27,6 +27,7 @@ const { chromium, BASE } = require('../lib');
   await p.click('[data-guest-lang="fr"]'); await p.click('.auth-head [data-theme-choice="system"]'); await p.waitForTimeout(300);
   await p.click('#auth-other-account'); await p.waitForTimeout(300);
   const other = await p.evaluate(() => document.querySelector('.auth-card .section-title').innerText + ' | e-mail vide:' + (document.querySelector('#au-email').value === ''));
+  await p.screenshot({ path: __dirname + '/../.sortie/accueil-connexion.png' });
   console.log('un autre compte:', other); if (!/Connexion \| e-mail vide:true/.test(other)) fail('un autre compte');
   await p.close();
   // 2. Changer de compte : rien de retenu
