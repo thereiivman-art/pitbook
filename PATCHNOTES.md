@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 5 décembre 2026 · membres des teams, résultats de championnat
+
+- Membres d'un team : la liste s'affiche même quand tu fais partie de nombreux teams.
+- Ma page › Perfs : nouvel onglet Résultats, avec chaque championnat (place, points) et le détail de tes manches (qualifs, courses, points).
+
 ## 5 décembre 2026 · cadres vibreur
 
 - Nouveaux cadres de fiche : un vibreur large dans chaque virage, 4 gros plots, aux couleurs du circuit (classique, Le Mans, Mugello, Paul Ricard, Misano), sur ta page et sur celle d'un team.

@@ -6548,3 +6548,21 @@ a.header-icon-btn { display: inline-grid; place-items: center; color: inherit; t
 .seg-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
 .team-import-card { position: relative; }
 .team-import-x { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 1; }
+/* Perfs › Résultats : un championnat par carte, ses manches en dessous. */
+.rr-card { padding-bottom: 0.4rem; }
+.rr-head { display: flex; align-items: center; gap: 0.7rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--border); margin-bottom: 0.2rem; }
+.rr-head .champ-pos.top { background: var(--accent); color: #fff; }
+.rr-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.rr-pts { text-align: right; line-height: 1; }
+.rr-pts b { display: block; font: 800 italic 1.6rem var(--font-display); }
+.rr-pts small { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.rr-round { display: flex; align-items: center; gap: 0.7rem; width: 100%; margin: 0; padding: 0.6rem 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; box-shadow: none; }
+.rr-round:last-child { border-bottom: 0; }
+.rr-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.rr-cells { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.rr-cell { display: inline-flex; align-items: baseline; gap: 0.25rem; padding: 0.15rem 0.45rem; border-radius: 7px; background: var(--surface-alt); font-size: 0.78rem; }
+.rr-cell small { color: var(--text-muted); font-weight: 700; }
+.rr-cell b { font-weight: 800; }
+.rr-cell em { font-style: normal; color: var(--text-muted); }
+.rr-cell.podium { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.rr-round-pts { font: 800 italic 1.1rem var(--font-display); color: var(--accent); min-width: 2.2rem; text-align: right; }

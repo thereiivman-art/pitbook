@@ -48,6 +48,16 @@ const { chromium, BASE } = require('../lib');
   console.log('meilleur tour:', await p2.$eval('.race-bestlap', e => e.innerText.replace(/\n+/g, ' ')).catch(() => 'absent'));
   await p2.evaluate(() => window.scrollTo(0, 0)); await p2.click('.bottom-nav-btn:nth-child(3)'); await p2.waitForTimeout(500); await p2.click('[data-person-link="Sam"]').catch(() => {}); await p2.waitForTimeout(700);
   await p2.click('.mp-tabs [data-mp-tab="perfs"]').catch(() => {}); await p2.waitForTimeout(400);
-  console.log('Perfs de Sam, courses:', await p2.$$eval('[data-mp-sec="perfs"]:not([hidden]) .champ-row', e => e.map(x => x.innerText.replace(/\n+/g, ' ')).join(' | ') || 'rien'));
+  const samRes = await p2.$$eval('[data-mp-sec="perfs"]:not([hidden]) .rr-card', e => e.map(x => x.querySelector('.rr-head').innerText.replace(/\n+/g, ' ') + ' | manches: ' + x.querySelectorAll('.rr-round').length).join(' / ') || 'rien');
+  console.log('Perfs de Sam, résultats:', samRes); if (!/Coupe Pitbook/.test(samRes) || !/manches: [1-9]/.test(samRes)) { console.log('ÉCHEC résultats de Sam'); process.exitCode = 1; }
+  // Ma page › Perfs : Chronos | Résultats, détail des séances et des points.
+  await p2.evaluate(() => firebase.firestore().collection('events').doc('r1').update({ results: { Q: ['Théo', 'Alex', 'Sam'], C1: ['Sam', 'Alex', 'Théo'] } })); await p2.waitForTimeout(400);
+  await p2.evaluate(() => window.scrollTo(0, 0)); await p2.click('#header-me'); await p2.waitForTimeout(700);
+  await p2.click('.mp-tabs [data-mp-tab="perfs"]').catch(() => {}); await p2.waitForTimeout(400);
+  const pills = await p2.$$eval('[data-pill-group="perfs"]', e => e.map(x => x.innerText).join('/'));
+  await p2.click('[data-pill-group="perfs"][data-pill="resultats"]').catch(() => {}); await p2.waitForTimeout(500);
+  const mine = await p2.$$eval('.rr-round', e => e.map(x => x.innerText.replace(/\n+/g, ' ')).join(' | ') || 'rien');
+  console.log('mes Perfs:', pills, '| manches:', mine.slice(0, 200)); if (pills !== 'Chronos/Résultats' && pills !== 'Lap times/Results' || mine === 'rien') { console.log('ÉCHEC onglet Résultats'); process.exitCode = 1; }
+  await p2.screenshot({ path: __dirname + '/../.sortie/perfs-resultats-' + lang + '.png', fullPage: true });
   console.log('errs', JSON.stringify(errs)); await b.close(); if (errs.length) process.exit(1);
 })();

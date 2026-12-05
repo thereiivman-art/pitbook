@@ -2071,7 +2071,19 @@
     // Team amateur : son leader le gère, quel que soit son rôle ; Team PRO : rôle organisateur.
     return !(t && t.teamPro) || !!(currentUserProfile && currentUserProfile.role === 'organisateur');
   }
-  function membersOfTeam(teamId) { return (STATE.teamMembersByTeam || {})[teamId] || []; }
+  function membersOfTeam(teamId) { return (STATE.teamMembersByTeam || {})[teamId] || teamRosters[teamId] || []; }
+  // Membres d'un team ouvert hors des 10 suivis en direct (refreshTeamDetailSync) :
+  // écoutés le temps de la visite, 3 teams au plus.
+  var teamRosters = {}, teamRosterUnsubs = {}, teamRosterOrder = [];
+  function ensureTeamRoster(teamId) {
+    if (!teamId || !db || teamRosterUnsubs[teamId] || (STATE.teamMembersByTeam || {})[teamId]) return;
+    teamRosterOrder.push(teamId);
+    while (teamRosterOrder.length > 3) { var old = teamRosterOrder.shift(); try { teamRosterUnsubs[old](); } catch (e) {} delete teamRosterUnsubs[old]; delete teamRosters[old]; }
+    teamRosterUnsubs[teamId] = db.collection('teamMembers').where('teamId', '==', teamId).onSnapshot(function (snap) {
+      teamRosters[teamId] = snap.docs.map(function (d) { return d.data(); }); scheduleRender();
+    }, function (err) { if (!softDenied(err)) handleSyncError(err); });
+    unsubscribers.push(function () { if (teamRosterUnsubs[teamId]) { try { teamRosterUnsubs[teamId](); } catch (e) {} delete teamRosterUnsubs[teamId]; } teamRosterOrder = teamRosterOrder.filter(function (x) { return x !== teamId; }); });
+  }
   function teamById(teamId) { return (STATE.teams || []).filter(function (t) { return t.id === teamId; })[0] || null; }
   // Les teams qui organisent un roulage : le sien, les co-organisateurs
   // (coTeamIds) et ceux qui publient le même roulage (même circuit, mêmes
@@ -14644,6 +14656,13 @@
     return html;
   }
   // Perfs (records détaillés, podium) : dans Ma page › Perfs.
+  // Perfs : Chronos | Résultats (seulement si le pilote a des résultats de championnat).
+  function perfsWithResults(name) {
+    var res = raceResultsHtml(name);
+    if (!res) return renderPerfsHtml();
+    return renderSubPillRow('perfs', [['chronos', L('Chronos', 'Lap times')], ['resultats', L('Résultats', 'Results')]]) +
+      (pillState.perfs === 'resultats' ? res : renderPerfsHtml());
+  }
   function renderPerfsHtml() {
     var rider = !meIsNonRider(), html = '';
     var jump = function (k, lbl) { return '<button type="button" class="moi-jump" data-moi-jump="' + k + '">' + lbl + '</button>'; };
@@ -18501,16 +18520,47 @@
     });
     return Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) { return b.pts - a.pts || b.wins - a.wins || b.podiums - a.podiums || a.name.localeCompare(b.name); });
   }
-  // Perfs d'un pilote : ses championnats (place, points, victoires, podiums).
-  function raceSummaryHtml(name) {
+  // Perfs › Résultats : chaque championnat du pilote (place, points) et le
+  // détail de ses manches, de la plus récente à la plus ancienne : place à
+  // chaque séance (qualifs, courses) et points, ou place au meilleur tour
+  // pour une manche « roulage ».
+  function riderChampKeys(name) {
     var keys = {}; racesVisible().forEach(function (ev) { keys[champKeyOf(ev)] = 1; });
-    var rows = Object.keys(keys).map(function (k) { var st = champStandings(k), i = -1; st.forEach(function (r, j) { if (r.name === name) i = j; }); return i === -1 ? null : { key: k, pos: i + 1, of: st.length, r: st[i] }; }).filter(Boolean)
-      .sort(function (a, b) { return b.key.split('|')[2].localeCompare(a.key.split('|')[2]) || a.pos - b.pos; });
-    if (!rows.length) return '';
-    return '<div class="card"><h2 class="section-title">' + L('Courses', 'Races') + '</h2>' + rows.map(function (x) {
-      return '<button type="button" class="champ-row' + (x.pos === 1 ? ' top' : '') + '" data-champ-open="' + escapeHtml(x.key) + '"><span class="champ-pos">' + x.pos + '</span><span class="champ-name"><strong>' + escapeHtml(champLabel(x.key)) + '</strong><span class="help-text">' +
-        x.pos + (x.pos === 1 ? L('er', 'st') : L('e', 'th')) + L(' sur ', ' of ') + x.of + ' · ' + plural(x.r.wins, L('victoire', 'win'), L('victoires', 'wins')) + ' · ' + plural(x.r.podiums, L('podium', 'podium'), L('podiums', 'podiums')) + '</span></span><span class="champ-pts">' + x.r.pts + '<small>pts</small></span></button>';
-    }).join('') + '</div>';
+    Object.keys(declaredChamps()).forEach(function (k) { keys[k] = 1; });
+    return Object.keys(keys).map(function (k) { var st = champStandings(k), i = -1; st.forEach(function (r, j) { if (r.name === name) i = j; }); return i === -1 ? null : { key: k, pos: i + 1, of: st.length, r: st[i] }; })
+      .filter(Boolean).sort(function (a, b) { return b.key.split('|')[2].localeCompare(a.key.split('|')[2]) || a.pos - b.pos; });
+  }
+  function ordinal(n) { return n + (n === 1 ? L('er', 'st') : n === 2 ? L('e', 'nd') : n === 3 ? L('e', 'rd') : L('e', 'th')); }
+  function raceResultsHtml(name) {
+    var champs = riderChampKeys(name);
+    if (!champs.length) return '';
+    return champs.map(function (x) {
+      var rounds = [];
+      racesVisible().filter(function (ev) { return champKeyOf(ev) === x.key; }).forEach(function (ev) {
+        var cells = [], pts = 0;
+        raceSessions(ev).forEach(function (sk) {
+          var i = ((ev.results || {})[sk] || []).indexOf(name); if (i === -1) return;
+          var p = sk === 'Q' ? 0 : (RACE_POINTS[i] || 0); pts += p;
+          cells.push('<span class="rr-cell' + (i < 3 && sk !== 'Q' ? ' podium' : '') + '"><small>' + escapeHtml(sk === 'Q' ? 'Q' : sk) + '</small><b>' + ordinal(i + 1) + '</b>' + (p ? '<em>' + p + ' pts</em>' : '') + '</span>');
+        });
+        if (cells.length) rounds.push({ ev: ev, cells: cells, pts: pts, race: true });
+      });
+      rouManchesOf(x.key).forEach(function (ev) {
+        var rk = rouMancheRanking(ev), i = -1; rk.forEach(function (r, j) { if (r.rider === name) i = j; });
+        if (i === -1) return;
+        var p = RACE_POINTS[i] || 0;
+        rounds.push({ ev: ev, pts: p, cells: ['<span class="rr-cell' + (i < 3 ? ' podium' : '') + '"><small>' + L('Chrono', 'Lap') + '</small><b>' + ordinal(i + 1) + '</b><em>' + formatTime(rk[i].best) + '</em></span>'] });
+      });
+      rounds.sort(function (a, b) { return a.ev.dateStart < b.ev.dateStart ? 1 : -1; });
+      return '<div class="card rr-card"><div class="rr-head"><span class="champ-pos' + (x.pos === 1 ? ' top' : '') + '">' + x.pos + '</span><span class="rr-title"><strong>' + escapeHtml(champLabel(x.key)) + '</strong>' +
+        '<span class="help-text">' + ordinal(x.pos) + L(' sur ', ' of ') + x.of + ' · ' + plural(x.r.wins, L('victoire', 'win'), L('victoires', 'wins')) + ' · ' + plural(x.r.podiums, L('podium', 'podium'), L('podiums', 'podiums')) + '</span></span>' +
+        '<span class="rr-pts"><b>' + x.r.pts + '</b><small>pts</small></span></div>' +
+        rounds.map(function (r) {
+          var d = parseLocalDate(r.ev.dateStart);
+          return '<button type="button" class="rr-round"' + (r.race ? ' data-race-open="' + escapeHtml(r.ev.id) + '"' : ' data-open-event="' + escapeHtml(r.ev.id) + '"') + '><span class="ph-date-box"><b>' + d.getDate() + '</b><small>' + escapeHtml(MONTH_NAMES_FR()[d.getMonth()].slice(0, 4)) + '</small></span>' +
+            '<span class="rr-main"><strong>' + escapeHtml(r.ev.circuit) + '</strong><span class="rr-cells">' + r.cells.join('') + '</span></span><span class="rr-round-pts">' + (r.pts ? '+' + r.pts : '') + '</span></button>';
+        }).join('') + '</div>';
+    }).join('');
   }
   // Meilleur tour du week-end de course : les chronos des engagés, sur ce circuit, à ces dates.
   function raceBestLap(ev) {
@@ -24241,7 +24291,7 @@
         var shareUpBtn = '';
         netBar = socialsBarHtml(netLook, true); html += mpNav + W('bientot', shareUpBtn + (mineUp0 ? mineUp0.replace('</div>', '</div>' + shareSel0) : '<div class="card help-text">' + L('Aucun roulage prévu pour l\'instant.', 'No trackday planned yet.') + '</div>') + personPastRidesHtml(name));
         myPageTail = W('posts', '<div class="mypage-composer">' + renderWallComposer() + '</div>' + renderMyFeedTab(u, true)) +
-          (isPilote ? W('saisons', renderRiderSeasons(name, look, true) + (look && lookShows(look, 'season') ? renderSeasonGrid(name, look) : '')) + W('perfs', renderPerfsHtml() + raceSummaryHtml(name)) : '');
+          (isPilote ? W('saisons', renderRiderSeasons(name, look, true) + (look && lookShows(look, 'season') ? renderSeasonGrid(name, look) : '')) + W('perfs', perfsWithResults(name)) : '');
       } else html += renderPills('person', personPills);
       if (pillState.person === 'fil' && !isMe) return html + (theirPosts.length ? theirPosts.slice(0, 30).map(function (p) { return '<div class="card feed-card"' + viewAttrs(p.id, p.author) + '>' + renderWallPost(p) + '</div>'; }).join('') : '<div class="card help-text">' + L('Aucune publication pour l\'instant.', 'No posts yet.') + '</div>') + '</div>';
       if (pillState.person === 'saisons' && !withFeed) return html + renderRiderSeasons(name, look, isMe) + '</div>';
@@ -24296,7 +24346,7 @@
             '<span class="person-record-right"><span class="carnet-time">' + formatTime(bests[c].best) + '</span>' + cmp + '</span></div>';
         }).join('') + '</div>';
       }
-      html += W('records', recHtml + raceSummaryHtml(name));
+      html += W('records', recHtml + (isMe ? '' : raceResultsHtml(name)));
       // Next roulages (leur visibilité : voir upcomingVisible)
       var today = dateKey(new Date());
       var next = eventsList().filter(function (ev) { return (ev.riders || []).indexOf(name) !== -1 && (ev.dateEnd || ev.dateStart) >= today; })
@@ -29224,6 +29274,7 @@
   }
 
   function renderTeamCard(team, me) {
+    ensureTeamRoster(team.id);
     var isLeader = canManageTeam(team.id);
     var members = membersOfTeam(team.id).slice().sort(function (a, b) {
       if ((a.role === 'leader') !== (b.role === 'leader')) return a.role === 'leader' ? -1 : 1;
@@ -36664,6 +36715,7 @@
     try { autoImportMaj1204Once(); } catch (e) {}
     try { seedTeamListOnce(NEW_ORG_TEAMS_1204, NEW_ORG_TEAMS_1204_KEY, L('Nouveaux organisateurs créés', 'New organisers created')); } catch (e) {}
     try { autoImportNewOrgs1204Once(); } catch (e) {}
+    try { fixAdminTeamRolesOnce(); } catch (e) {}
     try { seedFfm27RacesOnce(); } catch (e) {}
     try { seedRaceListOnce(INTL27_RACES, INTL27_RACES_KEY, L('Championnats étrangers 2027 : manches créées : ', 'Foreign 2027 championships: rounds created: ')); } catch (e) {}
     try { seedRaceListOnce(CIV27_RACES, CIV27_RACES_KEY, L('CIV 2027 : manches créées : ', 'CIV 2027: rounds created: ')); } catch (e) {}
@@ -37194,6 +37246,35 @@
   }
   function heldTeamOf(t, name) { return !!name && name === adminAccountName() && isHeldTeam(t); }
   var teamListBusy = {};
+  // 5 décembre : Xav (admin) leader de Motop et Mototeam95, membre de
+  // Photographes amateurs. Une fois ; ne rétrograde jamais un leader.
+  var ADMIN_TEAM_ROLES_KEY = 'pb-fix-admin-team-roles-1205';
+  function fixAdminTeamRolesOnce() {
+    if (!isAdmin() || !currentUserProfile || !(STATE.teams || []).length || !db) return;
+    try { if (localStorage.getItem(ADMIN_TEAM_ROLES_KEY)) return; localStorage.setItem(ADMIN_TEAM_ROLES_KEY, 'en cours'); } catch (e) { return; }
+    var me = currentUserProfile.name, uid = myUid(), missing = [];
+    var want = [['Motop', 'leader'], ['Mototeam95', 'leader'], ['Photographes amateurs', 'member']];
+    Promise.all(want.map(function (w) {
+      // Même nom en double : le team qui n'est pas géré pour un organisateur, puis le plus peuplé.
+      var t = (STATE.teams || []).filter(function (x) { return normTeamName(x.name) === normTeamName(w[0]); })
+        .sort(function (a, b) { return (isHeldTeam(a) ? 1 : 0) - (isHeldTeam(b) ? 1 : 0) || (b.memberCount || 0) - (a.memberCount || 0); })[0];
+      if (!t) { missing.push(w[0]); return null; }
+      var ref = db.collection('teamMembers').doc(teamMemberDocId(t.id, me));
+      return ref.get().then(function (d) {
+        var cur = d.exists ? d.data() : null;
+        if (cur && (cur.role === w[1] || cur.role === 'leader')) return null;
+        var doc = { teamId: t.id, name: me, role: w[1], uid: uid };
+        if (!cur) doc.joinedAt = Date.now();
+        return ref.set(doc, { merge: true }).then(function () { if (!cur) bumpTeamMemberCount(t.id, 1); });
+      });
+    })).then(function () {
+      try { localStorage.setItem(ADMIN_TEAM_ROLES_KEY, '1'); } catch (e) {}
+      showToast(missing.length ? L('Teams introuvables : ', 'Teams not found: ') + missing.join(', ') : L('Tes rôles de team sont rétablis.', 'Your team roles are back.'), missing.length ? '' : 'success');
+    }).catch(function (err) {
+      try { localStorage.removeItem(ADMIN_TEAM_ROLES_KEY); } catch (e) {}
+      showToast(tr('error_prefix') + ((err && err.message) || err));
+    });
+  }
   function normTeamName(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
   // Crée une liste de teams PRO (verrou local, une seule passe à la fois).
   // Une team qui existe déjà (même identifiant, ou même nom créé par
@@ -38087,9 +38168,14 @@
     // follows -- a plain follower (Geoff on Mototeam95, say) still needs
     // this data synced to see the Team's fiche (renderTeamCard) at all,
     // just with fewer rights inside it (see canPost/isMember there).
+    // Les teams gérés pour un organisateur (l'admin en est leader par
+    // centaines) passent après : sinon ses vrais teams sortaient des 10.
     var teamIds = (STATE.myTeamMemberships || []).map(function (m) { return m.teamId; })
       .concat(STATE.myFollowedTeams || [])
       .filter(function (id, i, arr) { return arr.indexOf(id) === i; })
+      .map(function (id, i) { return [id, i, isHeldTeam(teamById(id)) ? 1 : 0]; })
+      .sort(function (a, b) { return a[2] - b[2] || a[1] - b[1]; })
+      .map(function (x) { return x[0]; })
       .slice(0, 10);
     if (!teamIds.length) {
       STATE.teamMembersByTeam = {};
