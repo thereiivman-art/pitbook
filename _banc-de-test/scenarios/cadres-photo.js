@@ -37,7 +37,7 @@ const PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www
       ks.map(k => '<div style="display:flex;align-items:center;gap:.55rem;margin:.55rem 0">' + av(k[0], v, 64) + av(k[0], v, 40) + av(k[0], v, 26) + '<span style="font-size:.78rem;color:var(--text-muted)">' + k[1] + '</span></div>').join('') + '</div>';
     document.body.innerHTML = '<div style="padding:1rem;background:var(--bg);color:var(--text);min-height:100vh;font-family:inherit">' +
       '<h2 class="section-title" style="margin:0 0 .3rem">Cadres de photo</h2><p class="help-text" style="margin:0 0 .8rem">Tailles : ma page, listes, commentaires.</p>' +
-      '<div style="display:flex;gap:.8rem">' + col(false, '4 virages') + '</div></div>';
+      '<div style="display:flex;gap:.8rem">' + col(false, 'Anneau complet') + '</div></div>';
   }, PHOTO);
   await p.waitForTimeout(300);
   await p.screenshot({ path: out('3-galerie'), fullPage: true });

@@ -4,7 +4,7 @@ Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est
 
 ## 5 décembre 2026 · cadres de photo
 
-- Nouveaux cadres autour de ta photo de profil : les vibreurs des circuits (classique, Le Mans, Mugello, Paul Ricard, Misano), dans les 4 virages, comme le cadre de ta fiche. Visibles partout où ta photo apparaît.
+- Nouveaux cadres autour de ta photo de profil : les vibreurs des circuits (classique, Le Mans, Mugello, Paul Ricard, Misano), sur tout le tour du rond, aux couleurs du cadre de ta fiche. Visibles partout où ta photo apparaît.
 - Ils se choisissent dans le menu de ta page (touche la bannière › Cadre photo) et se débloquent dans Mes pneus › Débloquer.
 
 ## 5 décembre 2026 · page de connexion
