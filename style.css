@@ -6623,16 +6623,17 @@ body.auth-page .auth-screen { display: flex; justify-content: center; margin-top
 }
 /* Cadres de photo vibreur : le même vibreur que le cadre de fiche, sur
    tout le tour du rond (anneau complet, choix de Xav, 5 décembre), aux
-   couleurs du circuit (--k1 à --k4). Tout en % de la taille : même dessin
-   du commentaire à ma page. */
+   couleurs du circuit (--k1 à --k4). Posé à l'extérieur : la photo garde
+   toute sa taille. Tout en % de la taille : même dessin du commentaire à ma page. */
 .mini-avatar[class*="frame-k-"] { --kv: repeating-conic-gradient(from 0deg, var(--k1) 0 22.5deg, var(--k2) 0 45deg, var(--k3) 0 67.5deg, var(--k4) 0 90deg);
-  border: 0 !important; padding: 0; box-shadow: none !important; outline: 0 !important; overflow: visible;
-  background: radial-gradient(circle closest-side, var(--surface) 83%, transparent 84%) !important; }
-.mini-avatar[class*="frame-k-"]::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--kv);
-  -webkit-mask: radial-gradient(circle closest-side, transparent 83.5%, #000 84.5%); mask: radial-gradient(circle closest-side, transparent 83.5%, #000 84.5%); pointer-events: none; }
-.mini-avatar[class*="frame-k-"] { position: relative; }
-.mini-avatar[class*="frame-k-"] > img, .mini-avatar[class*="frame-k-"] > .mini-avatar-placeholder, .mini-avatar[class*="frame-k-"] > .avatar-ball { border-radius: 50%; width: 76% !important; height: 76% !important; flex: none; object-fit: cover; }
-.mini-avatar[class*="frame-k-"] > .mini-avatar-placeholder { display: flex; align-items: center; justify-content: center; background: var(--surface-alt); }
+  position: relative; overflow: visible; border: 0 !important; box-shadow: none !important; outline: 0 !important; }
+.mini-avatar[class*="frame-k-"] > img, .mini-avatar[class*="frame-k-"] > .mini-avatar-placeholder, .mini-avatar[class*="frame-k-"] > .avatar-ball { border-radius: 50%; }
+.mini-avatar[class*="frame-k-"] > img { width: 100%; height: 100%; object-fit: cover; }
+/* Anneau collé au bord de la photo, sans espace et sans mordre dessus
+   (inset -5,5 % de chaque côté : anneau 1,11 fois la photo, bord de la
+   photo à 90,1 % de son rayon ; 4 px d'épaisseur sur ma page). */
+.mini-avatar[class*="frame-k-"]::before { content: ''; position: absolute; inset: -5.5%; border-radius: 50%; pointer-events: none; background: var(--kv);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 89.9%, #000 90.1%); mask: radial-gradient(circle closest-side, transparent 89.9%, #000 90.1%); }
 .mini-avatar.frame-k-classique { --k1: #c8261f; --k2: #fff; --k3: #c8261f; --k4: #fff; }
 .mini-avatar.frame-k-lemans { --k1: #f2c500; --k2: #1d4fb6; --k3: #f2c500; --k4: #1d4fb6; }
 .mini-avatar.frame-k-mugello { --k1: #1f8a3b; --k2: #fff; --k3: #c8261f; --k4: #fff; }

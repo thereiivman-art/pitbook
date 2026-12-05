@@ -34,7 +34,7 @@ const PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www
     const ks = [['k-classique', 'Vibreur classique'], ['k-lemans', 'Le Mans'], ['k-mugello', 'Mugello'], ['k-ricard', 'Paul Ricard'], ['k-misano', 'Misano']];
     const av = (k, v, s) => '<span class="mini-avatar frame-' + k + '" style="width:' + s + 'px;height:' + s + 'px"><img src="' + photo + '" alt=""></span>';
     const col = (v, t) => '<div style="flex:1"><div style="font-weight:800;margin:0 0 .5rem;font-family:Barlow Condensed,sans-serif;text-transform:uppercase;font-size:1.05rem">' + t + '</div>' +
-      ks.map(k => '<div style="display:flex;align-items:center;gap:.55rem;margin:.55rem 0">' + av(k[0], v, 64) + av(k[0], v, 40) + av(k[0], v, 26) + '<span style="font-size:.78rem;color:var(--text-muted)">' + k[1] + '</span></div>').join('') + '</div>';
+      ks.map(k => '<div style="display:flex;align-items:center;gap:1rem;margin:1rem 0 1rem .4rem">' + av(k[0], v, 64) + av(k[0], v, 40) + av(k[0], v, 26) + '<span style="font-size:.78rem;color:var(--text-muted)">' + k[1] + '</span></div>').join('') + '</div>';
     document.body.innerHTML = '<div style="padding:1rem;background:var(--bg);color:var(--text);min-height:100vh;font-family:inherit">' +
       '<h2 class="section-title" style="margin:0 0 .3rem">Cadres de photo</h2><p class="help-text" style="margin:0 0 .8rem">Tailles : ma page, listes, commentaires.</p>' +
       '<div style="display:flex;gap:.8rem">' + col(false, 'Anneau complet') + '</div></div>';
