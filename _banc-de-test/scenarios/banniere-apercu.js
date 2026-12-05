@@ -37,7 +37,7 @@ const { chromium, BASE } = require('../lib');
   // Toucher la bannière : le menu du profil.
   await p.click('.ph-cover[data-own-cover]'); await p.waitForTimeout(500);
   const fields = await p.$$eval('.banner-sheet .look-label', e => e.map(x => x.innerText).join(' / ')); console.log('champs:', fields);
-  if (!/^style \/ cadre \/ plaque et couleur$/i.test(fields) || !(await p.$('#banner-preview .person-hero'))) fail('champs ou aperçu');
+  if (!/^style \/ cadre \/ cadre photo \/ plaque et couleur$/i.test(fields) || !(await p.$('#banner-preview .person-hero'))) fail('champs ou aperçu');
   const lists = await p.evaluate(() => ['cover', 'bannerFrame'].map(k => [...document.querySelectorAll('select[data-look-pick="' + k + '"] option')].map(o => o.textContent).join(',')).join(' | '));
   console.log('listes:', lists);
   if (!/^Vibreur,Damier,Tracé,Photo \| Aucun,Vibreur classique,Vibreur Le Mans,Vibreur Mugello,Paul Ricard,Misano$/.test(lists)) fail('listes Style / Cadre');

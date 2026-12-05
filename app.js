@@ -22636,7 +22636,8 @@
   var PNEUS_UNLOCK_COVERS = function () { return []; };
   var PNEUS_UNLOCK_COVERS_OFF = function () { return [['carbone', L('Carbone', 'Carbon'), 800], ['damier-anim', L('Damier animé', 'Waving flag'), 1100], ['nuit', L('Piste de nuit', 'Night track'), 1600]].concat(PNEUS_KERBS().map(function (k) { return [k[0], k[1], k[2] + 200]; })).concat(PNEUS_HOMMAGE_COVERS()); };
   // Cosmétiques façon Discord : rien d'utile, juste montrer qu'on est actif.
-  var PNEUS_FRAMES = function () { return []; };
+  // Cadres de photo : les vibreurs des circuits autour du rond, comme le cadre de fiche.
+  var PNEUS_FRAMES = function () { return PNEUS_KERBS().map(function (k) { return [k[0], k[1], k[2] - 100]; }); };
   // Couleurs foncées : texte blanc toujours lisible (contraste ≥ 4,5:1).
   // Vibreurs des circuits : liseré de fiche et style de bannière.
   var PNEUS_KERBS = function () { return [['k-classique', L('Vibreur classique', 'Classic kerb'), 400], ['k-lemans', L('Vibreur Le Mans', 'Le Mans kerb'), 500], ['k-mugello', L('Vibreur Mugello', 'Mugello kerb'), 500], ['k-ricard', L('Paul Ricard', 'Paul Ricard'), 500], ['k-misano', L('Misano', 'Misano'), 500]]; };
@@ -25557,6 +25558,7 @@
     // Fermé par défaut (Alexis : la liste de cadres à acheter, ouverte, faisait « boutique »).
     return '<details class="pneus-style"' + (pneusStyleOpen ? ' open' : '') + '><summary>' + L('Débloquer', 'Unlock') + '</summary>' +
       '<span class="look-sub">' + L('Cadre de ta fiche', 'Profile frame') + '</span>' + chips('bannerFrame', PNEUS_BFRAMES(), function (o) { return '<span class="kerb-sw person-hero" data-bframe="' + escapeHtml(o[0]) + '"></span>' + escapeHtml(o[1]); }) +
+      '<span class="look-sub">' + L('Cadre de ta photo', 'Photo frame') + '</span>' + chips('frame', PNEUS_FRAMES(), function (o) { return '<span class="mini-avatar frame-sw frame-' + escapeHtml(o[0]) + '"></span>' + escapeHtml(o[1]); }) +
       '<div class="pneus-preview">' +
       '<div class="dm-msg mine"' + bubbleStyle(me.name) + '><div class="dm-bubble">' + L('Salut, on roule samedi ?', 'Hi, riding on Saturday?') + '</div></div></div>' +
       '<span class="look-sub">' + L('Bulles', 'Bubbles') + '</span>' + chips('bubble', PNEUS_BUBBLES(), function (o) { return '<span class="bubble-dot" style="background:' + o[0] + '"></span>' + escapeHtml(o[1]); }) +
@@ -31471,7 +31473,7 @@
   // o: { title, look, hasPhoto, plate (bool), preview(draft), save(patch), photo(act) }
   function openLookSheet(o) {
     var l = o.look || {};
-    var draft = Object.assign({}, l, { cover: l.cover != null ? l.cover : 'vibreur', plate: o.plate ? (l.plate != null ? l.plate : 'course') : (l.plate || ''), bannerFrame: l.bannerFrame || '', color: safeColor(l.color) });
+    var draft = Object.assign({}, l, { cover: l.cover != null ? l.cover : 'vibreur', plate: o.plate ? (l.plate != null ? l.plate : 'course') : (l.plate || ''), bannerFrame: l.bannerFrame || '', frame: l.frame || '', color: safeColor(l.color) });
     // Style : vibreur, damier, tracé, photo. Cadre : damier et les vibreurs des circuits.
     var covers = [['vibreur', L('Vibreur', 'Kerb')], ['damier', L('Damier', 'Chequered')], ['trace', L('Tracé', 'Track')], ['photo', L('Photo', 'Photo')]];
     // Une bannière retirée (décors pneus) revient au vibreur ; « Aucune » reste proposée si c'était le choix.
@@ -31479,6 +31481,9 @@
     else if (!covers.some(function (c) { return c[0] === draft.cover; })) draft.cover = 'vibreur';
     var frames = [['', L('Aucun', 'None')]].concat(PNEUS_BFRAMES().filter(function (f) { return (f[0] === 'damier' || /^k-/.test(f[0])) && (pneusOwned('bannerFrame:' + f[0]) || draft.bannerFrame === f[0]); }));
     if (!frames.some(function (f) { return f[0] === draft.bannerFrame; })) draft.bannerFrame = '';
+    // Cadre de la photo (ma page seulement) : les vibreurs débloqués.
+    var pframes = o.photoFrame ? [['', L('Aucun', 'None')]].concat(PNEUS_FRAMES().filter(function (f) { return pneusOwned('frame:' + f[0]) || draft.frame === f[0]; })) : [];
+    if (!pframes.some(function (f) { return f[0] === draft.frame; })) draft.frame = '';
     var colors = LOOK_COLORS.concat(PNEUS_UNLOCK_COLORS.filter(function (c) { return pneusOwned('color:' + c[0]); }));
     var select = function (key, list) { return '<select class="look-select" data-look-pick="' + key + '">' + list.map(function (x) { return '<option value="' + escapeHtml(x[0]) + '"' + ((draft[key] || '') === x[0] ? ' selected' : '') + '>' + escapeHtml(x[1]) + '</option>'; }).join('') + '</select>'; };
     var swatches = function () {
@@ -31498,14 +31503,15 @@
       '<div class="look-rows">' +
       '<label class="look-row"><span class="look-label">' + L('Style', 'Style') + '</span>' + select('cover', covers) + '</label>' +
       (frames.length > 1 ? '<label class="look-row"><span class="look-label">' + L('Cadre', 'Frame') + '</span>' + select('bannerFrame', frames) + '</label>' : '') +
+      (pframes.length > 1 ? '<label class="look-row"><span class="look-label">' + L('Cadre photo', 'Photo frame') + '</span>' + select('frame', pframes) + '</label>' : '') +
       '<div class="look-row look-row-sw"><span class="look-label">' + (o.plate ? L('Plaque et couleur', 'Plate and colour') : L('Couleur', 'Colour')) + '</span><div class="look-swatches" id="look-sw-row">' + swatches() + '</div></div>' +
       '</div>' +
       '<div class="mini-sheet-actions"><button type="button" class="primary" id="banner-save">' + L('Enregistrer', 'Save') + '</button><button type="button" class="link-btn" data-mini-close>' + L('Annuler', 'Cancel') + '</button></div>' +
       (o.more ? '<button type="button" class="link-btn look-more-link" id="look-more">' + escapeHtml(o.more) + ' ›</button>' : '');
     var ov = openMiniSheet(html);
     ov.classList.add('banner-sheet');
-    var base = { cover: l.cover != null ? l.cover : 'vibreur', plate: o.plate ? (l.plate != null ? l.plate : 'course') : (l.plate || ''), bannerFrame: l.bannerFrame || '', color: safeColor(l.color) };
-    var patchNow = function () { var patch = {}; ['cover', 'bannerFrame', 'color', 'plate'].forEach(function (k) { if ((draft[k] || '') !== (base[k] || '')) patch[k] = draft[k] || ''; }); return patch; };
+    var base = { cover: l.cover != null ? l.cover : 'vibreur', plate: o.plate ? (l.plate != null ? l.plate : 'course') : (l.plate || ''), bannerFrame: l.bannerFrame || '', frame: l.frame || '', color: safeColor(l.color) };
+    var patchNow = function () { var patch = {}; ['cover', 'bannerFrame', 'frame', 'color', 'plate'].forEach(function (k) { if ((draft[k] || '') !== (base[k] || '')) patch[k] = draft[k] || ''; }); return patch; };
     // Quitter le menu pour une photo : les choix faits sont gardés.
     var leave = function (fn, keepCover) { var patch = patchNow(); if (keepCover) delete patch.cover; ov.remove(); if (Object.keys(patch).length) o.save(patch, true); fn(); };
     // Bannière ou photo de l'aperçu : recadrer tout de suite (Changer dans
@@ -31544,8 +31550,8 @@
     var l = me.look || ((STATE.usersByName || {})[me.name] || {}).look || {};
     var photo = me.photoURL || ((STATE.usersByName || {})[me.name] || {}).photoURL || '';
     openLookSheet({
-      title: L('Mon profil', 'My profile'), look: l, hasPhoto: !!l.coverPhoto, hasAvatar: !!photo, avatarLabel: L('Photo', 'Photo'), plate: !!me.bikeNumber,
-      preview: function (d) { return renderPersonHero(me, me.name, d, [], '', 'carnet'); },
+      title: L('Mon profil', 'My profile'), look: l, hasPhoto: !!l.coverPhoto, hasAvatar: !!photo, avatarLabel: L('Photo', 'Photo'), plate: !!me.bikeNumber, photoFrame: true,
+      preview: function (d) { return renderPersonHero(Object.assign({}, me, { photoURL: photo, look: Object.assign({}, l, { frame: d.frame || '' }) }), me.name, d, [], '', 'carnet'); },
       save: function (patch, quiet) { saveOwnLook(patch, quiet ? '' : L('Profil enregistré.', 'Profile saved.')); },
       media: function (kind, act) {
         if (kind === 'cover') { if (act === 'crop') openCropModal('cover', null, l.coverPhoto); else changeCover(); }

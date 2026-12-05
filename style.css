@@ -6614,3 +6614,26 @@ body.auth-page .auth-screen { display: flex; justify-content: center; margin-top
   .auth-card > .section-title { font-size: 2rem; margin-bottom: 1.3rem; }
   body.auth-page .auth-screen > .public-roulage { width: 100%; max-width: 620px; align-self: flex-start; }
 }
+/* Cadres de photo vibreur : le même vibreur que le cadre de
+   fiche, posé autour du rond. Tout en % de la taille : même dessin du
+   commentaire à ma page : 4 virages en diagonale (choix de Xav, 5 décembre),
+   4 plots chacun (--k1 à --k4, couleurs du circuit), un fil fin entre eux. */
+.mini-avatar[class*="frame-k-"] { --kv: conic-gradient(from 25deg,
+      var(--k1) 0 10deg, var(--k2) 0 20deg, var(--k3) 0 30deg, var(--k4) 0 40deg, transparent 0 90deg,
+      var(--k1) 0 100deg, var(--k2) 0 110deg, var(--k3) 0 120deg, var(--k4) 0 130deg, transparent 0 180deg,
+      var(--k1) 0 190deg, var(--k2) 0 200deg, var(--k3) 0 210deg, var(--k4) 0 220deg, transparent 0 270deg,
+      var(--k1) 0 280deg, var(--k2) 0 290deg, var(--k3) 0 300deg, var(--k4) 0 310deg, transparent 0 360deg);
+  border: 0 !important; padding: 0; box-shadow: none !important; outline: 0 !important; overflow: visible;
+  background: radial-gradient(circle closest-side, var(--surface) 83%, transparent 84%, transparent 90%, var(--border) 91%, var(--border) 94%, transparent 95%) !important; }
+.mini-avatar[class*="frame-k-"]::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--kv);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 83.5%, #000 84.5%); mask: radial-gradient(circle closest-side, transparent 83.5%, #000 84.5%); pointer-events: none; }
+.mini-avatar[class*="frame-k-"] { position: relative; }
+.mini-avatar[class*="frame-k-"] > img, .mini-avatar[class*="frame-k-"] > .mini-avatar-placeholder, .mini-avatar[class*="frame-k-"] > .avatar-ball { border-radius: 50%; width: 76% !important; height: 76% !important; flex: none; object-fit: cover; }
+.mini-avatar[class*="frame-k-"] > .mini-avatar-placeholder { display: flex; align-items: center; justify-content: center; background: var(--surface-alt); }
+.mini-avatar.frame-k-classique { --k1: #c8261f; --k2: #fff; --k3: #c8261f; --k4: #fff; }
+.mini-avatar.frame-k-lemans { --k1: #f2c500; --k2: #1d4fb6; --k3: #f2c500; --k4: #1d4fb6; }
+.mini-avatar.frame-k-mugello { --k1: #1f8a3b; --k2: #fff; --k3: #c8261f; --k4: #fff; }
+.mini-avatar.frame-k-ricard { --k1: #1d4fb6; --k2: #c8261f; --k3: #1d4fb6; --k4: #c8261f; }
+.mini-avatar.frame-k-misano { --k1: #0a7fc2; --k2: #fff; --k3: #e2231a; --k4: #fff; }
+/* Pastille d'un cadre de photo dans Mes pneus. */
+.mini-avatar.frame-sw { width: 24px; height: 24px; vertical-align: -7px; margin-right: 0.35rem; }

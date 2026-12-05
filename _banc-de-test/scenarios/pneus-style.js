@@ -1,4 +1,4 @@
-// Mes pneus › Débloquer : seules les bulles restent (décors retirés) ;
+// Mes pneus › Débloquer : cadres de fiche et de photo (vibreurs), bulles ; bannières retirées ;
 // sobre : solde, récolte, barème en pastilles, sans longs textes.
 const { chromium, BASE } = require('../lib');
 (async () => { const b = await chromium.launch(); const errs = [];
@@ -14,7 +14,10 @@ const { chromium, BASE } = require('../lib');
   if (!(await p.$('.pneus-earn'))) fail('barème en pastilles');
   if (!(await p.$('.pneus-style[open]'))) fail('Débloquer ouvert d\'office');
   // Décors retirés pour l'instant (4 décembre) : il ne reste que les bulles.
-  const nDeco = await p.$$eval('[data-pneus-set="cover"],[data-pneus-set="frame"],[data-pneus-buy^="cover:"],[data-pneus-buy^="frame:"]', e => e.length);
+  const nDeco = await p.$$eval('[data-pneus-set="cover"],[data-pneus-buy^="cover:"]', e => e.length);
+  // Cadres de photo (5 décembre) : les 5 vibreurs de circuit, avec leur pastille ronde.
+  const pf = await p.$$eval('.pneus-style [data-pneus-buy^="frame:k-"], .pneus-style [data-pneus-set="frame"][data-val^="k-"]', e => e.length);
+  console.log('cadres photo:', pf); if (pf !== 5) fail('cadres photo');
   // Cadres de la fiche : les 5 vibreurs de circuit (dans les virages), avec leur pastille.
   const kerbs = await p.$$eval('.pneus-style [data-pneus-buy^="bannerFrame:k-"], .pneus-style [data-pneus-set="bannerFrame"][data-val^="k-"]', e => e.length);
   const sw = await p.$$eval('.pneus-style .kerb-sw', e => e.filter(x => getComputedStyle(x).borderTopWidth === '4px').length);
