@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 5 décembre 2026 · page d'accueil
+
+- Page de connexion : logo Pitbook, langue (français, anglais), clair ou sombre, bouton Guides.
+- Se déconnecter : à ton retour, « Te reconnecter » avec ton compte déjà rempli, il ne reste que le mot de passe.
+- Changer de compte : un formulaire vide, rien n'est retenu.
+
 ## 5 décembre 2026 · membres des teams, résultats de championnat
 
 - Membres d'un team : la liste s'affiche même quand tu fais partie de nombreux teams.

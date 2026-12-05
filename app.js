@@ -856,6 +856,8 @@
   // for a French phone, English for everyone else until more languages.
   function currentLang() {
     if (currentUserProfile) return currentUserProfile.lang === 'en' ? 'en' : 'fr';
+    // Choisie sur la page d'accueil (avant connexion), sinon celle du téléphone.
+    try { var g = localStorage.getItem('pb-guest-lang'); if (g === 'fr' || g === 'en') return g; } catch (e) {}
     return deviceLangCode() === 'fr' ? 'fr' : 'en';
   }
   // Anonymous count of visitors' phone languages (langStats/{code}), to
@@ -21971,6 +21973,12 @@
   function saveLang(lang) {
     saveOwnBooleanField('lang', lang);
   }
+  // Avant connexion : la langue se garde sur l'appareil (pb-guest-lang).
+  function guestLangToggle() {
+    var lang = currentLang();
+    var b = function (v, cc, label) { return '<button type="button" class="theme-toggle-btn' + (lang === v ? ' active' : '') + '" data-guest-lang="' + v + '" aria-label="' + label + '" title="' + label + '">' + countryBallHtml(cc, 'lang-ball') + '</button>'; };
+    return '<div class="theme-toggle" role="group" aria-label="' + escapeHtml(L('Langue', 'Language')) + '">' + b('fr', 'FR', 'Français') + b('en', 'GB', 'English') + '</div>';
+  }
   function renderLangToggle() {
     var lang = currentLang();
     function btn(value, flag, label) {
@@ -30692,8 +30700,15 @@
       else authBody = renderAuthScreen();
       lastRootHtml = '';
       root.innerHTML =
-        '<header class="page-head"><div class="page-head-inner"><h1 class="title">Pitbook</h1><p class="app-tagline">' + L('Le carnet de bord de tes roulages', 'Your trackday logbook') + '</p></div></header>' +
+        // Accueil (connexion, création de compte) : logo, langue, clair / sombre, guides.
+        '<header class="page-head auth-head"><div class="page-head-inner">' +
+          '<div class="auth-tools">' + guestLangToggle() + renderThemeToggle() + '</div>' +
+          '<h1 class="title auth-logo">' + logoImgHtml() + '</h1><p class="app-tagline">' + L('Le carnet de bord de tes roulages', 'Your trackday logbook') + '</p>' +
+          '<a class="auth-guides" href="guide.html?lang=' + currentLang() + '" target="_blank" rel="noopener">' + L('Guides', 'Guides') + '</a>' +
+        '</div></header>' +
         '<div class="auth-screen">' + authBody + '</div>';
+      root.querySelectorAll('[data-guest-lang]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem('pb-guest-lang', b.getAttribute('data-guest-lang')); } catch (e) {} renderRoot(); }); });
+      root.querySelectorAll('[data-theme-choice]').forEach(function (b) { b.addEventListener('click', function () { setThemePref(b.getAttribute('data-theme-choice')); }); });
       var prSignup = document.getElementById('public-roulage-signup');
       if (prSignup) prSignup.addEventListener('click', function () { publicRoulageDismissed = true; authMode = 'signup'; renderRoot(); window.scrollTo(0, 0); });
       var prLogin = document.getElementById('public-roulage-login');
@@ -31094,43 +31109,69 @@
     renderRoot();
   }
 
+  // Dernier compte déconnecté sur cet appareil : pseudo, e-mail, photo (petite).
+  var LAST_ACCOUNT_KEY = 'pb-last-account', lastAccountHidden = false;
+  function rememberLastAccount() {
+    var me = currentUserProfile, u = auth.currentUser; if (!me || !u || !u.email) return;
+    var photo = typeof me.photoURL === 'string' && me.photoURL.length < 60000 ? me.photoURL : '';
+    try { localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ name: me.name, email: u.email, photo: photo })); } catch (e) {}
+    lastAccountHidden = false;
+  }
+  // La page d'accueil reste dans la langue du compte qu'on quitte.
+  function keepGuestLang() { try { localStorage.setItem('pb-guest-lang', currentLang()); } catch (e) {} }
+  function forgetLastAccount() { try { localStorage.removeItem(LAST_ACCOUNT_KEY); } catch (e) {} }
+  function lastAccount() { try { var a = JSON.parse(localStorage.getItem(LAST_ACCOUNT_KEY) || 'null'); return a && a.email ? a : null; } catch (e) { return null; } }
   function renderAuthScreen() {
     var html = '<div class="card auth-card">';
+    var last = authMode === 'login' && !lastAccountHidden ? lastAccount() : null;
+    if (last) {
+      html += '<h2 class="section-title">' + L('Te reconnecter', 'Log back in') + '</h2>' +
+        '<div class="auth-last"><span class="mini-avatar">' + (last.photo ? '<img src="' + escapeHtml(last.photo) + '" alt="">' : '<span class="mini-avatar-placeholder">' + escapeHtml((last.name || '?').charAt(0).toUpperCase()) + '</span>') + '</span>' +
+        '<span class="auth-last-who"><strong>' + escapeHtml(last.name || '') + '</strong><span class="help-text">' + escapeHtml(last.email) + '</span></span></div>' +
+        '<form id="login-form" novalidate><input type="email" id="au-email" name="email" autocomplete="username" value="' + escapeHtml(last.email) + '" hidden>' +
+        '<label for="au-password">' + L('Mot de passe', 'Password') + '</label><input type="password" id="au-password" name="password" autocomplete="current-password" required>' +
+        '<input type="checkbox" id="au-remember" checked hidden>' +
+        '<div class="field-error' + (authError ? ' visible' : '') + '" id="auth-error">' + escapeHtml(authError) + '</div>' +
+        '<button type="submit" class="primary" style="margin-top:0.9rem;">' + L('Se reconnecter', 'Log in') + '</button></form>' +
+        '<div class="help-text" style="margin-top:0.9rem;"><button type="button" class="auth-link" id="forgot-password-btn">' + L('Mot de passe oublié ?', 'Forgot password?') + '</button></div>' +
+        '<div class="help-text" style="margin-top:0.4rem;"><button type="button" class="auth-link" id="auth-other-account">' + L('Un autre compte', 'Another account') + '</button> · <button type="button" class="auth-link" id="switch-to-signup">' + L('Créer un compte', 'Create an account') + '</button></div>';
+      return html + '</div>';
+    }
     if (authMode === 'signup') {
-      html += '<h2 class="section-title">Créer un compte</h2>';
+      html += '<h2 class="section-title">' + L('Créer un compte', 'Create an account') + '</h2>';
       // Arrivé par le QR / lien d'un pote : son parrainage, bien visible.
       if (pendingReferrer) html += '<div class="auth-referral">' + L('Parrainage : ', 'Referral: ') + '<strong>' + escapeHtml(pendingReferrer) + '</strong>' + L(' t\'invite sur Pitbook.', ' invites you to Pitbook.') + '</div>';
       html += '<form id="signup-form" novalidate>';
-      html += '<label for="au-name">Pseudo</label><input type="text" id="au-name" name="name" autocomplete="username" placeholder="Ex. Julien #12" required>';
-      html += '<div class="help-text" style="margin-top:0.2rem;">C\'est le pseudo que verront les autres pilotes – en cas de doublon, ajoute ton numéro de course (ex. "Julien #12").</div>';
-      html += '<label style="margin-top:0.7rem;">Je suis</label><div class="auth-role-choice">' +
-        '<label><input type="radio" name="au-role" value="pilote"' + (pendingSignupRole ? '' : ' checked') + '> Pilote</label>' +
-        '<label><input type="radio" name="au-role" value="accompagnant"' + (pendingSignupRole === 'accompagnant' ? ' checked' : '') + '> Accompagnant</label>' +
-        '<label><input type="radio" name="au-role" value="organisateur"' + (pendingSignupRole === 'organisateur' ? ' checked' : '') + '> Organisateur</label></div>';
+      html += '<label for="au-name">' + L('Pseudo', 'Username') + '</label><input type="text" id="au-name" name="name" autocomplete="username" placeholder="Ex. Julien #12" required>';
+      html += '<div class="help-text" style="margin-top:0.2rem;">' + L('C\'est le pseudo que verront les autres pilotes. En cas de doublon, ajoute ton numéro de course (ex. « Julien #12 »).', 'The name other riders will see. If it is taken, add your race number (e.g. “Julien #12”).') + '</div>';
+      html += '<label style="margin-top:0.7rem;">' + L('Je suis', 'I am') + '</label><div class="auth-role-choice">' +
+        '<label><input type="radio" name="au-role" value="pilote"' + (pendingSignupRole ? '' : ' checked') + '> ' + L('Pilote', 'Rider') + '</label>' +
+        '<label><input type="radio" name="au-role" value="accompagnant"' + (pendingSignupRole === 'accompagnant' ? ' checked' : '') + '> ' + L('Accompagnant', 'Companion') + '</label>' +
+        '<label><input type="radio" name="au-role" value="organisateur"' + (pendingSignupRole === 'organisateur' ? ' checked' : '') + '> ' + L('Organisateur', 'Organiser') + '</label></div>';
       // Discipline : modifiable ensuite dans Mon compte › Profil.
-      html += '<label style="margin-top:0.7rem;">Je roule en</label><div class="auth-role-choice keep-words">' +
+      html += '<label style="margin-top:0.7rem;">' + L('Je roule en', 'I ride') + '</label><div class="auth-role-choice keep-words">' +
         '<label><input type="radio" name="au-discipline" value="moto" checked> Moto</label>' +
-        '<label><input type="radio" name="au-discipline" value="auto"> Voiture</label></div>';
-      html += '<label for="au-email" style="margin-top:0.7rem;">Email</label><input type="email" id="au-email" name="email" autocomplete="username" required>';
-      html += '<label for="au-password" style="margin-top:0.7rem;">Mot de passe</label><input type="password" id="au-password" name="new-password" autocomplete="new-password" required minlength="6">';
-      html += '<label for="au-nationality" style="margin-top:0.7rem;">Nationalité</label>' + nationalitySelectHtml('au-nationality', deviceCountryCode(), true);
+        '<label><input type="radio" name="au-discipline" value="auto"> ' + L('Voiture', 'Car') + '</label></div>';
+      html += '<label for="au-email" style="margin-top:0.7rem;">' + L('E-mail', 'Email') + '</label><input type="email" id="au-email" name="email" autocomplete="username" required>';
+      html += '<label for="au-password" style="margin-top:0.7rem;">' + L('Mot de passe', 'Password') + '</label><input type="password" id="au-password" name="new-password" autocomplete="new-password" required minlength="6">';
+      html += '<label for="au-nationality" style="margin-top:0.7rem;">' + L('Nationalité', 'Nationality') + '</label>' + nationalitySelectHtml('au-nationality', deviceCountryCode(), true);
       html += '<label class="checklist-item consent-check" style="margin-top:0.8rem;"><input type="checkbox" id="au-consent"> <span>J\'accepte la <button type="button" class="auth-link inline" data-action="open-legal" data-kind="privacy">politique de confidentialité</button> et les <button type="button" class="auth-link inline" data-action="open-legal" data-kind="notice">conditions d\'utilisation</button>.</span></label>';
-      html += '<label class="checklist-item consent-check"><input type="checkbox" id="au-age"> <span>J\'ai 15 ans ou plus.</span></label>';
+      html += '<label class="checklist-item consent-check"><input type="checkbox" id="au-age"> <span>' + L('J\'ai 15 ans ou plus.', 'I am 15 or older.') + '</span></label>';
       html += '<div class="field-error' + (authError ? ' visible' : '') + '" id="auth-error">' + escapeHtml(authError) + '</div>';
-      html += '<button type="submit" class="primary" style="margin-top:0.9rem;">Créer mon compte</button>';
+      html += '<button type="submit" class="primary" style="margin-top:0.9rem;">' + L('Créer mon compte', 'Create my account') + '</button>';
       html += '</form>';
-      html += '<div class="help-text" style="margin-top:0.9rem;">Déjà un compte ?<br><button type="button" class="auth-link" id="switch-to-login">Se connecter</button></div>';
+      html += '<div class="help-text" style="margin-top:0.9rem;">' + L('Déjà un compte ?', 'Already have an account?') + '<br><button type="button" class="auth-link" id="switch-to-login">' + L('Se connecter', 'Log in') + '</button></div>';
     } else {
-      html += '<h2 class="section-title">Connexion</h2>';
+      html += '<h2 class="section-title">' + L('Connexion', 'Log in') + '</h2>';
       html += '<form id="login-form" novalidate>';
-      html += '<label for="au-email">Email</label><input type="email" id="au-email" name="email" autocomplete="username" required>';
-      html += '<label for="au-password" style="margin-top:0.7rem;">Mot de passe</label><input type="password" id="au-password" name="password" autocomplete="current-password" required>';
-      html += '<label class="checklist-item" style="margin-top:0.6rem;"><input type="checkbox" id="au-remember" checked> Se souvenir de moi</label>';
+      html += '<label for="au-email">' + L('E-mail', 'Email') + '</label><input type="email" id="au-email" name="email" autocomplete="username" required>';
+      html += '<label for="au-password" style="margin-top:0.7rem;">' + L('Mot de passe', 'Password') + '</label><input type="password" id="au-password" name="password" autocomplete="current-password" required>';
+      html += '<label class="checklist-item" style="margin-top:0.6rem;"><input type="checkbox" id="au-remember" checked> ' + L('Se souvenir de moi', 'Remember me') + '</label>';
       html += '<div class="field-error' + (authError ? ' visible' : '') + '" id="auth-error">' + escapeHtml(authError) + '</div>';
-      html += '<button type="submit" class="primary" style="margin-top:0.9rem;">Se connecter</button>';
+      html += '<button type="submit" class="primary" style="margin-top:0.9rem;">' + L('Se connecter', 'Log in') + '</button>';
       html += '</form>';
-      html += '<div class="help-text" style="margin-top:0.9rem;">Pas encore de compte ?<br><button type="button" class="auth-link" id="switch-to-signup">Créer un compte</button></div>';
-      html += '<div class="help-text" style="margin-top:0.4rem;"><button type="button" class="auth-link" id="forgot-password-btn">Mot de passe oublié ?</button></div>';
+      html += '<div class="help-text" style="margin-top:0.9rem;">' + L('Pas encore de compte ?', 'No account yet?') + '<br><button type="button" class="auth-link" id="switch-to-signup">' + L('Créer un compte', 'Create an account') + '</button></div>';
+      html += '<div class="help-text" style="margin-top:0.4rem;"><button type="button" class="auth-link" id="forgot-password-btn">' + L('Mot de passe oublié ?', 'Forgot password?') + '</button></div>';
     }
     html += '</div>';
     return html;
@@ -31227,7 +31268,7 @@
       var natSel = document.getElementById('au-nationality');
       if (natSel && natSel.value) profileDoc.nationality = natSel.value;
       var viaReferral = !!profileDoc.referredBy || !!pendingReferrer, viaRoulage = !!pendingRoulageId;
-      if (deviceLangCode() !== 'fr') profileDoc.lang = 'en';
+      if (currentLang() !== 'fr') profileDoc.lang = 'en';
       countVisitorLang('signup');
       // A parrain can't refer themselves -- someone opening their own
       // link and signing up under the same name shouldn't count.
@@ -31313,6 +31354,8 @@
     if (toSignup) toSignup.addEventListener('click', function () { authMode = 'signup'; authError = ''; renderRoot(); });
     var toLogin = document.getElementById('switch-to-login');
     if (toLogin) toLogin.addEventListener('click', function () { authMode = 'login'; authError = ''; renderRoot(); });
+    var otherAcc = document.getElementById('auth-other-account');
+    if (otherAcc) otherAcc.addEventListener('click', function () { lastAccountHidden = true; authError = ''; renderRoot(); });
     var forgotBtn = document.getElementById('forgot-password-btn');
     if (forgotBtn) {
       forgotBtn.addEventListener('click', function () {
@@ -31558,9 +31601,11 @@
 
   function attachHandlers() {
     var logoutBtn = document.getElementById('logout-btn');
-    if (logoutBtn) logoutBtn.addEventListener('click', function () { pushDisable(true).then(function () { auth.signOut(); }); });
+    // Se déconnecter : le compte reste proposé (« Te reconnecter »).
+    // Changer de compte : formulaire vide, rien de retenu.
+    if (logoutBtn) logoutBtn.addEventListener('click', function () { keepGuestLang(); rememberLastAccount(); authMode = 'login'; pushDisable(true).then(function () { auth.signOut(); }); });
     var switchBtn = document.getElementById('compte-switch-btn');
-    if (switchBtn) switchBtn.addEventListener('click', function () { pushDisable(true).then(function () { auth.signOut(); }); });
+    if (switchBtn) switchBtn.addEventListener('click', function () { keepGuestLang(); forgetLastAccount(); authMode = 'login'; pushDisable(true).then(function () { auth.signOut(); }); });
     // Badges (compte certifié, Team PRO, chrono vérifié...) are icon-only,
     // so their explanation normally only shows on hover (title=...) -- no
     // way to hover on mobile. Tapping one shows the same text as a toast,

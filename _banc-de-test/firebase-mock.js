@@ -132,12 +132,13 @@
     runTransaction: function (fn) { return fn({ get: function (r) { return r.get(); }, set: function (r, d, o) { return r.set(d, o); }, update: function (r, d) { return r.update(d); } }); },
     enablePersistence: function () { return Promise.resolve(); }, settings: function () {}
   };
-  var user = window.__MOCK_USER;
+  var user = window.__MOCK_USER, authCbs = [];
   var auth = {
     currentUser: user,
-    onAuthStateChanged: function (cb) { setTimeout(function () { cb(user); }, 0); return function () {}; },
+    onAuthStateChanged: function (cb) { authCbs.push(cb); setTimeout(function () { cb(user); }, 0); return function () {}; },
     setPersistence: function () { return Promise.resolve(); },
-    signOut: function () { return Promise.resolve(); },
+    // Déconnexion : l'appli repasse sur l'accueil (connexion).
+    signOut: function () { auth.currentUser = null; authCbs.forEach(function (cb) { setTimeout(function () { cb(null); }, 0); }); return Promise.resolve(); },
     signInWithEmailAndPassword: function () { return Promise.resolve(); },
     // Inscription (#…&nouveau=1) : compte créé, email pas encore vérifié.
     createUserWithEmailAndPassword: function (email) {
