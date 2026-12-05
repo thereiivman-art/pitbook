@@ -2,6 +2,11 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 5 décembre 2026 · réseaux de Pitbook
+
+- Aide › À propos : nouvelle carte « Suivre Pitbook » avec Instagram, TikTok et YouTube.
+- PC : les trois logos aussi en bas de la colonne de droite.
+
 ## 5 décembre 2026 · cadres de photo
 
 - Nouveaux cadres autour de ta photo de profil : les vibreurs des circuits (classique, Le Mans, Mugello, Paul Ricard, Misano), sur tout le tour du rond, aux couleurs du cadre de ta fiche. Visibles partout où ta photo apparaît.

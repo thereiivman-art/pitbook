@@ -4277,7 +4277,12 @@ span.social-count { cursor: default; }
   .rail-person .mini-avatar { width: 36px; height: 36px; }
   .rail-person .follow-btn, .rail-person button.follow-btn.primary { flex: 0 0 auto; width: auto; min-width: 0; padding: 0.3rem 0.75rem; font-size: 0.8rem; border-radius: 8px; }
   .rail-foot { font-size: 0.75rem; }
+  .rail-foot .socials-mini { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
 }
+/* Réseaux de Pitbook (Aide › À propos, pied de la colonne de droite). */
+.socials-card .help-text { margin: 0 0 0.3rem; }
+.socials-mini-btn { width: 30px; height: 30px; min-width: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: none; cursor: pointer; flex: none; }
+.socials-mini-btn .brand-logo svg { width: 18px; height: 18px; }
 /* Un seul trait au-dessus de « Version de l'appli ». */
 .settings-block + .app-version-row { border-top: 0; }
 

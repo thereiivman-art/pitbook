@@ -5973,6 +5973,19 @@
     return html + '</div>';
   }
 
+  // Les comptes de Pitbook sur les réseaux : Aide › À propos et pied de
+  // la colonne de droite sur PC.
+  var PITBOOK_SOCIALS = [['instagram', 'Instagram', '@pitbook.fr', 'https://www.instagram.com/pitbook.fr'], ['tiktok', 'TikTok', '@pitbook.fr', 'https://www.tiktok.com/@pitbook.fr'], ['youtube', 'YouTube', '@pitbookfr', 'https://www.youtube.com/@pitbookfr']];
+  function renderPitbookSocialsCard() {
+    return '<div class="card socials-card"><h2 class="section-title">' + L('Suivre Pitbook', 'Follow Pitbook') + '</h2><p class="help-text">' + L('Nouveautés, coulisses et vidéos de roulage.', 'News, behind the scenes and trackday videos.') + '</p>' + PITBOOK_SOCIALS.map(function (x) {
+      return '<button type="button" class="ph-link" data-action="open-external-url" data-url="' + x[3] + '"><span class="ph-link-ico">' + brandIconHtml(x[0]) + '</span><span class="ph-link-main"><strong>' + x[1] + '</strong><span class="help-text">' + x[2] + '</span></span><span class="ph-link-go">↗</span></button>';
+    }).join('') + '</div>';
+  }
+  function pitbookSocialsIconsHtml() {
+    return '<span class="socials-mini">' + PITBOOK_SOCIALS.map(function (x) {
+      return '<button type="button" class="socials-mini-btn" data-action="open-external-url" data-url="' + x[3] + '" aria-label="Pitbook ' + x[1] + '" title="' + x[1] + ' ' + x[2] + '">' + brandIconHtml(x[0]) + '</button>';
+    }).join('') + '</span>';
+  }
   function renderProfileAideTab(p) {
     var html = '';
     html += '<div class="help-text">' + tr('about_text') + '</div>';
@@ -5986,7 +5999,7 @@
       '<button type="button" class="ghost" data-action="check-app-update">' + L('Mettre à jour', 'Update') + '</button></div>' +
       // Nos partenaires : dans sa propre carte (plus collée aux remerciements),
       // et modifiable ici même par l'admin.
-      renderSubPills('aidesub', [['apropos', 'À propos', html + '<div class="aide-gap"></div>' + renderPartnersCard() +
+      renderSubPills('aidesub', [['apropos', 'À propos', html + '<div class="aide-gap"></div>' + renderPitbookSocialsCard() + renderPartnersCard() +
         // Remerciements aux contributeurs de Pitbook.
         '<div class="card credits-card"><h2 class="section-title">' + L('Remerciements', 'Thanks') + '</h2><p class="help-text">' + L('Merci à Alexis, Maymay et Kévin pour leurs idées, leurs tests et le logo, et à tous les pilotes et accompagnants qui testent Pitbook.', 'Thanks to Alexis, Maymay and Kévin for their ideas, testing and the logo, and to every rider and companion testing Pitbook.') + '</p></div>'], ['badges', 'Badges', flatSections(renderBadgesLegend())],
       ['confidentialite', L('Confidentialité', 'Privacy'), renderPrivacyPolicyHtml()], ['mentions', L('Mentions légales', 'Legal'), renderLegalNoticeHtml()]]);
@@ -19021,7 +19034,7 @@
     }
     // Emplacement pub ciblée (PC seulement) ; jamais pour Pitbook+.
     if (!hasCarnetPlus(me)) h += '<div class="rail-section rail-ad" aria-label="' + escapeHtml(L('Publicité', 'Advertising')) + '"><span class="rail-ad-tag">' + L('Publicité', 'Ad') + '</span><div class="rail-ad-box"><strong>' + L('Ton annonce ici', 'Your ad here') + '</strong><span class="help-text">' + L('Équipementiers, circuits, préparateurs : touche les pilotes de ta région.', 'Gear makers, circuits, tuners: reach riders near you.') + '</span></div></div>';
-    h += '<div class="rail-foot help-text">' + L('Pitbook', 'Pitbook') + ' · <button type="button" class="link-btn" data-action="open-legal" data-kind="privacy">' + L('Confidentialité', 'Privacy') + '</button></div>';
+    h += '<div class="rail-foot help-text">' + pitbookSocialsIconsHtml() + L('Pitbook', 'Pitbook') + ' · <button type="button" class="link-btn" data-action="open-legal" data-kind="privacy">' + L('Confidentialité', 'Privacy') + '</button></div>';
     return h + '</aside>';
   }
   var RAIL_EV_PER_PAGE = 6, railEvPage = 0, railEvMode = 'avenir';
