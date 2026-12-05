@@ -6036,9 +6036,18 @@
   // personne a saisi, pas d'identifiant. 5 au plus par ouverture, sans
   // doublon ; effacées au bout de 30 jours (fonction purgeDeletedAccounts).
   var errSent = 0, errSeen = {};
+  // Déconnexion en cours : les écoutes reçoivent des refus normaux, rien à signaler.
+  var signingOut = false;
+  function signOutCleanly() {
+    signingOut = true;
+    pushDisable(true).then(function () { try { stopSync(); } catch (e) {} return auth.signOut(); })
+      .then(function () { setTimeout(function () { signingOut = false; }, 4000); }, function () { signingOut = false; });
+  }
   function reportClientError(msg, src, line, col, stack) {
     try {
-      if (errSent >= 5 || !auth.currentUser) return;
+      if (errSent >= 5 || !auth.currentUser || signingOut) return;
+      // Où on était : l'onglet ouvert, pour retrouver la lecture refusée.
+      msg = String(msg || '') + ' [' + (activeView || '?') + (typeof myPageTab !== 'undefined' && activeView === 'moi' ? '/' + myPageTab : '') + ']';
       msg = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       if (!msg || /^Script error\.?$/i.test(msg) || /ResizeObserver loop/.test(msg)) return;
       // Bug connu de Safari (base locale de Firestore quand l'appli revient
@@ -30704,7 +30713,7 @@
         '<header class="page-head auth-head"><div class="page-head-inner">' +
           '<h1 class="title auth-logo">' + logoImgHtml() + '</h1><p class="app-tagline">' + L('Le carnet de bord de tes roulages', 'Your trackday logbook') + '</p>' +
           '<div class="auth-tools">' + guestLangToggle() + renderThemeToggle() + '</div>' +
-          '<a class="auth-guides" href="guide.html?lang=' + currentLang() + '" target="_blank" rel="noopener">' + L('Guides', 'Guides') + '</a>' +
+          '<a class="auth-guides" href="guide.html?lang=' + currentLang() + '">' + L('Guides', 'Guides') + '</a>' +
         '</div></header>' +
         '<div class="auth-screen">' + authBody + '</div>';
       root.querySelectorAll('[data-guest-lang]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem('pb-guest-lang', b.getAttribute('data-guest-lang')); } catch (e) {} renderRoot(); }); });
@@ -31603,9 +31612,9 @@
     var logoutBtn = document.getElementById('logout-btn');
     // Se déconnecter : le compte reste proposé (« Te reconnecter »).
     // Changer de compte : formulaire vide, rien de retenu.
-    if (logoutBtn) logoutBtn.addEventListener('click', function () { keepGuestLang(); rememberLastAccount(); authMode = 'login'; pushDisable(true).then(function () { auth.signOut(); }); });
+    if (logoutBtn) logoutBtn.addEventListener('click', function () { keepGuestLang(); rememberLastAccount(); authMode = 'login'; signOutCleanly(); });
     var switchBtn = document.getElementById('compte-switch-btn');
-    if (switchBtn) switchBtn.addEventListener('click', function () { keepGuestLang(); forgetLastAccount(); authMode = 'login'; pushDisable(true).then(function () { auth.signOut(); }); });
+    if (switchBtn) switchBtn.addEventListener('click', function () { keepGuestLang(); forgetLastAccount(); authMode = 'login'; signOutCleanly(); });
     // Badges (compte certifié, Team PRO, chrono vérifié...) are icon-only,
     // so their explanation normally only shows on hover (title=...) -- no
     // way to hover on mobile. Tapping one shows the same text as a toast,

@@ -4969,12 +4969,12 @@ body.budget-masked .budget-season strong, body.budget-masked .budget-row .carnet
 @media (max-width: 959px) { .subnav.main-subnav { margin-bottom: calc(var(--subnav-gap, 0.5rem) + 0.25rem); } }
 /* Vibreurs des circuits (D2, 5 décembre) : seulement dans les 4 virages
    de la fiche, 4 gros plots par virage (sortie, deux moitiés de courbe,
-   sortie) aux couleurs du circuit, --k1 à --k4 ; fin bord « bitume »
-   dehors (box-shadow) et dedans (::after). Tout en fonds superposés.
+   sortie) aux couleurs du circuit, --k1 à --k4, sans contour. Tout en
+   fonds superposés.
    --kr rayon du virage, --kw largeur du vibreur, --ke longueur de sortie. */
 .person-hero[data-bframe^="k-"] { --kr: 30px; --kw: 11px; --ke: 24px; --ink-edge: #2a2d33;
   position: relative; border: var(--kw) solid transparent; border-radius: var(--kr); outline: 0;
-  box-shadow: 0 0 0 1.5px var(--ink-edge), 0 2px 6px rgba(0,0,0,0.08);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
   background:
     linear-gradient(var(--surface), var(--surface)) padding-box,
     conic-gradient(from 270deg at 100% 100%, var(--k3) 0 45deg, var(--k2) 45deg 90deg, transparent 90deg) left top / var(--kr) var(--kr) no-repeat border-box,
@@ -4989,7 +4989,6 @@ body.budget-masked .budget-season strong, body.budget-masked .budget-row .carnet
     linear-gradient(var(--k4), var(--k4)) left 0 bottom var(--kr) / var(--kw) var(--ke) no-repeat border-box,
     linear-gradient(var(--k4), var(--k4)) right 0 top var(--kr) / var(--kw) var(--ke) no-repeat border-box,
     linear-gradient(var(--k4), var(--k4)) right 0 bottom var(--kr) / var(--kw) var(--ke) no-repeat border-box; }
-.person-hero[data-bframe^="k-"]::after { content: ""; position: absolute; inset: 0; border-radius: calc(var(--kr) - var(--kw)); box-shadow: inset 0 0 0 1.5px var(--ink-edge); pointer-events: none; z-index: 3; }
 .person-hero[data-bframe="k-classique"] { --k1: #c8261f; --k2: #fff; --k3: #c8261f; --k4: #fff; }
 .person-hero[data-bframe="k-lemans"] { --k1: #f2c500; --k2: #1d4fb6; --k3: #f2c500; --k4: #1d4fb6; }
 .person-hero[data-bframe="k-mugello"] { --k1: #1f8a3b; --k2: #fff; --k3: #c8261f; --k4: #fff; }
@@ -4997,8 +4996,7 @@ body.budget-masked .budget-season strong, body.budget-masked .budget-row .carnet
 .person-hero[data-bframe="k-misano"] { --k1: #0a7fc2; --k2: #fff; --k3: #e2231a; --k4: #fff; }
 /* Pastille d'un cadre dans Mes pneus : une mini-fiche aux 4 virages. */
 .kerb-sw { display: inline-block; width: 34px; height: 22px; vertical-align: -6px; margin-right: 0.35rem; }
-.kerb-sw.person-hero[data-bframe^="k-"] { --kr: 10px; --kw: 4px; --ke: 7px; margin: 0 0.35rem 0 0; box-shadow: 0 0 0 1px var(--ink-edge); }
-.kerb-sw.person-hero[data-bframe^="k-"]::after { box-shadow: inset 0 0 0 1px var(--ink-edge); }
+.kerb-sw.person-hero[data-bframe^="k-"] { --kr: 10px; --kw: 4px; --ke: 7px; margin: 0 0.35rem 0 0; box-shadow: none; }
 .person-hero[data-cover="k-classique"] .ph-cover { background: repeating-linear-gradient(45deg, #c8261f 0 22px, #ffffff 22px 44px); }
 .person-hero[data-cover="k-lemans"] .ph-cover { background: repeating-linear-gradient(45deg, #f2c500 0 22px, #1d4fb6 22px 44px); }
 .person-hero[data-cover="k-mugello"] .ph-cover { background: repeating-linear-gradient(45deg, #1f8a3b 0 22px, #ffffff 22px 44px, #c8261f 44px 66px); }

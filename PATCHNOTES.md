@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 5 décembre 2026 · retouches
+
+- Cadres vibreur : sans contour noir, seulement les couleurs du circuit.
+- Accueil : Guides s'ouvre dans la même page (retour par le bouton en haut à gauche).
+- Se déconnecter ne remonte plus de fausses erreurs de lecture.
+
 ## 5 décembre 2026 · page d'accueil
 
 - Page de connexion : logo Pitbook, puis langue (français, anglais) et clair ou sombre centrés sous l'accroche, bouton Guides ; liens du bas plus aérés.
