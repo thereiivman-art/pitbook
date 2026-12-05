@@ -30701,6 +30701,7 @@
       planningSectionsOpen[details.getAttribute('data-planning-section')] = details.open;
     });
     document.body.classList.toggle('has-bottom-nav', authState === 'signed-in');
+    document.body.classList.toggle('auth-page', authState !== 'signed-in');
     if (authState !== 'signed-in') {
       var authBody;
       if (authState === 'loading' && !pendingRoulageId) authBody = '<div class="card auth-card"><div class="empty-state">Connexion...</div></div>';
@@ -30710,10 +30711,14 @@
       lastRootHtml = '';
       root.innerHTML =
         // Accueil (connexion, création de compte) : logo, langue, clair / sombre, guides.
+        // Téléphone : barre (Guides, langue, thème), logo, carte. PC : panneau de
+        // marque à gauche, barre et carte à droite (voir .auth-page dans style.css).
         '<header class="page-head auth-head"><div class="page-head-inner">' +
-          '<h1 class="title auth-logo">' + logoImgHtml() + '</h1><p class="app-tagline">' + L('Le carnet de bord de tes roulages', 'Your trackday logbook') + '</p>' +
-          '<div class="auth-tools">' + guestLangToggle() + renderThemeToggle() + '</div>' +
-          '<a class="auth-guides" href="guide.html?lang=' + currentLang() + '">' + L('Guides', 'Guides') + '</a>' +
+          '<div class="auth-bar"><a class="auth-guides" href="guide.html?lang=' + currentLang() + '">' + L('Guides', 'Guides') + '</a>' +
+            '<div class="auth-tools">' + guestLangToggle() + renderThemeToggle() + '</div></div>' +
+          '<div class="auth-brand"><h1 class="title auth-logo">' + logoImgHtml() + '</h1><p class="app-tagline">' + L('Le carnet de bord de tes roulages', 'Your trackday logbook') + '</p>' +
+            '<ul class="auth-pitch"><li>' + L('Tes chronos et tes roulages', 'Your lap times and trackdays') + '</li><li>' + L('Tes potes et ton team en piste', 'Your mates and your team on track') + '</li><li>' + L('Ta moto ou ta voiture, au même endroit', 'Your bike or car, all in one place') + '</li></ul>' +
+            '<span class="auth-kerb" aria-hidden="true"></span></div>' +
         '</div></header>' +
         '<div class="auth-screen">' + authBody + '</div>';
       root.querySelectorAll('[data-guest-lang]').forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem('pb-guest-lang', b.getAttribute('data-guest-lang')); } catch (e) {} renderRoot(); }); });

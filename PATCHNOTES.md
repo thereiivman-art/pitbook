@@ -2,6 +2,12 @@
 
 Les nouveautés, de la plus récente à la plus ancienne. Le détail complet est dans l'historique git.
 
+## 5 décembre 2026 · page de connexion
+
+- PC : nouvelle page de connexion en deux parties, avec le logo, l'accroche et les points forts à gauche, et la carte centrée à droite.
+- Téléphone : Guides, langue et thème sur une barre en haut, logo plus grand, bouton sur toute la largeur.
+- « Te reconnecter » : le pseudo et l'e-mail ne sont plus espacés.
+
 ## 5 décembre 2026 · retouches
 
 - Cadres vibreur : sans contour noir, seulement les couleurs du circuit.

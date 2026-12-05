@@ -12,19 +12,19 @@
 // - LIBS: third-party scripts and fonts (Firebase SDK, Google Fonts, the
 //   timesheet reader). Their URLs carry a fixed version, so a cached copy
 //   never goes stale; kept across app versions too.
-var CACHE_VERSION = 'cdp-2026113113';
+var CACHE_VERSION = 'cdp-2026120501';
 var ASSETS_VERSION = 'cdp-assets-traces-55';
 var LIBS_CACHE = 'cdp-libs-1';
 var SHELL_URLS = [
   './',
   './index.html',
-  './style.css?v=2026113113',
-  './chrono-import.js?v=2026113113',
-  './app.js?v=2026113113',
-  './theme-boot.js?v=2026113113',
-  './sw-register.js?v=2026113113',
+  './style.css?v=2026120501',
+  './chrono-import.js?v=2026120501',
+  './app.js?v=2026120501',
+  './theme-boot.js?v=2026120501',
+  './sw-register.js?v=2026120501',
   './manifest.json',
-  './firebase-config.js?v=2026113113',
+  './firebase-config.js?v=2026120501',
   './icons/favicon-32.png',
   './icons/favicon-light-32.png',
   './icons/favicon-dark-32.png',
